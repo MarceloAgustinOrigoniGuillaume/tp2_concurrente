@@ -58,7 +58,8 @@ Repartidor =envia=> Notificar(nuevo_esta_del_pedido: EstadoDelPedido)
 ### Casos de Interes
 
 Perdida del Comensal
-    - Se vuelve a estado inicial
+    - Se vuelve al estado inicial
+
 Rechazo del pago
     - Se cancela el pedido y se vuelve al estado inicial
 
@@ -132,6 +133,7 @@ GatewayDePago =envia=> RechazarPago()
 
 Perdida del Restaurante
     - Si el Restaurante se recupera puede recuperar su estado del NodoBackup
+
 Cancelación aleatoria por falta de stock
     - Se informa al Comensal y se descarta el pedido.
 
@@ -192,7 +194,7 @@ Perdida del Repartidor
 
 ### Finalidad general
 
-Validar pago del Comensal al restaurante
+Validar y asegurar pago del Comensal al Restaurante
 
 ### Estado Interno
 ```
@@ -219,6 +221,7 @@ Restaurante | GatewayDePago =envia=> Deny(Comensal, Restaurante, monto: int)
 
 Rechazo del Pago
     - La solicitud se resuelve como Deny y se informa al Restaurante y al Comensal
+
 Perdida del Restaurante antes de un commit
     - Las solicitudes tienen un time-out, pasado este se descarta y se notifica al Comensal
 
@@ -234,14 +237,16 @@ Perdida del Restaurante antes de un commit
 
 ### Finalidad general
 
-Ofrecer pedidos listos a Repartidor.
+Ofrecer pedidos listos a repartidores para que compitan por tomarlos.
+Asegurar que los pedidos tomados sean entregados dentro de un tiempo establecido o notificar al cliente en caso contrario.
 
 ### Estado Interno
 ```
 nodos_coordinadores: Array<NodoCoordinador>
 
+repartidores: Array<Repartidor>
 pedidos_listos: Array<(Comensal, ubicacion_comensal: (int, int), ubicacion_pedido: (int, int))>
-pedidos_en_camino: Array<(Comensal, Repartidor, ubicacion_comensal: (int, int), timestamp)>
+pedidos_en_camino: Array<(Repartidor, Comensal, ubicacion_comensal: (int, int), timestamp)>
 ```
 
 ### Mensajes que Envia
@@ -264,6 +269,7 @@ Repartidor =envia=> NotificarEntrega(Comensal, ubicacion_comensal: (int, int))
 
 Perdida de NodoCoordinador
     - Hay multiples nodos distribuidos y sincronizados
+
 Perdida del repartidor
     - Se avisa al Comensal una vez terminado el time-out
 
@@ -287,7 +293,7 @@ nodos_registros: Array<RegistroRestaurantes>
 
 ### Mensajes que Envia
 ```
-InformarRestaurantesCercanosA(Comensal, restaurantes_cercanos: Array<Restaurante>) =se envia a=> Comensal
+InformarRestaurantesCercanos(restaurantes_cercanos: Array<Restaurante>) =se envia a=> Comensal
 ```
 
 ### Mensajes que Recibe
@@ -312,7 +318,8 @@ Perdida de Nodo
 
 ### Finalidad general
 
-Mantener una copia del estado de los pedidos de los Restaurantes
+Mantener una copia del estado de los pedidos de los Restaurantes.
+Asegurar que los pedidos tomados sean preparados dentro de un tiempo establecido o notificar al cliente en caso contrario.
 
 ### Estado Interno
 ```
@@ -341,8 +348,9 @@ Restaurante =envia=> Eliminar(Comensal, monto: int)
 
 Perdida de Nodo
     - Hay multiples nodos distribuidos y sincronizados
+
 Perdida de Restaurante registrado
-    - Se informa la perdida del Restaurante al Comensal y al RegistroRestaurante.
+    - Se informa al Comensal y al RegistroRestaurante.
 
 
 
@@ -363,8 +371,8 @@ Perdida de Restaurante registrado
 4. Comensal **=envia=>** RestaurantesCercanosA(Comensal, ubicacion_comensal) **=se envia a=>** RegistroRestaurantes
     > un nuevo Comensal solicita conocer los Restaurantes cercanos al Registro de Restaurantes
 
-5. RegistroRetaurantes **=envia=>** InformarRestaurantesCercanosA(Comensal, restaurantes_cercanos: Array<Restaurante>) **=se envia a=>** Comensal
-    > el Registro de Restaurantes informa de los restaurantes cercanos al usuario
+5. RegistroRetaurantes **=envia=>** InformarRestaurantesCercanosA(restaurantes_cercanos: Array<Restaurante>) **=se envia a=>** Comensal
+    > el Registro de Restaurantes informa de los restaurantes cercanos al Comensal
 
 6. Comensal **=envia=>** PedidosDisponibles() **=se envia a=>** Restaurante
     > el Comensal solicita conocer las opciones de pedidos disponibles para un Restaurante particular
