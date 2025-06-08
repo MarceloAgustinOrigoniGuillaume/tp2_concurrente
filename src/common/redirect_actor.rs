@@ -97,12 +97,12 @@ async fn send_event_to(target: String , event: Event){
                     println!("[Redirector] Sent to  {:?}", event);
                 },
                 Err(err)=>{
-                    println!("[Redirector] Failed send {:?}", err);
+                    println!("[Redirector] Failed send {}", err);
                 }
             }
         },
 
-        Err(err)=>print!("[Redirector] Failed connection {:?}", err)            
+        Err(err)=>println!("[Redirector] Failed connection {}", err)            
     };
 
 }

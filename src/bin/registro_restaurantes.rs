@@ -40,6 +40,14 @@ async fn start_listeners(address: String){
 
     let main_actor = RegistroRestaurantes::new(other_nodes).start();
 
+
+    // Set up some logic!
+    main_actor.send(Registrar {
+        restaurante: "127.0.0.1:10000".to_string(),
+        ubicacion: (0, 0),
+    }).await;
+    
+
     //println!("ACTORS? {:?}", actors);
 
 

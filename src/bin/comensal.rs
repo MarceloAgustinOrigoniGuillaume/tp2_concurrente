@@ -1,8 +1,11 @@
 use std::env;
 use actix::Actor;
-use pedidos_rust::actors::comensal::Comensal;
+use pedidos_rust::actors::comensal::*;
 use pedidos_rust::common::interfaz_externa::InterfazExterna;
 use pedidos_rust::common::redirect_actor::RedirectActor;
+
+use pedidos_rust::common::streams::MessageListener;
+use pedidos_rust::common::streams::ResolverBuilder;
 
 
 async fn start_interfaz(address: String, ubicacion: (i32, i32)){
@@ -21,6 +24,34 @@ async fn start_interfaz(address: String, ubicacion: (i32, i32)){
     interfaz.listen().await;    
 }
 
+async fn start_listeners(address: String, ubicacion: (i32, i32)){
+
+    let dirs_registros = vec!["127.0.0.1:50050", "127.0.0.1:50051", "127.0.0.1:50052"];
+
+
+
+    let other_nodes = dirs_registros.iter()
+                            .map(|adr| RedirectActor::new(adr).start())
+                            .collect::<Vec<_>>();
+
+
+    let main_actor = Comensal::new(address.clone(), ubicacion, other_nodes).start();
+
+    let mut resolver = ResolverBuilder::new();
+
+    resolver.add_key_message::<InformarRestaurantesCercanosA>("InformarRestaurantesCercanosA");
+    //resolver.add_message::<InformarRestaurantesCercanosA>(); // Con el nombre del tipo perse como key.
+
+    let mut listener = MessageListener::with_string(main_actor, &resolver, address);
+
+
+    listener.listen_tcp().await;
+}
+
+
+
+
+
 
 // cargo run --bin comensal -- 127.0.0.1:50000 0 0
 #[actix::main]
@@ -36,7 +67,8 @@ async fn main() {
     let ubicacion = (x, y);
 
 
-    start_interfaz(address, ubicacion).await;
+    start_listeners(address, ubicacion).await;
+    //start_interfaz(address, ubicacion).await;
 }
 
 /*
