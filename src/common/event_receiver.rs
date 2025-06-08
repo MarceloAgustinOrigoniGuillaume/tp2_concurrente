@@ -65,12 +65,11 @@ where
 
                     Some(handler)=>{
                         println!("[Event Stream Receiver] Got handler for event {:?} data {:?}", event.event_type, event.data);
-
+                        handler(self.target.clone(), event.data);
                     },
                     None => println!("[Event Stream Receiver] Received not supported event {:?}", event.event_type)
                 }
                 
-                //self.target.do_send(item);
             },
 
             Err(e) => eprintln!("Stream error: {}", e),

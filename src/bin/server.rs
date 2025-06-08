@@ -16,6 +16,7 @@ use pedidos_rust::repartidor::messages::*;
 
 #[actix_rt::main]
 async fn main() {
+
     let addr = CoordinatorActor::new().start();
     let mut resolver = ResolverBuilder::new();
 
