@@ -1,6 +1,4 @@
-use tokio::io::{AsyncRead, AsyncReadExt,
-    AsyncWrite, AsyncWriteExt};
-
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 use serde::Serialize;
 use serde_json;
@@ -16,16 +14,14 @@ pub struct Event {
 }
 
 impl Event {
-    pub fn new(event_type: &str,
-     data:&str) -> Self {
+    pub fn new(event_type: &str, data:&str) -> Self {
         Event {
             event_type: event_type.to_string(),
             data: data.to_string(),
         }
     }
 
-    pub fn from_serial<T: Serialize>(event_type: &str,
-     data:&T) -> Self {
+    pub fn from_serial<T: Serialize>(event_type: &str, data:&T) -> Self {
         Event {
             event_type: event_type.to_string(),
             data: to_json_string(data).expect("Serializable should serialize without errors."),
@@ -79,14 +75,3 @@ impl Event {
 
 
 }
-
-
-
-// SERIALIZER
-
-
-
-
-
-
-

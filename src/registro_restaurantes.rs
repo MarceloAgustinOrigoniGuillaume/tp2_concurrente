@@ -1,21 +1,30 @@
 use actix::{ Actor, Addr, Context, Handler, Message };
+use serde::Serialize;
 use std::collections::HashMap;
 
-use crate::common::{ redirect_actor::*};
-use crate::comensal::*;
+use crate::common::redirect_actor::RedirectActor;
+use crate::common::redirect_actor::NotifyRemoteMessage;
+use crate::comensal::InformarRestaurantesCercanosA;
 
 
 pub struct RegistroRestaurantes {
-    nodos_registros: Vec<String>,
+    nodos_registros: Vec<Addr<RedirectActor>>,
     restaurantes: HashMap<String, (i32, i32)>,
+}
+impl RegistroRestaurantes {
+    pub fn new(nodos_registros: Vec<Addr<RedirectActor>>) -> Self {
+        Self {
+            nodos_registros,
+            restaurantes: HashMap::new(),
+        }
+    }
 }
 impl Actor for RegistroRestaurantes {
     type Context = Context<Self>;
 }
 
 
-
-#[derive(Clone)]
+#[derive(Serialize)]
 pub struct Registrar {
     pub restaurante: String,
     pub ubicacion: (i32, i32),
@@ -32,20 +41,20 @@ impl Handler<Registrar> for RegistroRestaurantes {
         }
 
         self.restaurantes.insert(msg.restaurante.clone(), msg.ubicacion);
-        println!("RegistroRestaurantes: Se registró el restaurante: {} en la ubicación: {}, {}", msg.restaurante, msg.ubicacion.0, msg.ubicacion.1);
-        /*
-        // TODO Wrapper TCP
+        println!("[RegistroRestaurantes] Se registró el restaurante: {} en la ubicación: {}, {}", msg.restaurante, msg.ubicacion.0, msg.ubicacion.1);
         self.nodos_registros.iter().for_each(|nodo_registro| {
-            let nodo = RegistroRestaurantes { address: nodo_registro }.start();
-            nodo.do_send(msg.clone());
+            nodo_registro.do_send(
+                NotifyRemoteMessage::new("Registrar", &Registrar {
+                    restaurante: msg.restaurante.clone(),
+                    ubicacion: msg.ubicacion.clone()
+                })
+            );
         });
-        */
     }
 }
 
 
-
-#[derive(Clone)]
+#[derive(Serialize)]
 pub struct Eliminar {
     pub restaurante: String
 }
@@ -61,20 +70,19 @@ impl Handler<Eliminar> for RegistroRestaurantes {
         }
 
         self.restaurantes.remove(&msg.restaurante);
-        println!("RegistroRestaurantes: Se borro el restaurante: {}", msg.restaurante);
-        /*
-        // TODO Wrapper TCP
+        println!("[RegistroRestaurantes] Se borro el restaurante: {}", msg.restaurante);
         self.nodos_registros.iter().for_each(|nodo_registro| {
-            let nodo = RegistroRestaurantes { address: nodo_registro }.start();
-            nodo.do_send(msg.clone());
+            nodo_registro.do_send(
+                NotifyRemoteMessage::new("Eliminar", &Eliminar {
+                    restaurante: msg.restaurante.clone()
+                })
+            );
         });
-
-        */
     }
 }
 
 
-
+#[derive(Serialize)]
 pub struct RestaurantesCercanosA {
     pub comensal: String,
     pub ubicacion: (i32, i32)
@@ -86,16 +94,11 @@ impl Handler<RestaurantesCercanosA> for RegistroRestaurantes {
     type Result = ();
 
     fn handle(&mut self, msg: RestaurantesCercanosA, _ctx: &mut Context<Self>) {
-        println!("RegistroRestaurantes: El comensal: {} quiere conocer sus restaurantes mas cercanos", msg.comensal);
-        // TODO Wrapper TCP
-        let comensal = RedirectActor::new_str(&msg.comensal).start();
-        let restaurantes_cercanos: Vec<String> = self.restaurantes.keys().cloned().collect(); // TODO solo cercanos no todos
-        
-        // TIENE QUE IMPLEMENTAR SERIALIZABLE!
+        println!("[RegistroRestaurantes] El comensal: {} quiere conocer sus restaurantes mas cercanos", msg.comensal);
+        let restaurantes_cercanos: Vec<String> = self.restaurantes.keys().cloned().collect();
+        let comensal = RedirectActor::new_string(&msg.comensal).start();
         comensal.do_send(
-            NotifyRemoteMessage::new("InformarRestaurantesCercanosA",
-                        &InformarRestaurantesCercanosA {restaurantes_cercanos}
-                )
-            );
+            NotifyRemoteMessage::new("InformarRestaurantesCercanosA", &InformarRestaurantesCercanosA { restaurantes_cercanos })
+        );
     }
 }

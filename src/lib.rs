@@ -1,4 +1,5 @@
 pub mod comensal;
+pub mod restaurante;
 pub mod registro_restaurantes;
 
 pub mod common {
