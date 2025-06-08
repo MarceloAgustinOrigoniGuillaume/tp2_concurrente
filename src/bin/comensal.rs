@@ -4,6 +4,24 @@ use pedidos_rust::actors::comensal::Comensal;
 use pedidos_rust::common::interfaz_externa::InterfazExterna;
 use pedidos_rust::common::redirect_actor::RedirectActor;
 
+
+async fn start_interfaz(address: String, ubicacion: (i32, i32)){
+    let interfaz = InterfazExterna::new(address.clone(), || {
+        Comensal::new(
+            address.clone(),
+            ubicacion,
+            vec![
+                RedirectActor::new("127.0.0.1:50050").start(),
+                RedirectActor::new("127.0.0.1:50051").start(),
+                RedirectActor::new("127.0.0.1:50052").start(),
+            ],
+        )
+    });
+
+    interfaz.listen().await;    
+}
+
+
 // cargo run --bin comensal -- 127.0.0.1:50000 0 0
 #[actix::main]
 async fn main() {
@@ -17,19 +35,8 @@ async fn main() {
     let y = args[3].parse::<i32>().expect("y should be a number");
     let ubicacion = (x, y);
 
-    let interfaz = InterfazExterna::new(address.clone(), || {
-        Comensal::new(
-            address.clone(),
-            ubicacion,
-            vec![
-                RedirectActor::new("127.0.0.1:50050").start(),
-                RedirectActor::new("127.0.0.1:50051").start(),
-                RedirectActor::new("127.0.0.1:50052").start(),
-            ],
-        )
-    });
 
-    interfaz.listen().await;
+    start_interfaz(address, ubicacion).await;
 }
 
 /*

@@ -7,15 +7,9 @@ use pedidos_rust::common::redirect_actor::RedirectActor;
 // cargo run --bin registro_restaurantes -- 127.0.0.1:50050
 // cargo run --bin registro_restaurantes -- 127.0.0.1:50051
 // cargo run --bin registro_restaurantes -- 127.0.0.1:50052
-#[actix::main]
-async fn main() {
-    let args: Vec<String> = env::args().collect();
-    if args.len() != 2 {
-        eprintln!("{} <IP:port>", args[0]);
-        std::process::exit(1);
-    }
-    let address = args[1].clone();
 
+
+async fn start_intefaz(address: String){
     let interfaz = InterfazExterna::new(address.clone(), || {
         RegistroRestaurantes::new(vec![
             RedirectActor::new("127.0.0.1:50050").start(),
@@ -25,6 +19,19 @@ async fn main() {
     });
 
     interfaz.listen().await;
+}
+
+
+#[actix::main]
+async fn main() {
+    let args: Vec<String> = env::args().collect();
+    if args.len() != 2 {
+        eprintln!("{} <IP:port>", args[0]);
+        std::process::exit(1);
+    }
+    let address = args[1].clone();
+
+    start_intefaz(address).await;
 }
 
 /*
