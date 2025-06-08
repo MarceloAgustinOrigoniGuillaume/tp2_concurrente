@@ -36,6 +36,8 @@ impl Handler<PrintMessage> for BaseActor {
         println!("[Repartidor] PrintMessage: {} count curr: {} == {}", msg.message, self.message_count, msg.message == "SEND");
         self.last_message_info = msg.message.clone();
         self.message_count += 1;
+
+        self.nodes.do_send(NotifyRemoteMessage::new("NOT HANDLED", &msg));            
     }
 }
 
@@ -49,7 +51,7 @@ impl Handler<EchoMessage> for BaseActor {
         self.message_count += 1;
 
         if msg.should_forward() {
-            self.nodes.do_send(NotifyRemoteMessage::new("ECHO", &(msg.forward())));            
+            self.nodes.do_send(NotifyRemoteMessage::from(&(msg.forward())));            
         }
     }
 }

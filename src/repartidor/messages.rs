@@ -1,16 +1,14 @@
 use actix::prelude::*;
-use serde::Serialize;
-
+use serde::{Serialize, Deserialize};
 // Define a message that can be sent to the actor
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct MyData {
     pub name: String,
     pub value: u32,
 }
 
-#[derive(Serialize)]
-#[derive(Message)]
+#[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
 pub struct PrintMessage{
     pub message: String
@@ -26,8 +24,7 @@ impl PrintMessage {
 
 
 
-#[derive(Serialize)]
-#[derive(Message)]
+#[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
 pub struct EchoMessage{
     pub message: String,

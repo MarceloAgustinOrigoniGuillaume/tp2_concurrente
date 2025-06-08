@@ -7,6 +7,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio_stream::wrappers::LinesStream;
 
 use pedidos_rust::repartidor::streams::MessageListener;
+use pedidos_rust::repartidor::streams::ResolverBuilder;
 
 use pedidos_rust::common::event::Event;
 
@@ -15,11 +16,14 @@ use pedidos_rust::repartidor::messages::*;
 
 #[actix_rt::main]
 async fn main() {
-
-
     let addr = CoordinatorActor::new().start();
+    let mut resolver = ResolverBuilder::new();
 
-    let listener = MessageListener::new(addr, "127.0.0.1:7878");
+
+    resolver.add_handler::<EchoMessage>();
+
+    let mut listener = MessageListener::new(addr, &resolver, "127.0.0.1:7878");
+
 
     listener.listen_tcp().await;
 }

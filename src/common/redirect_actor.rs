@@ -1,6 +1,5 @@
 use actix::prelude::*;
 
-use serde::Serialize;
 use serde_json;
 use tokio::net::TcpStream;
 use crate::common::event::Event;
@@ -8,6 +7,13 @@ use actix_async_handler::async_handler;
 use std::pin::Pin;
 use tokio::runtime::Runtime;
 use std::thread;
+
+
+use std::any::type_name;
+
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
 
 fn to_json_string<T: Serialize>(val: &T) -> serde_json::Result<String> {
     serde_json::to_string(val)
@@ -31,6 +37,15 @@ impl NotifyRemoteMessage {
             keep_alive: false,
         }
     }    
+
+    pub fn from<T: Message + DeserializeOwned + Serialize>(message:&T) -> Self {
+        NotifyRemoteMessage {
+            kind: type_name::<T>().to_string(),
+            payload: to_json_string(message).expect("Serializable should serialize without errors."),
+            keep_alive: false,
+        }
+    }    
+
 }
 
 

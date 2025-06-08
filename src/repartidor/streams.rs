@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use tokio::io::{AsyncRead};
 use actix::prelude::*;
 
@@ -10,6 +12,20 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, split, WriteHalf};
 use tokio::net::{TcpListener, TcpStream};
 
 use crate::common::event::Event;
+
+use std::any::type_name;
+use serde::de::DeserializeOwned;
+
+use actix::dev::ToEnvelope;
+use std::sync::Arc;
+
+type HandlerCallback<A> = Box<dyn Fn(Addr<A>, String) + Send + Sync>;
+
+type EventHandler<A> = Arc<HandlerCallback<A>>;
+
+type EventResolver<A> = Box<dyn Fn(String) -> Option<EventHandler<A>> + Send + Sync>;
+
+type EventMapper<A> = HashMap<String, EventHandler<A>>;
 
 pub async fn decode_next_event<R: AsyncRead + Unpin>(mut reader: R) -> Option<(io::Result<Event>, R)> {
 
@@ -34,16 +50,18 @@ where
 {
     target: Addr<A>,
     remote_target: SocketAddr,
+    resolver: EventResolver<A>   
 }
 
 impl<A> EventReceiver<A>
 where
     A: Actor + 'static,
 {
-    pub fn new(target: Addr<A>, remote_target: SocketAddr) -> Self {
+    pub fn new(target: Addr<A>, remote_target: SocketAddr, resolver: EventResolver<A>) -> Self {
         Self {
             target: target,
-            remote_target: remote_target
+            remote_target: remote_target,
+            resolver: resolver
         }
     }
 }
@@ -65,7 +83,16 @@ where
     fn handle(&mut self, item: io::Result<Event>, _ctx: &mut Self::Context) {
         match item {
             Ok(event) => {
-                println!("Received event NOW: type: {:?} data: {:?}", event.event_type, event.data);
+            
+                match (*self.resolver)(event.event_type.clone()) {
+
+                    Some(handler)=>{
+                        println!("[Event Stream Receiver] Got handler for event {:?} data {:?}", event.event_type, event.data);
+
+                    },
+                    None => println!("[Event Stream Receiver] Received not supported event {:?}", event.event_type)
+                }
+                
                 //self.target.do_send(item);
             },
 
@@ -77,6 +104,48 @@ where
 
 
 
+pub struct ResolverBuilder<A: Actor +  'static> {
+    handlers: EventMapper<A>
+}
+
+impl<A> ResolverBuilder<A> where
+    A: Actor + 'static {
+
+
+    pub fn new() -> Self {
+        Self {
+            handlers: HashMap::new(),
+        }
+    }
+
+    pub fn add_handler<M>(&mut self)
+    where
+        M: Message + DeserializeOwned + Send + 'static,
+        A: Handler<M>,
+        M::Result: Send,
+        A::Context: ToEnvelope<A, M>
+        //, <A as actix::Actor>::Context: ToEnvelope<A, M>
+        ,
+    {
+        let key = type_name::<M>().to_string(); // could also allow a manual key
+
+        self.handlers.insert(
+            key,
+            Arc::new(
+            Box::new(|addr: Addr<A>, payload: String| {
+                match serde_json::from_str::<M>(&payload) {
+                    Ok(msg) => addr.do_send(msg),
+                    Err(e) => eprintln!("Failed to deserialize {}: {}", type_name::<M>(), e),
+                }
+            })
+            ),
+        );
+    }
+
+    pub fn get_arc(&self) -> Arc<EventMapper<A>>{
+        self.handlers.clone().into()
+    }
+}
 
 
 
@@ -85,35 +154,38 @@ where
 
 
 
+
+// dyn Fn(Addr<A>, String) // Function that receives the target actor.. and the payload and internally does the dosend.
 
 //StreamHandler<io::Result<Event>> + Unpin +
 pub struct MessageListener<A: Actor +  'static> {
     actor : Addr<A>,
     bind_addr: SocketAddr,
+    handlers: Arc<EventMapper<A>>
 }
 
 impl<A> MessageListener<A> where
     A: Actor + 'static {
 
 
-    pub fn new(actor: Addr<A>, bind_addr: &str) -> Self {
+    pub fn new(actor: Addr<A>, resolver: &ResolverBuilder<A>, bind_addr: &str) -> Self {
         Self {
             actor: actor,
             bind_addr: bind_addr.parse().unwrap(),
+            handlers: resolver.get_arc(),
         }
     }
 
-    pub fn with_addr(actor: Addr<A>, bind_addr: SocketAddr) -> Self {
+    pub fn with_addr(actor: Addr<A>, resolver: &ResolverBuilder<A>, bind_addr: SocketAddr) -> Self {
         Self {
             actor: actor,
             bind_addr,
+            handlers: resolver.get_arc(),
         }
     }
 
-
-
-
     pub async fn listen_tcp(&self){
+
 
         match TcpListener::bind(self.bind_addr).await {
 
@@ -122,6 +194,7 @@ impl<A> MessageListener<A> where
                 
                 while let Ok((mut stream, _peer_addr)) = listener.accept().await {
                     println!("[{:?}] Peer conectado", _peer_addr);
+                    let handlers = Arc::clone(&self.handlers);
 
                     EventReceiver::<A>::create(|ctx| {
                         let (mut reader, write_half) = split(stream);
@@ -130,7 +203,11 @@ impl<A> MessageListener<A> where
 
                         EventReceiver::<A>::add_stream(fin_stream, ctx);
 
-                        EventReceiver::<A>::new(self.actor.clone(), _peer_addr)
+                        EventReceiver::<A>::new(self.actor.clone(), _peer_addr,
+                            Box::new(move |event_type: String| {
+                                handlers.get(&event_type).cloned()
+                            })
+                            )
                     });
                 }
 

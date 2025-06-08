@@ -37,3 +37,18 @@ impl Handler<PrintMessage> for CoordinatorActor {
 
     }
 }
+
+
+// Implement a message handler for the actor
+impl Handler<EchoMessage> for CoordinatorActor {
+    type Result = ();
+
+    fn handle(&mut self, msg: EchoMessage, _ctx: &mut Context<Self>) -> Self::Result {
+        println!("[Coordinador Repartidor ECHO] Received: {} count echo left: {}", msg.message, msg.count);
+        self.message_count += 1;
+
+        //if msg.should_forward() {
+        //    self.nodes.do_send(NotifyRemoteMessage::new("ECHO", &(msg.forward())));            
+        //}
+    }
+}
