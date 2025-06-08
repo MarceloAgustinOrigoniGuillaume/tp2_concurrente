@@ -1,8 +1,14 @@
 use std::env;
 use actix::Actor;
-use pedidos_rust::actors::registro_restaurantes::RegistroRestaurantes;
+use pedidos_rust::actors::registro_restaurantes::*;
+
+
 use pedidos_rust::common::interfaz_externa::InterfazExterna;
 use pedidos_rust::common::redirect_actor::RedirectActor;
+
+
+use pedidos_rust::common::streams::MessageListener;
+use pedidos_rust::common::streams::ResolverBuilder;
 
 // cargo run --bin registro_restaurantes -- 127.0.0.1:50050
 // cargo run --bin registro_restaurantes -- 127.0.0.1:50051
@@ -22,6 +28,49 @@ async fn start_intefaz(address: String){
 }
 
 
+async fn start_listeners(address: String){
+    
+
+    let dirs_registros = vec!["127.0.0.1:50050", "127.0.0.1:50051", "127.0.0.1:50052"];
+
+    let other_nodes = dirs_registros.iter().filter(|itm| itm.to_string() != address)
+                            .map(|adr| RedirectActor::new(adr).start())
+                            .collect::<Vec<_>>();
+
+
+    let main_actor = RegistroRestaurantes::new(other_nodes).start();
+
+    //println!("ACTORS? {:?}", actors);
+
+
+    let mut resolver = ResolverBuilder::new();
+
+    resolver.add_key_message::<RestaurantesCercanosA>("RestaurantesCercanosA");
+    //resolver.add_message::<RestaurantesCercanosA>(); // Con el nombre del tipo perse como key.
+
+    let mut listener = MessageListener::with_string(main_actor, &resolver, address);
+
+
+    listener.listen_tcp().await;
+
+
+    /*
+    let interfaz = InterfazExterna::new(address.clone(), || {
+        RegistroRestaurantes::new(vec![
+            RedirectActor::new("127.0.0.1:50050").start(),
+            RedirectActor::new("127.0.0.1:50051").start(),
+            RedirectActor::new("127.0.0.1:50052").start(),
+        ])
+    });
+
+    interfaz.listen().await;
+    */
+}
+
+
+
+
+
 #[actix::main]
 async fn main() {
     let args: Vec<String> = env::args().collect();
@@ -31,7 +80,7 @@ async fn main() {
     }
     let address = args[1].clone();
 
-    start_intefaz(address).await;
+    start_listeners(address).await;
 }
 
 /*

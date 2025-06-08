@@ -60,7 +60,7 @@ impl<A> ResolverBuilder<A> where
         }
     }
 
-    pub fn add_handler<M>(&mut self)
+    pub fn add_message<M>(&mut self)
     where
         M: Message + DeserializeOwned + Send + 'static,
         A: Handler<M>,
@@ -69,7 +69,7 @@ impl<A> ResolverBuilder<A> where
     {
         let key = type_name::<M>().to_string(); // could also allow a manual key
 
-        self.add_key_handler(key,
+        self.add_handler(key,
             Box::new(|addr: Addr<A>, payload: String| {
                 match serde_json::from_str::<M>(&payload) {
                     Ok(msg) => addr.do_send(msg),
@@ -79,7 +79,25 @@ impl<A> ResolverBuilder<A> where
         );
     }
 
-    pub fn add_key_handler(&mut self, key: String, handler: HandlerCallback<A>){
+    pub fn add_key_message<M>(&mut self, key: &str)
+    where
+        M: Message + DeserializeOwned + Send + 'static,
+        A: Handler<M>,
+        M::Result: Send,
+        A::Context: ToEnvelope<A, M>
+    {
+        self.add_handler(key.to_string(),
+            Box::new(|addr: Addr<A>, payload: String| {
+                match serde_json::from_str::<M>(&payload) {
+                    Ok(msg) => addr.do_send(msg),
+                    Err(e) => eprintln!("Failed to deserialize {}: {}", type_name::<M>(), e),
+                }
+            })
+        );
+    }
+
+
+    pub fn add_handler(&mut self, key: String, handler: HandlerCallback<A>){
         self.handlers.insert(
             key,
             Arc::new(handler),
@@ -104,6 +122,14 @@ impl<A> MessageListener<A> where
 
 
     pub fn new(actor: Addr<A>, resolver: &ResolverBuilder<A>, bind_addr: &str) -> Self {
+        Self {
+            actor: actor,
+            bind_addr: bind_addr.parse().unwrap(),
+            handlers: resolver.get_arc(),
+        }
+    }
+
+    pub fn with_string(actor: Addr<A>, resolver: &ResolverBuilder<A>, bind_addr: String) -> Self {
         Self {
             actor: actor,
             bind_addr: bind_addr.parse().unwrap(),
