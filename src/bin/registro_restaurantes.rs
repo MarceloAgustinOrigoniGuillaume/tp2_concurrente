@@ -1,8 +1,21 @@
-use pedidos_rust::interfaz_externa_registro_restaurantes::{InterfazExternaRegistroRestaurantes};
+use actix::Actor;
+use pedidos_rust::actors::registro_restaurantes::RegistroRestaurantes;
+use pedidos_rust::common::interfaz_externa::InterfazExterna;
+use pedidos_rust::common::redirect_actor::RedirectActor;
 
 #[actix::main]
 async fn main() {
-    InterfazExternaRegistroRestaurantes::new("127.0.0.1:50050".to_string()).listen().await;
+    let address = "127.0.0.1:50050".to_string();
+
+    let interfaz = InterfazExterna::new(address.clone(), || {
+        RegistroRestaurantes::new(vec![
+            RedirectActor::new("127.0.0.1:50050").start(),
+            RedirectActor::new("127.0.0.1:50051").start(),
+            RedirectActor::new("127.0.0.1:50052").start(),
+        ])
+    });
+
+    interfaz.listen().await;
 }
 
 /*

@@ -1,8 +1,26 @@
-use pedidos_rust::interfaz_externa_comensal::{InterfazExternaComensal};
+use actix::Actor;
+use pedidos_rust::actors::comensal::Comensal;
+use pedidos_rust::common::interfaz_externa::InterfazExterna;
+use pedidos_rust::common::redirect_actor::RedirectActor;
 
 #[actix::main]
 async fn main() {
-    InterfazExternaComensal::new("127.0.0.1:50000".to_string(), (0, 0)).listen().await;
+    let address = "127.0.0.1:50000".to_string();
+    let ubicacion = (0, 0);
+
+    let interfaz = InterfazExterna::new(address.clone(), || {
+        Comensal::new(
+            address.clone(),
+            ubicacion,
+            vec![
+                RedirectActor::new("127.0.0.1:50050").start(),
+                RedirectActor::new("127.0.0.1:50051").start(),
+                RedirectActor::new("127.0.0.1:50052").start(),
+            ],
+        )
+    });
+
+    interfaz.listen().await;
 }
 
 /*
