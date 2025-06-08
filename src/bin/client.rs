@@ -62,13 +62,16 @@ async fn main() {
 
 
     addr.send(PrintMessage::new("SOME")).await;
-    addr.send(PrintMessage::new("MORE")).await;
-    addr.send(PrintMessage::new("SEND")).await;
-    addr.send(PrintMessage::new("KEEP")).await;
-    addr.send(PrintMessage::new("OF")).await;
-    addr.send(PrintMessage::new("SEND")).await;
-    addr.send(PrintMessage::new("THAT")).await;
-    let _ = addr.send(PrintMessage::new("SEND")).await;
+    addr.send(PrintMessage::new("MESSAGES")).await;
+
+    print!("\n");
+    addr.send(EchoMessage::new("MORE", 2)).await;
+
+    print!("\n");
+    addr.send(EchoMessage::new("OF", 3)).await;
+
+    print!("\n");
+    addr.send(EchoMessage::new("THAT", 1)).await;
     
     tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
     println!("FINISHED!");
