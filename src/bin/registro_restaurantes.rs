@@ -48,9 +48,6 @@ async fn start_listeners(address: String){
     }).await;
     
 
-    //println!("ACTORS? {:?}", actors);
-
-
     let mut resolver = ResolverBuilder::new();
 
     resolver.add_key_message::<RestaurantesCercanosA>("RestaurantesCercanosA");
@@ -62,17 +59,6 @@ async fn start_listeners(address: String){
     listener.listen_tcp().await;
 
 
-    /*
-    let interfaz = InterfazExterna::new(address.clone(), || {
-        RegistroRestaurantes::new(vec![
-            RedirectActor::new("127.0.0.1:50050").start(),
-            RedirectActor::new("127.0.0.1:50051").start(),
-            RedirectActor::new("127.0.0.1:50052").start(),
-        ])
-    });
-
-    interfaz.listen().await;
-    */
 }
 
 
