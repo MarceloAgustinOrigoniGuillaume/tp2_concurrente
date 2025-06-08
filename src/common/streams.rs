@@ -69,18 +69,23 @@ impl<A> ResolverBuilder<A> where
     {
         let key = type_name::<M>().to_string(); // could also allow a manual key
 
-        self.handlers.insert(
-            key,
-            Arc::new(
+        self.add_key_handler(key,
             Box::new(|addr: Addr<A>, payload: String| {
                 match serde_json::from_str::<M>(&payload) {
                     Ok(msg) => addr.do_send(msg),
                     Err(e) => eprintln!("Failed to deserialize {}: {}", type_name::<M>(), e),
                 }
             })
-            ),
         );
     }
+
+    pub fn add_key_handler(&mut self, key: String, handler: HandlerCallback<A>){
+        self.handlers.insert(
+            key,
+            Arc::new(handler),
+        );
+    }
+
 
     pub fn get_arc(&self) -> Arc<EventMapper<A>>{
         self.handlers.clone().into()
