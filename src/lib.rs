@@ -1,5 +1,8 @@
-pub mod comensal;
-pub mod registro_restaurantes;
+pub mod actors {
+    pub mod comensal;
+    pub mod registro_restaurantes;
+    pub mod restaurante;
+}
 
 pub mod common;
 pub mod repartidor;
