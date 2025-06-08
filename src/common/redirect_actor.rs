@@ -3,7 +3,7 @@ use actix::prelude::*;
 use serde::Serialize;
 use serde_json;
 use tokio::net::TcpStream;
-use crate::event::Event;
+use crate::common::event::Event;
 use actix_async_handler::async_handler;
 use std::pin::Pin;
 use tokio::runtime::Runtime;
@@ -44,6 +44,13 @@ impl RedirectActor {
     pub fn new(target: &str) -> Self {
         RedirectActor {
             target_addr: target.to_string(),
+            connection: None,
+        }
+    }
+
+    pub fn new_str(target: &String) -> Self {
+        RedirectActor {
+            target_addr: target.clone(),
             connection: None,
         }
     }

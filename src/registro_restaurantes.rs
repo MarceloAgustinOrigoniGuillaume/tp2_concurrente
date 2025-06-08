@@ -1,6 +1,10 @@
 use actix::{ Actor, Addr, Context, Handler, Message };
 use std::collections::HashMap;
 
+use crate::common::{ redirect_actor::*};
+use crate::comensal::*;
+
+
 pub struct RegistroRestaurantes {
     nodos_registros: Vec<String>,
     restaurantes: HashMap<String, (i32, i32)>,
@@ -29,11 +33,13 @@ impl Handler<Registrar> for RegistroRestaurantes {
 
         self.restaurantes.insert(msg.restaurante.clone(), msg.ubicacion);
         println!("RegistroRestaurantes: Se registró el restaurante: {} en la ubicación: {}, {}", msg.restaurante, msg.ubicacion.0, msg.ubicacion.1);
+        /*
         // TODO Wrapper TCP
         self.nodos_registros.iter().for_each(|nodo_registro| {
             let nodo = RegistroRestaurantes { address: nodo_registro }.start();
             nodo.do_send(msg.clone());
         });
+        */
     }
 }
 
@@ -56,11 +62,14 @@ impl Handler<Eliminar> for RegistroRestaurantes {
 
         self.restaurantes.remove(&msg.restaurante);
         println!("RegistroRestaurantes: Se borro el restaurante: {}", msg.restaurante);
+        /*
         // TODO Wrapper TCP
         self.nodos_registros.iter().for_each(|nodo_registro| {
             let nodo = RegistroRestaurantes { address: nodo_registro }.start();
             nodo.do_send(msg.clone());
         });
+
+        */
     }
 }
 
@@ -79,10 +88,14 @@ impl Handler<RestaurantesCercanosA> for RegistroRestaurantes {
     fn handle(&mut self, msg: RestaurantesCercanosA, _ctx: &mut Context<Self>) {
         println!("RegistroRestaurantes: El comensal: {} quiere conocer sus restaurantes mas cercanos", msg.comensal);
         // TODO Wrapper TCP
-        let comensal = Comensal { address: msg.comensal }.start();
+        let comensal = RedirectActor::new_str(&msg.comensal).start();
         let restaurantes_cercanos: Vec<String> = self.restaurantes.keys().cloned().collect(); // TODO solo cercanos no todos
-        comensal.do_send(InformarRestaurantesCercanosA {
-            restaurantes_cercanos
-        });
+        
+        // TIENE QUE IMPLEMENTAR SERIALIZABLE!
+        comensal.do_send(
+            NotifyRemoteMessage::new("InformarRestaurantesCercanosA",
+                        &InformarRestaurantesCercanosA {restaurantes_cercanos}
+                )
+            );
     }
 }

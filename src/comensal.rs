@@ -1,10 +1,12 @@
 use actix::{ Actor, Addr, Context, Handler, Message };
 use rand::{seq::SliceRandom, thread_rng};
-use crate::utils::{ estado_del_pedido::EstadoDelPedido, registro_restaurantes::RegistroRestaurantes };
+use crate::common::{ estado_del_pedido::EstadoDelPedido , redirect_actor::*};
+use crate::{ registro_restaurantes::RegistroRestaurantes};
+
 
 pub struct Comensal {
     ubicacion: (i32, i32),
-    registros_restaurantes: Vec<Addr<RegistroRestaurantes>>,
+    registros_restaurantes: Vec<Addr<RedirectActor>>,
     estado_del_pedido: Option<EstadoDelPedido>,
 }
 impl Actor for Comensal {
@@ -25,11 +27,14 @@ impl Handler<InformarRestaurantesCercanosA> for Comensal {
     fn handle(&mut self, msg: InformarRestaurantesCercanosA, _ctx: &mut Context<Self>) {
         println!("Comensal: Los restaurantes cercanos son: {:?}", msg.restaurantes_cercanos);
 
+        /*
         msg.restaurantes_cercanos.iter().for_each(|restaurante_cercano| {
             // TODO Wrapper TCP
             let restaurante = Restaurante { address: restaurante_cercano }.start();
             restaurante.do_send(PedidosDisponibles {});
         });
+        */
+
     }
 }
 
@@ -49,12 +54,14 @@ impl Handler<InformarPedidosDisponibles> for Comensal {
 
         if let Some(monto) = msg.menu.choose(&mut thread_rng()) {
             // TODO Wrapper TCP
+            /*
             let restaurante = Restaurante { address: restaurante /* TODO guardar restaurante */ }.start();
             restaurante.do_send(NuevoPedido {
                 // TODO obtener mi address,
                 monto,
                 ubicacion_comensal: self.ubicacion,
             });
+            */
         }
     }
 }
