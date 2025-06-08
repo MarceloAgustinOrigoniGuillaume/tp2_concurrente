@@ -60,14 +60,17 @@ async fn main() {
     let addr = BaseActor::new(remote_addr).start();
 
 
-    addr.send(PrintMessage::new("SOME"))
-    addr.send(PrintMessage::new("MORE"))
-    addr.send(PrintMessage::new("SEND"))
-    addr.send(PrintMessage::new("KEEP"))
-    addr.send(PrintMessage::new("OF"))
-    addr.send(PrintMessage::new("SEND"))
-    addr.send(PrintMessage::new("THAT"))
-    addr.send(PrintMessage::new("SEND")).await
+    addr.send(PrintMessage::new("SOME")).await;
+    addr.send(PrintMessage::new("MORE")).await;
+    addr.send(PrintMessage::new("SEND")).await;
+    addr.send(PrintMessage::new("KEEP")).await;
+    addr.send(PrintMessage::new("OF")).await;
+    addr.send(PrintMessage::new("SEND")).await;
+    addr.send(PrintMessage::new("THAT")).await;
+    let _ = addr.send(PrintMessage::new("SEND")).await;
+    
+    tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+    println!("FINISHED!");
 
 
 }

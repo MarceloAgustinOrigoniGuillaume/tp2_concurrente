@@ -59,10 +59,11 @@ impl Handler<PrintMessage> for BaseActor {
     type Result = u32;
 
     fn handle(&mut self, msg: PrintMessage, _ctx: &mut Context<Self>) -> Self::Result {
-        println!("[Actor] Received: {} count curr: {}", msg.message, self.message_count);
+        println!("[Actor] Received: {} count curr: {} == {}", msg.message, self.message_count, msg.message == "SEND");
 
         if msg.message == "SEND" {
-            self.nodes.send(NotifyRemoteMessage::new("PRINT", 
+            //println!("PUSH NOTIF MESSAGE!");
+            self.nodes.do_send(NotifyRemoteMessage::new("PRINT", 
                             &MyData{name: self.last_message_info.clone(), value: self.message_count}));
         }
 
