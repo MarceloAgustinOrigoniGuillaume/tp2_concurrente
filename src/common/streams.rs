@@ -12,6 +12,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, split, WriteHalf};
 use tokio::net::{TcpListener, TcpStream};
 
 use crate::common::event::Event;
+use crate::common::event_receiver::*;
 
 use std::any::type_name;
 use serde::de::DeserializeOwned;
@@ -25,7 +26,10 @@ type EventHandler<A> = Arc<HandlerCallback<A>>;
 
 type EventResolver<A> = Box<dyn Fn(String) -> Option<EventHandler<A>> + Send + Sync>;
 
+
 type EventMapper<A> = HashMap<String, EventHandler<A>>;
+
+
 
 pub async fn decode_next_event<R: AsyncRead + Unpin>(mut reader: R) -> Option<(io::Result<Event>, R)> {
 
@@ -41,68 +45,6 @@ pub fn events_stream<R: AsyncRead + Unpin + Send + 'static>(
 ) -> impl Stream<Item = io::Result<Event>> {
     futures::stream::unfold(base_reader, decode_next_event)
 }
-
-
-// Generic intermediate actor
-pub struct EventReceiver< A>
-where
-    A: Actor,
-{
-    target: Addr<A>,
-    remote_target: SocketAddr,
-    resolver: EventResolver<A>   
-}
-
-impl<A> EventReceiver<A>
-where
-    A: Actor + 'static,
-{
-    pub fn new(target: Addr<A>, remote_target: SocketAddr, resolver: EventResolver<A>) -> Self {
-        Self {
-            target: target,
-            remote_target: remote_target,
-            resolver: resolver
-        }
-    }
-}
-
-impl<A> Actor for EventReceiver<A>
-where
-    A: Actor + 'static,
-{
-    type Context = Context<Self>;
-    //fn started(&mut self, ctx: &mut Self::Context) {
-    //    ctx.add_stream(self.stream.clone());
-    //}
-}
-
-impl<A> StreamHandler<io::Result<Event>> for EventReceiver<A>
-where
-    A: Actor + 'static,
-{
-    fn handle(&mut self, item: io::Result<Event>, _ctx: &mut Self::Context) {
-        match item {
-            Ok(event) => {
-            
-                match (*self.resolver)(event.event_type.clone()) {
-
-                    Some(handler)=>{
-                        println!("[Event Stream Receiver] Got handler for event {:?} data {:?}", event.event_type, event.data);
-
-                    },
-                    None => println!("[Event Stream Receiver] Received not supported event {:?}", event.event_type)
-                }
-                
-                //self.target.do_send(item);
-            },
-
-            Err(e) => eprintln!("Stream error: {}", e),
-        }
-        
-    }
-}
-
-
 
 pub struct ResolverBuilder<A: Actor +  'static> {
     handlers: EventMapper<A>
@@ -124,8 +66,6 @@ impl<A> ResolverBuilder<A> where
         A: Handler<M>,
         M::Result: Send,
         A::Context: ToEnvelope<A, M>
-        //, <A as actix::Actor>::Context: ToEnvelope<A, M>
-        ,
     {
         let key = type_name::<M>().to_string(); // could also allow a manual key
 
@@ -146,16 +86,6 @@ impl<A> ResolverBuilder<A> where
         self.handlers.clone().into()
     }
 }
-
-
-
-
-
-
-
-
-
-// dyn Fn(Addr<A>, String) // Function that receives the target actor.. and the payload and internally does the dosend.
 
 //StreamHandler<io::Result<Event>> + Unpin +
 pub struct MessageListener<A: Actor +  'static> {
@@ -197,6 +127,7 @@ impl<A> MessageListener<A> where
                     let handlers = Arc::clone(&self.handlers);
 
                     EventReceiver::<A>::create(|ctx| {
+                        
                         let (mut reader, write_half) = split(stream);
 
                         let fin_stream = events_stream(reader);
@@ -219,30 +150,3 @@ impl<A> MessageListener<A> where
         }
     }
 }
-        /*
-        while let Ok((mut stream, addr)) = listener.accept().await {
-            println!("[{:?}] Cliente conectado", addr);
-
-            HelloServer::create(|ctx| {
-            let (mut reader, write_half) = split(stream);
-
-            /*
-            let fin_stream = stream::unfold(reader, 
-                move |mut state| async {
-                match Event::read_from(&mut state).await {
-                    Ok(event) => Some((Ok(event), state)),
-                    Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => None,
-                    Err(e) => Some((Err(e), state)),
-                }
-            });
-            */
-
-            let fin_stream = streams::events_stream(reader);
-    
-
-            HelloServer::add_stream(fin_stream, ctx);
-            //let write = Some(write_half);
-            //let tcp_sender = TcpSender { write }.start();
-            HelloServer { addr } //tcp_sender
-        });
-        */

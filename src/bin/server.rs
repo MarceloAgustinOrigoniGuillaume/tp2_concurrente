@@ -6,8 +6,8 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, split, WriteHalf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_stream::wrappers::LinesStream;
 
-use pedidos_rust::repartidor::streams::MessageListener;
-use pedidos_rust::repartidor::streams::ResolverBuilder;
+use pedidos_rust::common::streams::MessageListener;
+use pedidos_rust::common::streams::ResolverBuilder;
 
 use pedidos_rust::common::event::Event;
 
