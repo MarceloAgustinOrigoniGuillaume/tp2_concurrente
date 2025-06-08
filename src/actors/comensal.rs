@@ -1,7 +1,7 @@
 use actix::{Actor, Addr, Context, Handler, Message};
+use serde::{Serialize, Deserialize};
 use rand::seq::SliceRandom;
 use rand::thread_rng;
-use serde::{Deserialize, Serialize};
 
 use crate::actors::registro_restaurantes::RestaurantesCercanosA;
 use crate::actors::restaurante::NuevoPedido;
@@ -126,27 +126,19 @@ impl Handler<Notificar> for Comensal {
 impl EventHandler<Comensal> for Comensal {
     fn handle_event(event: Event, actor: &Addr<Comensal>) {
         match event.event_type.as_str() {
-            "InformarRestaurantesCercanosA" => {
-                match event.deserialize_data::<InformarRestaurantesCercanosA>() {
-                    Ok(msg) => actor.do_send(msg),
-                    Err(e) => eprintln!(
-                        "[Comensal] Error deserializando InformarRestaurantesCercanosA: {e}"
-                    ),
-                }
+            "InformarRestaurantesCercanosA" => match event.deserialize_data::<InformarRestaurantesCercanosA>() {
+                Ok(msg) => actor.do_send(msg),
+                Err(e) => eprintln!("[Comensal] Error deserializando InformarRestaurantesCercanosA: {e}")
             }
-            "InformarPedidosDisponibles" => {
-                match event.deserialize_data::<InformarPedidosDisponibles>() {
-                    Ok(msg) => actor.do_send(msg),
-                    Err(e) => {
-                        eprintln!("[Comensal] Error deserializando InformarPedidosDisponibles: {e}")
-                    }
-                }
+            "InformarPedidosDisponibles" => match event.deserialize_data::<InformarPedidosDisponibles>() {
+                Ok(msg) => actor.do_send(msg),
+                Err(e) => eprintln!("[Comensal] Error deserializando InformarPedidosDisponibles: {e}")
             }
             "Notificar" => match event.deserialize_data::<Notificar>() {
                 Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Comensal] Error deserializando Notificar: {e}"),
+                Err(e) => eprintln!("[Comensal] Error deserializando Notificar: {e}")
             },
-            other => eprintln!("[Comensal] Evento desconocido: {other}"),
+            other => eprintln!("[Comensal] Evento desconocido: {other}")
         }
     }
 }

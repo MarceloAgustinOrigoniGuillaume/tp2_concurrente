@@ -1,5 +1,5 @@
 use actix::{Actor, Addr, Context, Handler, Message};
-use serde::{Deserialize, Serialize};
+use serde::{Serialize, Deserialize};
 use std::collections::HashMap;
 
 use crate::actors::comensal::InformarRestaurantesCercanosA;
@@ -122,17 +122,17 @@ impl EventHandler<RegistroRestaurantes> for RegistroRestaurantes {
         match event.event_type.as_str() {
             "Registrar" => match event.deserialize_data::<Registrar>() {
                 Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Registro] Error deserializando Registrar: {e}"),
+                Err(e) => eprintln!("[Registro] Error deserializando Registrar: {e}")
             },
             "Eliminar" => match event.deserialize_data::<Eliminar>() {
                 Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Registro] Error deserializando Eliminar: {e}"),
+                Err(e) => eprintln!("[Registro] Error deserializando Eliminar: {e}")
             },
             "RestaurantesCercanosA" => match event.deserialize_data::<RestaurantesCercanosA>() {
                 Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Registro] Error deserializando RestaurantesCercanosA: {e}"),
+                Err(e) => eprintln!("[Registro] Error deserializando RestaurantesCercanosA: {e}")
             },
-            other => eprintln!("[Registro] Evento desconocido: {other}"),
+            other => eprintln!("[Registro] Evento desconocido: {other}")
         }
     }
 }

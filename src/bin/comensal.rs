@@ -1,12 +1,21 @@
+use std::env;
 use actix::Actor;
 use pedidos_rust::actors::comensal::Comensal;
 use pedidos_rust::common::interfaz_externa::InterfazExterna;
 use pedidos_rust::common::redirect_actor::RedirectActor;
 
+// cargo run --bin comensal -- 127.0.0.1:50000 0 0
 #[actix::main]
 async fn main() {
-    let address = "127.0.0.1:50000".to_string();
-    let ubicacion = (0, 0);
+    let args: Vec<String> = env::args().collect();
+    if args.len() != 4 {
+        eprintln!("{} <IP:port> <x> <y>", args[0]);
+        std::process::exit(1);
+    }
+    let address = args[1].clone();
+    let x = args[2].parse::<i32>().expect("x should be a number");
+    let y = args[3].parse::<i32>().expect("y should be a number");
+    let ubicacion = (x, y);
 
     let interfaz = InterfazExterna::new(address.clone(), || {
         Comensal::new(

@@ -39,7 +39,7 @@ where
                 loop {
                     match Event::read_from(&mut socket).await {
                         Ok(event) => {
-                            Self::handle_event(event, &actor);
+                            T::handle_event(event, &actor);
                         }
                         Err(e) => {
                             eprintln!("[InterfazExterna] Error {e} al leer evento");
@@ -49,13 +49,5 @@ where
                 }
             });
         }
-    }
-
-    fn handle_event(event: Event, actor: &Addr<T>)
-    where
-        T: Actor,
-        T: EventHandler<T>,
-    {
-        T::handle_event(event, actor);
     }
 }
