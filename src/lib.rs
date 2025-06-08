@@ -6,3 +6,6 @@ pub mod common {
 	pub mod redirect_actor;
 	pub mod estado_del_pedido;
 }
+
+
+pub mod repartidor;
