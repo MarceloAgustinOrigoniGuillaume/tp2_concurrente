@@ -1,19 +1,8 @@
-use actix::prelude::*;
-use pedidos_rust::registro_restaurantes::{RegistroRestaurantes};
-use pedidos_rust::common::redirect_actor::RedirectActor;
+use pedidos_rust::interfaz_externa_registro_restaurantes::{InterfazExternaRegistroRestaurantes};
 
 #[actix::main]
 async fn main() {
-    RegistroRestaurantes::new(
-        vec![
-            //RedirectActor::new("127.0.0.1:50050").start(),
-            RedirectActor::new("127.0.0.1:50051").start(),
-            RedirectActor::new("127.0.0.1:50052").start()
-        ],
-    )
-    .start();
-
-    actix::clock::sleep(std::time::Duration::from_millis(200)).await;
+    InterfazExternaRegistroRestaurantes::new("127.0.0.1:50050".to_string()).listen().await;
 }
 
 /*

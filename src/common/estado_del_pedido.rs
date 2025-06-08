@@ -1,7 +1,8 @@
 use std::fmt;
 use serde::Serialize;
+use serde::Deserialize;
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub enum EstadoDelPedido {
     EnPreparacion,
     Listo,

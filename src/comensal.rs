@@ -1,5 +1,6 @@
 use actix::{ Actor, Addr, Context, Handler, Message };
 use serde::Serialize;
+use serde::Deserialize;
 use rand::{seq::SliceRandom, thread_rng};
 use crate::common::redirect_actor::RedirectActor;
 use crate::common::redirect_actor::NotifyRemoteMessage;
@@ -43,7 +44,7 @@ impl Actor for Comensal {
 }
 
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct InformarRestaurantesCercanosA {
     pub restaurantes_cercanos: Vec<String>,
 }
@@ -66,7 +67,7 @@ impl Handler<InformarRestaurantesCercanosA> for Comensal {
 }
 
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct InformarPedidosDisponibles {
     pub menu: Vec<i32>,
 }
@@ -92,7 +93,7 @@ impl Handler<InformarPedidosDisponibles> for Comensal {
 }
 
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct Notificar {
     pub nuevo_estado_del_pedido: EstadoDelPedido,
 }

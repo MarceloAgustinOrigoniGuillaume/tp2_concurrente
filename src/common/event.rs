@@ -1,5 +1,6 @@
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
+use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json;
 
@@ -73,5 +74,7 @@ impl Event {
         Ok(Event { event_type, data })
     }
 
-
+    pub fn deserialize_data<T: DeserializeOwned>(&self) -> Result<T, serde_json::Error> {
+        serde_json::from_str(&self.data)
+    }
 }

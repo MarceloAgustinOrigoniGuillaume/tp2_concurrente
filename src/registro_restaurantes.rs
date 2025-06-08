@@ -1,5 +1,6 @@
 use actix::{ Actor, Addr, Context, Handler, Message };
 use serde::Serialize;
+use serde::Deserialize;
 use std::collections::HashMap;
 
 use crate::common::redirect_actor::RedirectActor;
@@ -24,7 +25,7 @@ impl Actor for RegistroRestaurantes {
 }
 
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct Registrar {
     pub restaurante: String,
     pub ubicacion: (i32, i32),
@@ -54,7 +55,7 @@ impl Handler<Registrar> for RegistroRestaurantes {
 }
 
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct Eliminar {
     pub restaurante: String
 }
@@ -82,7 +83,7 @@ impl Handler<Eliminar> for RegistroRestaurantes {
 }
 
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct RestaurantesCercanosA {
     pub comensal: String,
     pub ubicacion: (i32, i32)
