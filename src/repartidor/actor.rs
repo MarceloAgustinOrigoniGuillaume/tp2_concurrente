@@ -3,34 +3,8 @@ use actix::prelude::*;
 use serde::Serialize;
 
 use crate::common::redirect_actor::*;
-// Define a message that can be sent to the actor
-#[derive(Serialize)]
-struct MyData {
-    name: String,
-    value: u32,
-}
 
-
-
-#[derive(Serialize)]
-pub struct PrintMessage{
-    message: String
-}
-
-impl PrintMessage {
-    pub fn new(msg: &str) -> Self {
-        PrintMessage {
-            message: msg.to_string(),
-        }
-    }
-}
-
-
-
-// Implement the Message trait for the message type
-impl Message for PrintMessage {
-    type Result = u32; // This message does not return a result
-}
+use crate::repartidor::messages::*;
 
 // Define the actor
 pub struct BaseActor {
@@ -56,7 +30,7 @@ impl Actor for BaseActor {
 
 // Implement a message handler for the actor
 impl Handler<PrintMessage> for BaseActor {
-    type Result = u32;
+    type Result = ();
 
     fn handle(&mut self, msg: PrintMessage, _ctx: &mut Context<Self>) -> Self::Result {
         println!("[Actor] Received: {} count curr: {} == {}", msg.message, self.message_count, msg.message == "SEND");
@@ -69,8 +43,5 @@ impl Handler<PrintMessage> for BaseActor {
 
         self.last_message_info = msg.message.clone();
         self.message_count += 1;
-
-
-        return self.message_count;
     }
 }

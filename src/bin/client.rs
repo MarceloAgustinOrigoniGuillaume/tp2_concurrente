@@ -11,6 +11,7 @@ use pedidos_rust::common::event::Event;
 
 use pedidos_rust::common::redirect_actor::*; 
 use pedidos_rust::repartidor::actor::*; 
+use pedidos_rust::repartidor::messages::*; 
 
 /*
 #[derive(Serialize)]
