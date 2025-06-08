@@ -1,0 +1,110 @@
+use actix::prelude::*;
+
+use serde::Serialize;
+use serde_json;
+use tokio::net::TcpStream;
+use crate::event::Event;
+use actix_async_handler::async_handler;
+
+fn to_json_string<T: Serialize>(val: &T) -> serde_json::Result<String> {
+    serde_json::to_string(val)
+}
+
+
+
+// Define a message that can be sent to the actor
+pub struct NotifyRemoteMessage {
+    pub kind: String,
+    pub payload: String,
+    pub keep_alive: bool
+}
+
+impl NotifyRemoteMessage {
+    pub fn new<T: Serialize>(kind: &str, data:&T) -> Self {
+        NotifyRemoteMessage {
+            kind: kind.to_string(),
+            payload: to_json_string(data).expect("Serializable should serialize without errors."),
+            keep_alive: false,
+        }
+    }    
+}
+
+// Implement the Message trait for the message type
+impl Message for NotifyRemoteMessage {
+    type Result = (); // This message does not return a result
+}
+
+// Define the actor
+pub struct RedirectActor {
+   target_addr: String,
+   connection: Option<TcpStream>
+}
+
+impl RedirectActor {
+    pub fn new(target: &str) -> Self {
+        RedirectActor {
+            target_addr: target.to_string(),
+            connection: None,
+        }
+    }
+
+
+    async fn get_new_connection(&self) -> Option<TcpStream>{
+        match TcpStream::connect(self.target_addr.clone()).await {
+            Ok(vl)=>Some(vl),
+            Err(_)=>None            
+        }
+    }
+}
+
+
+// Implement the Actor trait for your actor
+impl Actor for RedirectActor {
+    type Context = Context<Self>; // This is the actor’s execution context
+
+}
+
+
+#[async_handler]
+impl Handler<NotifyRemoteMessage> for RedirectActor {
+    type Result = ();
+
+    async fn handle(&mut self, msg: NotifyRemoteMessage, ctx: &mut Self::Context) -> Self::Result {
+
+        if self.connection.is_none() {
+            // init connection
+            self.connection = self.get_new_connection().await;
+
+            if self.connection.is_none() {
+                println!("[Redirector] Discarding send message, failed connection to {}", self.target_addr);
+                return;
+            }
+
+            println!("[Redirector] Connected to {}", self.target_addr);
+        }
+
+
+        // For now str.
+        let mut event = Event::new(&msg.kind, &msg.payload);
+        //let mut event = Event::from_serial(msg.kind, &msg.payload);
+
+
+
+        match event.send_to(&mut self.connection.expect("Not disconnected in the middle of event creation")).await {
+            Ok(_)=>{
+                println!("[Redirector] Sent to  {:?}", event);
+
+                if !msg.keep_alive{
+                    self.connection = None;
+                }
+
+            },
+            Err(err)=>{
+                println!("[Redirector] Failed send {:?}", err);
+                self.connection = None;
+            }
+        }
+
+    }
+}
+
