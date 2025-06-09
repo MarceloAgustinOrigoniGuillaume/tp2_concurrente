@@ -25,6 +25,23 @@ impl Order {
 }
 
 
+/* // Se podria tener uno separado?
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")] // Or another type, like Result<_, _>
+pub struct AskCurrentOrders{
+    pub address: String,
+    pub location: Location,
+}
+
+impl AskCurrentOrders {
+    pub fn new(address: &String, location: Location) -> Self {
+        RegisterDelivery {
+            address: address.to_string(),
+            location: location
+        }
+    }
+}
+*/
 
 
 
@@ -139,9 +156,9 @@ pub struct TakeActionFailed {
 }
 
 impl TakeActionFailed {
-    pub fn with_msg(msg: String) -> Self {
+    pub fn with_msg(msg: &str) -> Self {
         TakeActionFailed {
-            msg: msg
+            msg: msg.to_string()
         }
     }
 

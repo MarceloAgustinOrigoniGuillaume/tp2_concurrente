@@ -22,6 +22,9 @@ async fn start_listeners(address: String, location: (i32, i32)){
 
     resolver.add_message::<PreviousActiveOrder>();
     resolver.add_message::<ListActiveOrders>();
+    resolver.add_message::<TakeActionSuccess>();
+    resolver.add_message::<TakeActionFailed>();
+
 
     let mut listener = MessageListener::with_string(main_actor, &resolver, address);
 

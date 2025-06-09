@@ -36,6 +36,7 @@ async fn start_listeners(address: String){
     let mut resolver = ResolverBuilder::new();
 
     resolver.add_message::<RegisterDelivery>();
+    resolver.add_message::<TakeOrder>();
 
     let mut listener = MessageListener::with_string(main_actor, &resolver, address);
 

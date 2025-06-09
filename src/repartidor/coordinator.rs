@@ -9,6 +9,11 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::Hasher;
 use std::hash::Hash;
 
+use rand::thread_rng;
+use rand::Rng;
+
+use rand::prelude::SliceRandom;
+
 
 type Location = (i32, i32);
 type TypeID = u64;
@@ -22,6 +27,7 @@ pub struct DeliveryCoordinator {
 
     //pending_orders_indexs: HashMap<TypeID, usize>,
     pending_orders: HashMap<TypeID, Order>, //Vec<Order>,
+    count_act: i32
 }
 
 impl DeliveryCoordinator {
@@ -31,7 +37,16 @@ impl DeliveryCoordinator {
             registered_deliveries: HashMap::new(),
             taken_orders: HashMap::new(),
             pending_orders: HashMap::new(),
+            count_act:4,
         }
+    }
+
+    fn should_allow()->bool{
+        let mut rng = rand::thread_rng();
+
+        let allow: bool = rng.r#gen(); // randomly true or false
+
+        allow
     }
 
     fn add_pending(&mut self, order : &Order){
@@ -48,11 +63,23 @@ impl DeliveryCoordinator {
         */
     }
 
-    fn take_order(&mut self, order : &Order) -> bool{
+    fn take_order(&mut self, delivery_adr: &String, order : &Order) -> bool{
+        let id = DeliveryCoordinator::get_order_id(order);
+        if self.pending_orders.contains_key(&id) {
+            self.count_act+=1;
+            self.add_pending(&Order::new(&"127.0.0.1:10000".to_string(), (self.count_act,self.count_act), (3,3)));
 
-        if let Some(value) = self.pending_orders.remove(&DeliveryCoordinator::get_order_id(order)) {
-            println!("[Coordinator Delivery] took order? {:?}",value);
-            return true;
+        //if let Some(value) = self.pending_orders.remove(&id) {
+            if DeliveryCoordinator::should_allow() {
+                let _ = self.pending_orders.remove(&id);
+                println!("[Coordinator Delivery] took order? {:?}",order);
+
+                return true;
+            }
+
+            println!("[Coordinator Delivery] Randomly blocked TAKE!?");
+
+            return false;
         }    
 
         println!("[Coordinator Delivery] Order not found at remove");
@@ -115,6 +142,31 @@ impl Handler<DispatchOrder> for DeliveryCoordinator {
         self.add_pending(&msg.order);
 
         println!("NOW GOT {} Pending orders!", self.pending_orders.len());
+    }
+}
+
+
+impl Handler<TakeOrder> for DeliveryCoordinator {
+    type Result = ();
+
+    fn handle(&mut self, msg: TakeOrder, _ctx: &mut Context<Self>) -> Self::Result {
+        println!("[Coordinator Delivery] Received Taker order,i.e from ... {} take {:?}", msg.delivery_adr, msg.order );  
+
+        let target = self.get_sender_actor(&msg.delivery_adr);
+
+
+        if self.take_order(&msg.delivery_adr, &msg.order) {
+            target.do_send( NotifyRemoteMessage::from(
+                &TakeActionSuccess::new(msg.order.clone())
+                )
+            )
+
+        } else{
+            target.do_send(NotifyRemoteMessage::from(
+                &TakeActionFailed::with_msg("Not Allowed!")
+                )
+            )
+        }
     }
 }
 

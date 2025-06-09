@@ -4,6 +4,10 @@ use crate::common::redirect_actor::*;
 
 use crate::repartidor::messages::*;
 
+use rand::thread_rng;
+use rand::prelude::SliceRandom;
+
+
 type Location = (i32, i32);
 
 // Define the actor
@@ -30,24 +34,7 @@ impl DeliveryActor {
         }
     }
 
-    fn send_take_order(&self, order: Order){
-        let msg = TakeOrder::new(self.address.clone(), order.clone());
-
-        self.coordinators
-            .iter()
-            .for_each(|coordinator| {
-                coordinator.do_send(
-                    NotifyRemoteMessage::from(&msg)
-                );
-            });
-    }
-}
-
-impl Actor for DeliveryActor {
-    type Context = Context<Self>;
-
-
-    fn started(&mut self, _ctx: &mut Self::Context) {
+    fn ask_register(&self){
         let msg = RegisterDelivery::new(&self.address, self.location);
         
         self.coordinators
@@ -57,6 +44,34 @@ impl Actor for DeliveryActor {
                     NotifyRemoteMessage::from(&msg)
                 );
             });
+    }
+
+    fn send_take_order(&self, order: &Order){
+        
+        //tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+        println!("[Repartidor] TRY TAKE {:?} ", order);
+
+        let msg = TakeOrder::new(self.address.clone(), order.clone());
+
+        self.coordinators[0].do_send(NotifyRemoteMessage::from(&msg));
+        /*
+        self.coordinators
+            .iter()
+            .for_each(|coordinator| {
+                coordinator.do_send(
+                    NotifyRemoteMessage::from(&msg)
+                );
+            });
+        */
+    }
+}
+
+impl Actor for DeliveryActor {
+    type Context = Context<Self>;
+
+
+    fn started(&mut self, _ctx: &mut Self::Context) {
+        self.ask_register();
     }
 }
 
@@ -78,8 +93,31 @@ impl Handler<ListActiveOrders> for DeliveryActor {
     type Result = ();
 
     fn handle(&mut self, msg: ListActiveOrders, _ctx: &mut Context<Self>) -> Self::Result {
-        println!("[Repartidor] Got to choose active order from ... {:?} ", msg.orders);
+        println!("[Repartidor] Got to choose active order from ... count orders: {} ", msg.orders.len());
 
+        if let Some(order) = msg.orders.choose(&mut thread_rng()) {
+            self.send_take_order(&order)
+        }
+    }
+}
+
+
+impl Handler<TakeActionFailed> for DeliveryActor {
+    type Result = ();
+
+    fn handle(&mut self, msg: TakeActionFailed, _ctx: &mut Context<Self>) -> Self::Result {
+        println!("[Repartidor] Take Action Failed!!! Reason? {} ... refetch", msg.msg);
+        self.ask_register();
+    }
+}
+
+impl Handler<TakeActionSuccess> for DeliveryActor {
+    type Result = ();
+
+    fn handle(&mut self, msg: TakeActionSuccess, _ctx: &mut Context<Self>) -> Self::Result {
+        println!("[Repartidor] Take Action Succeed!!!! Active send of: {:?}", msg.order);
+        self.active_order = Some(msg.order.clone());
+        println!("[Repartidor] ... Should sleep or something? mimic sleep.. but ... it ... is not async!");
     }
 }
 
