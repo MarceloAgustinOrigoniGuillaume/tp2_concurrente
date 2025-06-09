@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use tokio::io::{AsyncRead};
 use actix::prelude::*;
 
-use futures::Stream;
+//use futures::Stream;
 use std::io;
 use std::net::SocketAddr;
 

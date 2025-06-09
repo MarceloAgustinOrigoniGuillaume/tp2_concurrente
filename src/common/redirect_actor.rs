@@ -10,7 +10,9 @@ use std::any::type_name;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::common::tcp_sending::*;
+use crate::net::tcp_sending::TcpSender;
+use crate::net::redirector::Redirector;
+
 
 fn to_json_string<T: Serialize>(val: &T) -> serde_json::Result<String> {
     serde_json::to_string(val)
@@ -84,62 +86,8 @@ impl Handler<NotifyRemoteMessage> for RedirectActor {
     type Result = ();
 
     fn handle(&mut self, msg: NotifyRemoteMessage, ctx: &mut Self::Context) -> Self::Result {
-        tokio::spawn(send_event_to(self.target_addr.clone(), 
-                                    Event::new(&msg.kind, &msg.payload)));
+        TcpSender::new(self.target_addr.clone())
+            .do_send_event(Event::new(&msg.kind, &msg.payload));
+
     }
 }
-
-
-/*
-use std::thread;
-use tokio::runtime::Runtime;
-use actix_async_handler::async_handler;
-
- thread::spawn(|| {
-        // Create a new single-threaded Tokio runtime
-        let rt = Runtime::new().expect("Failed to create runtime");
-
-        rt.block_on(async {
-            println!("Running async code in isolated Tokio runtime");
-            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-            println!("Finished sleeping in isolated runtime");
-        });
-    });
-*/
-//#[async_handler]
-
-                /*
-                if self.connection.is_none() {
-                    // init connection
-                    self.connection = self.get_new_connection().await;
-
-                    if self.connection.is_none() {
-                        println!("[Redirector] Discarding send message, failed connection to {}", self.target_addr);
-                        return;
-                    }
-
-                    println!("[Redirector] Connected to {}", self.target_addr);
-                }
-
-                // For now str.
-                let mut event = Event::new(&msg.kind, &msg.payload);
-                //let mut event = Event::from_serial(msg.kind, &msg.payload);
-
-                let mut conn = self.get_new_connection().await;
-
-                match event.send_to(&mut conn.expect("Not disconnected in the middle of event creation")).await {
-                    Ok(_)=>{
-                        println!("[Redirector] Sent to  {:?}", event);
-
-                        if !msg.keep_alive{
-                            self.connection = None;
-                        }
-
-                    },
-                    Err(err)=>{
-                        println!("[Redirector] Failed send {:?}", err);
-                        self.connection = None;
-                    }
-                }
-
-                */
