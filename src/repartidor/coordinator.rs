@@ -1,54 +1,63 @@
 use actix::prelude::*;
 
-use serde::Serialize;
+use std::collections::HashMap;
 
 use crate::common::redirect_actor::*;
 use crate::repartidor::messages::*;
 
+use std::collections::hash_map::DefaultHasher;
+use std::hash::Hasher;
+use std::hash::Hash;
+
+
+type Location = (i32, i32);
+type TypeID = u64;
+
 // Define the actor
-pub struct CoordinatorActor {
-   last_message_info: String,
-   message_count : u32,
+pub struct DeliveryCoordinator {
+    coordinator_peers: Vec<Addr<RedirectActor>>,
+    registered_deliveries: HashMap<String, Location>,
+    taken_orders: HashMap<String, Order>,
+    pending_orders: HashMap<TypeID, Order>,
 }
 
-impl CoordinatorActor {
-    pub fn new() -> Self {
-        CoordinatorActor {
-            last_message_info: "".to_string(),
-            message_count: 0,
+impl DeliveryCoordinator {
+    pub fn new(coordinator_peers: Vec<Addr<RedirectActor>>) -> Self {
+        DeliveryCoordinator {
+            coordinator_peers: coordinator_peers,
+            registered_deliveries: HashMap::new(),
+            taken_orders: HashMap::new(),
+            pending_orders: HashMap::new(),
         }
+    }
+
+    pub fn get_order_id(order: &Order) -> TypeID {
+        let mut hasher = DefaultHasher::new();
+
+        order.client_adr.hash(&mut hasher);
+        order.restaurant_location.hash(&mut hasher); 
+        // skip client_location, assumed not needed.
+
+        hasher.finish()
     }
 }
 
 // Implement the Actor trait for your actor
-impl Actor for CoordinatorActor {
+impl Actor for DeliveryCoordinator {
     type Context = Context<Self>; // This is the actor’s execution context
-}
 
-// Implement a message handler for the actor
-impl Handler<PrintMessage> for CoordinatorActor {
-    type Result = ();
-
-    fn handle(&mut self, msg: PrintMessage, _ctx: &mut Context<Self>) -> Self::Result {
-        println!("[Repartidor Coordinator] Received: {} count curr: {} == {}", msg.message, self.message_count, msg.message == "SEND");
-
-        self.last_message_info = msg.message.clone();
-        self.message_count += 1;
-
+    fn started(&mut self, _ctx: &mut Self::Context) {
+        println!("[Coordinator Delivery] Started should check for leader and/or a copy of data?");
     }
 }
 
 
-// Implement a message handler for the actor
-impl Handler<EchoMessage> for CoordinatorActor {
+
+impl Handler<RegisterDelivery> for DeliveryCoordinator {
     type Result = ();
 
-    fn handle(&mut self, msg: EchoMessage, _ctx: &mut Context<Self>) -> Self::Result {
-        println!("[Coordinador Repartidor ECHO] Received: {} count echo left: {}", msg.message, msg.count);
-        self.message_count += 1;
-
-        //if msg.should_forward() {
-        //    self.nodes.do_send(NotifyRemoteMessage::new("ECHO", &(msg.forward())));            
-        //}
+    fn handle(&mut self, msg: RegisterDelivery, _ctx: &mut Context<Self>) -> Self::Result {
+        println!("[Coordinator Delivery] Received Register ... {} , location {:?}", msg.address, msg.location);
     }
 }
+

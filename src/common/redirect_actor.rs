@@ -3,10 +3,6 @@ use actix::prelude::*;
 use serde_json;
 use tokio::net::TcpStream;
 use crate::common::event::Event;
-use actix_async_handler::async_handler;
-use std::pin::Pin;
-use tokio::runtime::Runtime;
-use std::thread;
 
 
 use std::any::type_name;
@@ -88,16 +84,14 @@ impl Actor for RedirectActor {
 
 
 async fn send_event_to(target: String , event: Event){
-    println!("[Redirector] Sent to  {:?}",target);
-    
     match TcpStream::connect(target.clone()).await {
         Ok(mut conn)=>{
             match event.send_to(&mut conn).await {
                 Ok(_)=>{
-                    println!("[Redirector] Sent to  {:?}", event);
+                    println!("[Redirector] to {:?} sent {}", target, event.event_type);
                 },
                 Err(err)=>{
-                    println!("[Redirector] Failed send {}", err);
+                    println!("[Redirector] Failed send to {:?} {}",target, err);
                 }
             }
         },
@@ -112,7 +106,7 @@ impl Handler<NotifyRemoteMessage> for RedirectActor {
 
     fn handle(&mut self, msg: NotifyRemoteMessage, ctx: &mut Self::Context) -> Self::Result {
         //let mut event = Event::new(&msg.kind, &msg.payload);
-        println!("[Redirector] SHOULD SEND TO {:?}",self.target_addr);
+        //println!("[Redirector] SHOULD SEND TO {:?}",self.target_addr);
         tokio::spawn(send_event_to(self.target_addr.clone(), 
                                     Event::new(&msg.kind, &msg.payload)));
 
@@ -121,6 +115,10 @@ impl Handler<NotifyRemoteMessage> for RedirectActor {
 
 
 /*
+use std::thread;
+use tokio::runtime::Runtime;
+use actix_async_handler::async_handler;
+
  thread::spawn(|| {
         // Create a new single-threaded Tokio runtime
         let rt = Runtime::new().expect("Failed to create runtime");

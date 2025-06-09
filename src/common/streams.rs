@@ -7,9 +7,9 @@ use futures::Stream;
 use std::io;
 use std::net::SocketAddr;
 
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, split, WriteHalf};
+use tokio::io::{ split};
 
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::{TcpListener};// TcpStream
 
 use crate::common::event::Event;
 use crate::common::event_receiver::*;
@@ -153,13 +153,13 @@ impl<A> MessageListener<A> where
             Ok(listener) => {
                 println!("Esperando conexiones! {:?}", self.bind_addr);
                 
-                while let Ok((mut stream, _peer_addr)) = listener.accept().await {
+                while let Ok((stream, _peer_addr)) = listener.accept().await {
                     println!("[{:?}] Peer conectado", _peer_addr);
                     let handlers = Arc::clone(&self.handlers);
 
                     EventReceiver::<A>::create(|ctx| {
                         
-                        let (mut reader, write_half) = split(stream);
+                        let ( reader, _write_half) = split(stream);
 
                         let fin_stream = events_stream(reader);
 

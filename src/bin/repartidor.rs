@@ -1,0 +1,48 @@
+use std::env;
+use actix::Actor;
+use pedidos_rust::repartidor::actor::DeliveryActor;
+use pedidos_rust::repartidor::messages::*;
+
+use pedidos_rust::common::redirect_actor::RedirectActor;
+
+use pedidos_rust::common::streams::MessageListener;
+use pedidos_rust::common::streams::ResolverBuilder;
+
+async fn start_listeners(address: String, location: (i32, i32)){
+
+    let dirs_registros = vec!["127.0.0.1:50040"];
+
+    let other_nodes = dirs_registros.iter()
+                            .map(|adr| RedirectActor::new(adr).start())
+                            .collect::<Vec<_>>();
+
+    let main_actor = DeliveryActor::new(&address, location, other_nodes).start();
+
+    let mut resolver = ResolverBuilder::new();
+
+    resolver.add_message::<PreviousActiveOrder>();
+    resolver.add_message::<ListActiveOrders>();
+
+    let mut listener = MessageListener::with_string(main_actor, &resolver, address);
+
+
+    listener.listen_tcp().await;
+}
+
+
+// cargo run --bin comensal -- 127.0.0.1:50000 0 0
+#[actix::main]
+async fn main() {
+    let args: Vec<String> = env::args().collect();
+    if args.len() != 4 {
+        eprintln!("{} <IP:port> <x> <y>", args[0]);
+        std::process::exit(1);
+    }
+    let address = args[1].clone();
+    let x = args[2].parse::<i32>().expect("x should be a number");
+    let y = args[3].parse::<i32>().expect("y should be a number");
+    let location = (x, y);
+
+
+    start_listeners(address, location).await;
+}
