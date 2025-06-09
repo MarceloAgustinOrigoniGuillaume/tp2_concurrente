@@ -18,33 +18,16 @@ use std::any::type_name;
 use serde::de::DeserializeOwned;
 
 use actix::dev::ToEnvelope;
-use std::sync::Arc;
 
-type HandlerCallback<A> = Box<dyn Fn(Addr<A>, String) + Send + Sync>;
+//type HandlerCallback<A> = fn(Addr<A>, String);//Box<dyn Fn(Addr<A>, String) + Send + Sync>;
 
-type EventHandler<A> = Arc<HandlerCallback<A>>;
+//type EventHandler<A> = Arc<HandlerCallback<A>>;
 
-type EventResolver<A> = Box<dyn Fn(String) -> Option<EventHandler<A>> + Send + Sync>;
-
-
-type EventMapper<A> = HashMap<String, EventHandler<A>>;
+//type EventResolver<A> = Box<dyn Fn(String) -> Option<EventHandler<A>> + Send + Sync>;
 
 
+type EventMapper<A> = HashMap<String, HandlerCallback<A>>;
 
-pub async fn decode_next_event<R: AsyncRead + Unpin>(mut reader: R) -> Option<(io::Result<Event>, R)> {
-
-    match Event::read_from(&mut reader).await {
-        Ok(event) => Some((Ok(event), reader)),
-        Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => None,
-        Err(e) => Some((Err(e), reader)),
-    }
-}
-
-pub fn events_stream<R: AsyncRead + Unpin + Send + 'static>(
-    base_reader: R,
-) -> impl Stream<Item = io::Result<Event>> {
-    futures::stream::unfold(base_reader, decode_next_event)
-}
 
 pub struct ResolverBuilder<A: Actor +  'static> {
     handlers: EventMapper<A>
@@ -70,12 +53,12 @@ impl<A> ResolverBuilder<A> where
         let key = type_name::<M>().to_string(); // could also allow a manual key
 
         self.add_handler(key,
-            Box::new(|addr: Addr<A>, payload: String| {
+            |addr: Addr<A>, payload: String| {
                 match serde_json::from_str::<M>(&payload) {
                     Ok(msg) => addr.do_send(msg),
                     Err(e) => eprintln!("Failed to deserialize {}: {}", type_name::<M>(), e),
                 }
-            })
+            }
         );
     }
 
@@ -87,12 +70,12 @@ impl<A> ResolverBuilder<A> where
         A::Context: ToEnvelope<A, M>
     {
         self.add_handler(key.to_string(),
-            Box::new(|addr: Addr<A>, payload: String| {
+            |addr: Addr<A>, payload: String| {
                 match serde_json::from_str::<M>(&payload) {
                     Ok(msg) => addr.do_send(msg),
                     Err(e) => eprintln!("Failed to deserialize {}: {}", type_name::<M>(), e),
                 }
-            })
+            }
         );
     }
 
@@ -100,13 +83,13 @@ impl<A> ResolverBuilder<A> where
     pub fn add_handler(&mut self, key: String, handler: HandlerCallback<A>){
         self.handlers.insert(
             key,
-            Arc::new(handler),
+            handler//Arc::new(handler),
         );
     }
 
 
-    pub fn get_arc(&self) -> Arc<EventMapper<A>>{
-        self.handlers.clone().into()
+    pub fn get_arc(&self) -> EventMapper<A>{
+        self.handlers.clone()
     }
 }
 
@@ -114,8 +97,18 @@ impl<A> ResolverBuilder<A> where
 pub struct MessageListener<A: Actor +  'static> {
     actor : Addr<A>,
     bind_addr: SocketAddr,
-    handlers: Arc<EventMapper<A>>
+    handlers: EventMapper<A>
 }
+
+impl<A> EventResolver<A> for MessageListener<A> 
+where A: Actor + 'static 
+{
+    fn resolve(&self, event_type: String) -> Option<HandlerCallback<A>> {
+        self.handlers.get(&event_type).copied()
+    }
+}
+
+
 
 impl<A> MessageListener<A> where
     A: Actor + 'static {
@@ -155,22 +148,12 @@ impl<A> MessageListener<A> where
                 
                 while let Ok((stream, _peer_addr)) = listener.accept().await {
                     println!("[{:?}] Peer conectado", _peer_addr);
-                    let handlers = Arc::clone(&self.handlers);
 
-                    EventReceiver::<A>::create(|ctx| {
-                        
-                        let ( reader, _write_half) = split(stream);
+                    let mut receiver = EventReceiver::<A, MessageListener<A>>::new(self.actor.clone(), _peer_addr, self);
 
-                        let fin_stream = events_stream(reader);
+                    let ( mut reader, _write_half) = split(stream);
 
-                        EventReceiver::<A>::add_stream(fin_stream, ctx);
-
-                        EventReceiver::<A>::new(self.actor.clone(), _peer_addr,
-                            Box::new(move |event_type: String| {
-                                handlers.get(&event_type).cloned()
-                            })
-                            )
-                    });
+                    receiver.process_stream(&mut reader).await;
                 }
 
                 println!("Peer awaiting at {:?} finished", self.bind_addr);
