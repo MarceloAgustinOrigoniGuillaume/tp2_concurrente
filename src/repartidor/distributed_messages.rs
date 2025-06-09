@@ -39,14 +39,12 @@ impl ElectionMessage  {
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
 pub struct AckMessage {
-    pub address: String,
     pub number: usize,
 }
 
 impl AckMessage  {
-    pub fn new(address: &String, number: usize) -> Self {
+    pub fn new(number: usize) -> Self {
         AckMessage  {
-            address: address.to_string(),
             number: number
         }
     }

@@ -85,9 +85,19 @@ impl DistributedManager {
 
 
     pub fn handle_election(&mut self, msg: &ElectionMessage){
-        println!("[Distributed Manager] Received ElectionMessage? {} with {}", msg.address, msg.number);         
-
-
+        if (msg.number >= self.weight){
+            println!("[Distributed Manager] Received ElectionMessage weight: {} vs mine {}, not ACK", msg.number, self.weight);
+            return;
+        }
+        if let Some(index) = self.peers_addresses.iter().position(|adr| *adr == msg.address) {
+            println!("[Distributed Manager] Received ElectionMessage SEND ACK TO {} with {} vs mine {}", msg.address, msg.number, self.weight);
+            
+            self.peers[index].do_send(
+                NotifyRemoteMessage::from(&AckMessage::new(self.weight))
+            )
+        } else{
+            println!("[Distributed Manager] Received Election from {} .. Not found on registered peers!", msg.address); 
+        }
     }
 
     pub fn handle_ack(&mut self, msg: &AckMessage){
