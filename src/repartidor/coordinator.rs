@@ -21,9 +21,7 @@ type TypeID = u64;
 // Define the actor
 pub struct DeliveryCoordinator {
     coordinator_peers: Vec<Addr<RedirectActor>>,
-    registered_deliveries: HashMap<String, Location>,
-    taken_orders: HashMap<String, Order>,
-    
+    registered_deliveries: HashMap<String, Option<Order>>,
 
     //pending_orders_indexs: HashMap<TypeID, usize>,
     pending_orders: HashMap<TypeID, Order>, //Vec<Order>,
@@ -35,7 +33,7 @@ impl DeliveryCoordinator {
         DeliveryCoordinator {
             coordinator_peers: coordinator_peers,
             registered_deliveries: HashMap::new(),
-            taken_orders: HashMap::new(),
+            //taken_orders: HashMap::new(),
             pending_orders: HashMap::new(),
             count_act:4,
         }
@@ -73,6 +71,8 @@ impl DeliveryCoordinator {
             if DeliveryCoordinator::should_allow() {
                 let _ = self.pending_orders.remove(&id);
                 println!("[Coordinator Delivery] took order? {:?}",order);
+
+                self.registered_deliveries.insert(delivery_adr.to_string(), Some(order.clone()));
 
                 return true;
             }
@@ -120,14 +120,44 @@ impl Handler<RegisterDelivery> for DeliveryCoordinator {
     type Result = ();
 
     fn handle(&mut self, msg: RegisterDelivery, _ctx: &mut Context<Self>) -> Self::Result {
-        println!("[Coordinator Delivery] Received Register ... {} , location {:?}", msg.address, msg.location);
+        println!("[Coordinator Delivery] Received Register/Request orders from {} , location {:?}", msg.address, msg.location);
+
 
         let target = self.get_sender_actor(&msg.address);
 
-        target.do_send( NotifyRemoteMessage::from(
-            &ListActiveOrders::new(self.pending_orders.values().cloned().collect())
-            )
-        )
+        match self.registered_deliveries.entry(msg.address.clone()) {
+            std::collections::hash_map::Entry::Occupied(entry) => {
+                match entry.get() {
+                    Some(order)=> {
+                        println!("[Coordinator Delivery] Existed Delivery active order is: {:?}", order);
+                        target.do_send( NotifyRemoteMessage::from(
+                            &PreviousActiveOrder::new(order.clone())
+                            )
+                        );                        
+                    },
+                    None=>{
+                        println!("[Coordinator Delivery] Existed Delivery but no active order");
+                        target.do_send( NotifyRemoteMessage::from(
+                            &ListActiveOrders::new(self.pending_orders.values().cloned().collect())
+                            )
+                        );                        
+                    }
+                };
+
+            },
+
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                println!("[Coordinator Delivery] Not registered delivery, adding.");
+                entry.insert(None); // insert returns a mutable reference if needed
+
+                target.do_send( NotifyRemoteMessage::from(
+                    &ListActiveOrders::new(self.pending_orders.values().cloned().collect())
+                    )
+                );
+
+            }
+        };
+
     }
 }
 
