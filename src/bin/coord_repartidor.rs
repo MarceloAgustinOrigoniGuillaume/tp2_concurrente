@@ -82,10 +82,7 @@ async fn main() {
     };
     */
 
-
-    let configs_file = "./config.json";
-
-    match get_delivery_coordinators(configs_file.to_string()) {
+    match get_delivery_coordinators(DEF_CONFIG_FILE.to_string()) {
 
         Ok(coordinators)=>{
             println!("COORDINATORS AT INIT {:?}", coordinators);

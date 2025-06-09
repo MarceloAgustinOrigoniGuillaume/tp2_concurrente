@@ -7,6 +7,8 @@ use serde::{Serialize, Deserialize};
 //use crate::configs::;
 
 const KEY_DELIVERY_COORDINATORS: &str = "coordinator_delivery";
+pub const DEF_CONFIG_FILE: &str = "./config.json";
+
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct DeliveryCoordinatorSpec {

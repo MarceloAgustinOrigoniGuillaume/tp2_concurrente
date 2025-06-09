@@ -1,5 +1,8 @@
 use std::env;
 use actix::Actor;
+
+use pedidos_rust::configs::*;
+
 use pedidos_rust::repartidor::actor::DeliveryActor;
 use pedidos_rust::repartidor::messages::*;
 
@@ -8,12 +11,9 @@ use pedidos_rust::common::redirect_actor::RedirectActor;
 use pedidos_rust::common::streams::MessageListener;
 use pedidos_rust::common::streams::ResolverBuilder;
 
-async fn start_listeners(address: String, location: (i32, i32)){
-
-    let dirs_registros = vec!["127.0.0.1:50040"];
-
+async fn start_listeners(address: String, location: (i32, i32), dirs_registros: Vec<String>){
     let other_nodes = dirs_registros.iter()
-                            .map(|adr| RedirectActor::new(adr).start())
+                            .map(|adr| RedirectActor::new_string(adr).start())
                             .collect::<Vec<_>>();
 
     let main_actor = DeliveryActor::new(&address, location, other_nodes).start();
@@ -47,5 +47,23 @@ async fn main() {
     let location = (x, y);
 
 
-    start_listeners(address, location).await;
+    match get_delivery_coordinators(DEF_CONFIG_FILE.to_string()) {
+
+        Ok(coordinators)=>{
+            println!("COORDINATORS AT INIT {:?}", coordinators);
+            let coord_ips = coordinators.iter()
+                                .map(|itm| itm.ip.clone())
+                                .collect::<Vec<_>>();
+
+            start_listeners(address, location, coord_ips).await;
+            //start_listeners(address, coordinators).await;
+        },
+
+        Err(err)=>{
+            eprintln!("Error loading configs {}", err);
+            std::process::exit(1);
+        }
+
+    }
+
 }
