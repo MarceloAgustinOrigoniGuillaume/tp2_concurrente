@@ -15,7 +15,7 @@ use pedidos_rust::common::streams::ResolverBuilder;
 // cargo run --bin coord_repartidor -- 127.0.0.1:50042
 
 async fn start_listeners(address: String){
-    
+    let client_adr = "127.0.0.1:5000".to_string();
     let dirs_registros = vec!["127.0.0.1:50040"];
 
     let other_nodes = dirs_registros.iter().filter(|itm| itm.to_string() != address)
@@ -26,13 +26,12 @@ async fn start_listeners(address: String){
 
 
     // Set up some logic!
-    /*
-    main_actor.send(Registrar {
-        restaurante: "127.0.0.1:10000".to_string(),
-        ubicacion: (0, 0),
-    }).await;
-    */
-
+    let _ = main_actor.send(DispatchOrder ::new(
+        Order::new(&client_adr, (0,0), (2,2))
+        )).await;
+    let _ = main_actor.send(DispatchOrder ::new(
+        Order::new(&client_adr, (0,0), (3,3))
+        )).await;
 
     let mut resolver = ResolverBuilder::new();
 

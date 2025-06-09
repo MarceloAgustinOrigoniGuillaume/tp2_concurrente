@@ -14,7 +14,15 @@ pub struct Order{
     //pub order_price: u32,
 }
 
-
+impl Order {
+    pub fn new(client_adr: &String, client_location: Location, restaurant_location: Location) -> Self {
+        Order {
+            client_adr: client_adr.to_string(),
+            client_location: client_location,
+            restaurant_location: restaurant_location,
+        }
+    }
+}
 
 
 
