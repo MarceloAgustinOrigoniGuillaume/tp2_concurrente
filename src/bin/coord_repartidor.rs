@@ -3,6 +3,9 @@ use actix::{Actor, Addr};
 
 use pedidos_rust::repartidor::coordinator::DeliveryCoordinator;
 
+use pedidos_rust::configs::*;
+
+
 use pedidos_rust::repartidor::messages::*;
 use pedidos_rust::repartidor::distributed_messages::*;
 
@@ -29,11 +32,11 @@ async fn mockData(main_actor: Addr<DeliveryCoordinator>){
         )).await;    
 }
 
-async fn start_listeners(address: String, weight: usize){
-    let dirs_registros = vec!["127.0.0.1:50040", "127.0.0.1:50041"];
+async fn start_listeners(address: String, dirs_registros: Vec<DeliveryCoordinatorSpec>){
+    //let dirs_registros = vec!["127.0.0.1:50040", "127.0.0.1:50041"];
 
     let main_actor = DeliveryCoordinator::new(
-        DistributedManager::new(address.clone(), weight, dirs_registros)
+        DistributedManager::new(address.clone(), dirs_registros)
     ).start();
 
     // Set up some logic!
@@ -47,7 +50,7 @@ async fn start_listeners(address: String, weight: usize){
     resolver.add_message::<AckMessage>();
     resolver.add_message::<NewLeaderMessage>();
 
-    
+
 
     let mut listener = MessageListener::with_string(main_actor, &resolver, address);
 
@@ -64,11 +67,12 @@ async fn start_listeners(address: String, weight: usize){
 #[actix::main]
 async fn main() {
     let args: Vec<String> = env::args().collect();
-    if args.len() <3 {
-        eprintln!("{} <IP:port> <weight:usize>", args[0]);
+    if args.len() <2 {
+        eprintln!("{} <IP:port>", args[0]);
         std::process::exit(1);
     }
     let address = args[1].clone();
+    /*
     let weight:usize = match args[2].parse() {
         Ok(vl)=>vl,
         Err(err)=>{
@@ -76,6 +80,25 @@ async fn main() {
             std::process::exit(1);
         }
     };
+    */
 
-    start_listeners(address, weight).await;
+
+    let configs_file = "./config.json";
+
+    match get_delivery_coordinators(configs_file.to_string()) {
+
+        Ok(coordinators)=>{
+            println!("COORDINATORS AT INIT {:?}", coordinators);
+            
+            start_listeners(address, coordinators).await;
+        },
+
+        Err(err)=>{
+            eprintln!("Error loading configs {}", err);
+            std::process::exit(1);
+        }
+
+    }
+
+
 }

@@ -61,15 +61,20 @@ pub struct RedirectActor {
 }
 
 impl RedirectActor {
-    pub fn new(target: &str) -> Self {
+    pub fn new_str(target: String) -> Self {
         RedirectActor {
-            target_addr: target.to_string(),
+            target_addr: target,
         }
     }
 
     pub fn new_string(target: &String) -> Self {
         RedirectActor {
             target_addr: target.clone(),
+        }
+    }
+    pub fn new(target: &str) -> Self {
+        RedirectActor {
+            target_addr: target.to_string(),
         }
     }
 

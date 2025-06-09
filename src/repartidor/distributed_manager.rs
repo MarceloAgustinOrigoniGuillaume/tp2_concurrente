@@ -22,18 +22,19 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 
+use crate::configs::DeliveryCoordinatorSpec;
+
+
+
 const MARK_IS_LEADER:i32 = -1;
 pub type PeerNode = Addr<RedirectActor>;
-
-
-
 
 //pub type RespondeHandler = TcpSender;//Addr<RedirectActor>;
 pub type RespondeHandler = RedirectSender;//Addr<RedirectActor>;
 
 
-fn map_to_peer(address : &&str) -> PeerNode{
-    return RedirectActor::new(address).start();
+fn map_to_peer(item : &String) -> PeerNode{
+    return RedirectActor::new_str(item.clone()).start();
 }
 
 
@@ -41,23 +42,34 @@ type TypeID = u64;
 
 // Define the actor
 pub struct DistributedManager {
+    peers_addresses: Vec<String>,
     peers: Vec<PeerNode>,
     address: String,
     weight: usize,
-    leader: Option<i32>,
+    leader: Option<usize>,
+    my_index: usize,
 }
 
 impl DistributedManager {
-    pub fn new(address: String, weight: usize, address_peers: Vec<&str>) -> Self {
-        let peers = address_peers.iter().filter(|itm| itm.to_string() != address)
-                            .map(map_to_peer)
-                            .collect::<Vec<_>>();
+    pub fn new(address: String, address_peers: Vec<DeliveryCoordinatorSpec>) -> Self {
+        let index = address_peers.iter().position(|itm| itm.ip == address)
+                            .expect("Adress is on the valid ips on config");
+
+        let weight = address_peers[index].weight;
+
+        let peers = address_peers.iter()
+                    .filter(|itm| itm.ip != address)
+                    .map(|itm| itm.ip.clone())
+                    .collect::<Vec<_>>();
 
         DistributedManager {
-            peers: peers,
+            peers_addresses: peers.clone(),
+            peers: peers.iter().map(map_to_peer).collect::<Vec<_>>(),
+
             address: address,
             weight: weight,
             leader: None,
+            my_index: index
         }
     }
 
@@ -88,10 +100,14 @@ impl DistributedManager {
             return;
         }
 
-        println!("[Distributed Manager] Received SET NEW Leader {}", msg.address); 
 
-        //self.peers
-        self.leader = Some(MARK_IS_LEADER);
+        if let Some(index) = self.peers_addresses.iter().position(|adr| *adr == msg.address) {
+            println!("[Distributed Manager] Received SET NEW Leader {} at {}", msg.address, index); 
+            self.leader = Some(index);
+        } else{
+            println!("[Distributed Manager] Received New Leader {} Not found on registered peers!", msg.address); 
+        }
+
     }
 
 
@@ -106,7 +122,7 @@ impl DistributedManager {
     }
 
     pub fn is_leader(&self)->bool{
-        return self.leader.is_some_and(|leader| leader == MARK_IS_LEADER);
+        return self.leader.is_some_and(|leader| leader == self.my_index);
     }
 
 

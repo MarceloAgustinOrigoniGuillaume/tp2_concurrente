@@ -7,3 +7,4 @@ pub mod actors {
 pub mod common;
 pub mod repartidor;
 pub mod net;
+pub mod configs;
