@@ -61,7 +61,7 @@ impl TcpSender {
 
 #[async_trait]
 impl Redirector for TcpSender {
-    async fn send<'a>(&'a mut self, event: Event){
+    async fn send_event<'a>(&'a mut self, event: Event){
         send_event_new_conn(self.target.clone(), event).await;
     }
 
@@ -86,7 +86,7 @@ impl SyncTcpSender {
 
 #[async_trait]
 impl Redirector for SyncTcpSender {
-    async fn send<'a>(&'a mut self, event: Event){
+    async fn send_event<'a>(&'a mut self, event: Event){
         let mut stream = self.connection.lock().await;
         send_event_to(&mut stream, event).await;
     }

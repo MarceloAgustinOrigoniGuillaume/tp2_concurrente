@@ -12,6 +12,7 @@ use serde::de::DeserializeOwned;
 
 use crate::net::tcp_sending::TcpSender;
 use crate::net::redirector::Redirector;
+use async_trait::async_trait;
 
 
 fn to_json_string<T: Serialize>(val: &T) -> serde_json::Result<String> {
@@ -44,8 +45,15 @@ impl NotifyRemoteMessage {
         }
     }    
 
-}
+    pub fn from_event(event:&Event) -> Self {
+        NotifyRemoteMessage {
+            kind: event.event_type.clone(),
+            payload: event.data.clone(),
+            keep_alive: false,
+        }
+    }    
 
+}
 
 // Define the actor
 pub struct RedirectActor {
@@ -89,5 +97,52 @@ impl Handler<NotifyRemoteMessage> for RedirectActor {
         TcpSender::new(self.target_addr.clone())
             .do_send_event(Event::new(&msg.kind, &msg.payload));
 
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// For generic sending, without having NotifyRemoteMessage dependency.
+pub struct RedirectSender {
+    target : Addr<RedirectActor>,
+}
+
+impl RedirectSender {
+    pub fn new(target: Addr<RedirectActor>) -> Self {
+        RedirectSender { 
+            target: target.clone(),
+        }
+    }
+}
+
+
+#[async_trait]
+impl Redirector for RedirectSender {
+    async fn send_event<'a>(&'a mut self, event: Event){
+        self.target.send(NotifyRemoteMessage::from_event(&event)).await;
+    }
+
+    fn do_send_event(&mut self, event: Event){
+        self.target.do_send(NotifyRemoteMessage::from_event(&event));
+    }
+
+
+    fn do_send<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
+        self.target.do_send(NotifyRemoteMessage::from(message));
+    }
+
+    async fn send<'a, T: Message + DeserializeOwned + Serialize + Sync>(&'a mut self, message:&T){
+        self.target.send(NotifyRemoteMessage::from(message)).await;
     }
 }

@@ -20,10 +20,18 @@ pub fn serialize_message<T: Message + DeserializeOwned + Serialize>(message:&T) 
 
 #[async_trait]
 pub trait Redirector {
-    async fn send<'a>(&'a mut self, event: Event);
-
+    async fn send_event<'a>(&'a mut self, event: Event);
     fn do_send_event(&mut self, event: Event);
 
+    async fn send<'a, T: Message + DeserializeOwned + Serialize + Sync>(&'a mut self, message:&T){
+        match serialize_message(message) {
+            Some(event) => {
+                self.send_event(event).await
+            }
+            None=>{
+            }
+        }        
+    }
 
     fn do_send<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
         match serialize_message(message) {
@@ -36,6 +44,6 @@ pub trait Redirector {
     }
 
     async fn send_and_wait<A: Actor>(&mut self,sender: Addr<A>, event: Event){
-        self.send(event).await;
+        self.send_event(event).await;
     }
 }
