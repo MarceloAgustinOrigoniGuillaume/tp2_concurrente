@@ -120,3 +120,28 @@ impl Actor for DeliveryCoordinator {
         self.manager.send_election();
     }
 }
+
+impl Handler<ElectionMessage> for DeliveryCoordinator {
+    type Result = ();
+
+    fn handle(&mut self, msg: ElectionMessage, _ctx: &mut Context<Self>) -> Self::Result {
+        self.manager.handle_election(&msg);         
+    }
+}
+
+
+impl Handler<AckMessage> for DeliveryCoordinator {
+    type Result = ();
+
+    fn handle(&mut self, msg: AckMessage, _ctx: &mut Context<Self>) -> Self::Result {
+        self.manager.handle_ack(&msg); 
+    }
+}
+
+impl Handler<NewLeaderMessage> for DeliveryCoordinator {
+    type Result = ();
+
+    fn handle(&mut self, msg: NewLeaderMessage, _ctx: &mut Context<Self>) -> Self::Result {
+        self.manager.handle_new_leader(&msg);
+    }
+}

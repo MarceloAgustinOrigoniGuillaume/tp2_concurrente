@@ -1,8 +1,10 @@
 use std::env;
-use actix::Actor;
+use actix::{Actor, Addr};
 
 use pedidos_rust::repartidor::coordinator::DeliveryCoordinator;
+
 use pedidos_rust::repartidor::messages::*;
+use pedidos_rust::repartidor::distributed_messages::*;
 
 use pedidos_rust::repartidor::distributed_manager::DistributedManager;
 
@@ -16,31 +18,36 @@ use pedidos_rust::common::streams::ResolverBuilder;
 // cargo run --bin coord_repartidor -- 127.0.0.1:50041
 // cargo run --bin coord_repartidor -- 127.0.0.1:50042
 
-async fn start_listeners(address: String, weight: usize){
+async fn mockData(main_actor: Addr<DeliveryCoordinator>){
     let client_adr = "127.0.0.1:5000".to_string();
-    let dirs_registros = vec!["127.0.0.1:50040", "127.0.0.1:50041"];
 
-    //let other_nodes = dirs_registros.iter().filter(|itm| itm.to_string() != address)
-    //                        .map(|adr| RedirectActor::new(adr).start())
-    //                        .collect::<Vec<_>>();
-
-    let main_actor = DeliveryCoordinator::new(
-        DistributedManager::new(address.clone(), weight, dirs_registros)
-    ).start();
-
-
-    // Set up some logic!
     let _ = main_actor.send(DispatchOrder ::new(
         Order::new(&client_adr, (0,0), (2,2))
         )).await;
     let _ = main_actor.send(DispatchOrder ::new(
         Order::new(&client_adr, (0,0), (3,3))
-        )).await;
+        )).await;    
+}
+
+async fn start_listeners(address: String, weight: usize){
+    let dirs_registros = vec!["127.0.0.1:50040", "127.0.0.1:50041"];
+
+    let main_actor = DeliveryCoordinator::new(
+        DistributedManager::new(address.clone(), weight, dirs_registros)
+    ).start();
+
+    // Set up some logic!
+    //mockData(main_actor.clone()).await;
 
     let mut resolver = ResolverBuilder::new();
 
     resolver.add_message::<RegisterDelivery>();
     resolver.add_message::<TakeOrder>();
+    resolver.add_message::<ElectionMessage>();
+    resolver.add_message::<AckMessage>();
+    resolver.add_message::<NewLeaderMessage>();
+
+    
 
     let mut listener = MessageListener::with_string(main_actor, &resolver, address);
 

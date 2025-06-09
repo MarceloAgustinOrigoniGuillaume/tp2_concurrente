@@ -24,6 +24,10 @@ use serde::de::DeserializeOwned;
 
 const MARK_IS_LEADER:i32 = -1;
 pub type PeerNode = Addr<RedirectActor>;
+
+
+
+
 //pub type RespondeHandler = TcpSender;//Addr<RedirectActor>;
 pub type RespondeHandler = RedirectSender;//Addr<RedirectActor>;
 
@@ -65,6 +69,29 @@ impl DistributedManager {
                     NotifyRemoteMessage::from(message)
                 );
             });
+    }
+
+
+    pub fn handle_election(&mut self, msg: &ElectionMessage){
+        println!("[Distributed Manager] Received ElectionMessage? {} with {}", msg.address, msg.number);         
+
+
+    }
+
+    pub fn handle_ack(&mut self, msg: &AckMessage){
+        println!("[Distributed Manager] Received ACK message");         
+    }
+
+    pub fn handle_new_leader(&mut self, msg: &NewLeaderMessage){
+        if(self.has_leader()){
+            println!("[Distributed Manager] Received Leader {} ... But had leader!! Ignore", msg.address); 
+            return;
+        }
+
+        println!("[Distributed Manager] Received SET NEW Leader {}", msg.address); 
+
+        //self.peers
+        self.leader = Some(MARK_IS_LEADER);
     }
 
 
