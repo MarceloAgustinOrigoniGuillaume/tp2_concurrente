@@ -10,11 +10,11 @@ use std::any::type_name;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use crate::common::tcp_sending::*;
 
 fn to_json_string<T: Serialize>(val: &T) -> serde_json::Result<String> {
     serde_json::to_string(val)
 }
-
 
 #[derive(Message)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
@@ -48,21 +48,18 @@ impl NotifyRemoteMessage {
 // Define the actor
 pub struct RedirectActor {
    target_addr: String,
-   connection: Option<TcpStream>
 }
 
 impl RedirectActor {
     pub fn new(target: &str) -> Self {
         RedirectActor {
             target_addr: target.to_string(),
-            connection: None,
         }
     }
 
     pub fn new_string(target: &String) -> Self {
         RedirectActor {
             target_addr: target.clone(),
-            connection: None,
         }
     }
 
@@ -83,33 +80,12 @@ impl Actor for RedirectActor {
 }
 
 
-async fn send_event_to(target: String , event: Event){
-    match TcpStream::connect(target.clone()).await {
-        Ok(mut conn)=>{
-            match event.send_to(&mut conn).await {
-                Ok(_)=>{
-                    println!("[Redirector] to {:?} sent {}", target, event.event_type);
-                },
-                Err(err)=>{
-                    println!("[Redirector] Failed send to {:?} {}",target, err);
-                }
-            }
-        },
-
-        Err(err)=>println!("[Redirector] Failed connection {}", err)            
-    };
-
-}
-
 impl Handler<NotifyRemoteMessage> for RedirectActor {
     type Result = ();
 
     fn handle(&mut self, msg: NotifyRemoteMessage, ctx: &mut Self::Context) -> Self::Result {
-        //let mut event = Event::new(&msg.kind, &msg.payload);
-        //println!("[Redirector] SHOULD SEND TO {:?}",self.target_addr);
         tokio::spawn(send_event_to(self.target_addr.clone(), 
                                     Event::new(&msg.kind, &msg.payload)));
-
     }
 }
 
