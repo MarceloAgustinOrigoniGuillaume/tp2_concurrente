@@ -3,7 +3,7 @@ use serde::{Serialize, Deserialize};
 // Define a message that can be sent to the actor
 
 
-type Location = (i32, i32);
+pub type Location = (i32, i32);
 
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
