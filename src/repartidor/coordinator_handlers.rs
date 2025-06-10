@@ -1,43 +1,55 @@
 use actix::prelude::*;
 
-use crate::repartidor::coordinator::{DeliveryCoordinator,get_sender_for_addr};
-
+use crate::repartidor::coordinator::{DeliveryCoordinator, get_sender_for_addr};
 use crate::repartidor::messages::*;
+use crate::repartidor::sync_messages::*;
 
 use crate::net::redirector::Redirector;
 
+
+
+impl Handler<AskCurrentOrders> for DeliveryCoordinator {
+    type Result = ();
+
+    fn handle(&mut self, msg: AskCurrentOrders, _ctx: &mut Context<Self>) -> Self::Result {
+        if !self.manager.has_leader() {
+            println!("[Coordinator Delivery] Not yet incorporated to the cluster! Cannot receive requests from delivery");
+            return;
+        }
+
+        println!("[Coordinator Delivery] Received Req current orders from {} , location {:?}", msg.address, msg.location);
+        
+        let mut sender = get_sender_for_addr(&msg.address);
+        sender.do_send(
+            &ListActiveOrders::new(self.pending_orders.values().cloned().collect()));
+    }
+}
 impl Handler<RegisterDelivery> for DeliveryCoordinator {
     type Result = ();
 
     fn handle(&mut self, msg: RegisterDelivery, _ctx: &mut Context<Self>) -> Self::Result {
+        if !self.manager.has_leader() {
+            println!("[Coordinator Delivery] Not yet incorporated to the cluster! Cannot receive requests from delivery");
+            return;
+        }
+
         println!("[Coordinator Delivery] Received Register/Request orders from {} , location {:?}", msg.address, msg.location);
 
         let mut sender = get_sender_for_addr(&msg.address);
 
-        match self.registered_deliveries.entry(msg.address.clone()) {
-            std::collections::hash_map::Entry::Occupied(entry) => {
-                match entry.get() {
-                    Some(order)=> {
-                        println!("[Coordinator Delivery] Existed Delivery active order is: {:?}", order);
-                        sender.do_send(
-                            &PreviousActiveOrder::new(order.clone()));                        
-                    },
-                    None=>{
-                        println!("[Coordinator Delivery] Existed Delivery but no active order");
-                        sender.do_send(
-                            &ListActiveOrders::new(self.pending_orders.values().cloned().collect()));                        
-                    }
-                };
-
+        match self.new_register(&msg.address) {
+            Some(state)=> {
+                println!("[Coordinator Delivery] Existed Delivery state: {:?}", state);
+                sender.do_send(&PreviousDeliveryState::new(state.clone()));                        
             },
-
-            std::collections::hash_map::Entry::Vacant(entry) => {
-                println!("[Coordinator Delivery] Not registered delivery, adding.");
-                entry.insert(None); // insert returns a mutable reference if needed
+            None=>{
+                println!("[Coordinator Delivery] New Delivery registered! {}", msg.address);
+                
+                // Forward/gossip new delivery
+                self.manager.do_send_all(&ForwardNewDelivery::new(msg.address.clone()));
 
                 sender.do_send(
-                    &ListActiveOrders::new(self.pending_orders.values().cloned().collect()));
-
+                    &ListActiveOrders::new(self.pending_orders.values().cloned().collect()));                        
             }
         };
 
@@ -50,11 +62,18 @@ impl Handler<DispatchOrder> for DeliveryCoordinator {
     type Result = ();
 
     fn handle(&mut self, msg: DispatchOrder, _ctx: &mut Context<Self>) -> Self::Result {
+        if !self.manager.has_leader() {
+            println!("[Coordinator Delivery] Not yet incorporated to the cluster! Cannot receive requests from delivery");
+            return;
+        }
+
         println!("[Coordinator Delivery] Received Dispatch order,i.e new order ... {:?} ", msg.order);
     
         self.add_pending(&msg.order);
+        println!("GOT {} Pending orders!", self.pending_orders.len());
 
-        println!("NOW GOT {} Pending orders!", self.pending_orders.len());
+        self.manager.do_send_all(&ForwardNewOrder::new(msg.order.clone()));
+
     }
 }
 
@@ -63,21 +82,47 @@ impl Handler<TakeOrder> for DeliveryCoordinator {
     type Result = ();
 
     fn handle(&mut self, msg: TakeOrder, _ctx: &mut Context<Self>) -> Self::Result {
+        if !self.manager.has_leader() {
+            println!("[Coordinator Delivery] Not yet incorporated to the cluster! Cannot receive requests from delivery");
+            return;
+        }
+
+        if !self.manager.is_leader() {
+            println!("[Coordinator Delivery] Received Take Order but not the leader! forward Take order to the leader");
+            
+            // Forward/gossip order take to leader. And the leader does the work!
+            self.manager.do_send_leader(&ForwardTakeOrder::new(&msg.delivery_adr, &msg.order));
+            
+            return;
+        }
         println!("[Coordinator Delivery] Received Taker order,i.e from ... {} take {:?}", msg.delivery_adr, msg.order );  
 
-        let mut sender = get_sender_for_addr(&msg.delivery_adr);
+        self.handle_take_order(&msg.delivery_adr, &msg.order);
 
-
-        if self.take_order(&msg.delivery_adr, &msg.order) {
-            sender.do_send(
-                &TakeActionSuccess::new(msg.order.clone())
-            )
-
-        } else{
-            sender.do_send(
-                &TakeActionFailed::with_msg("Not Allowed!")
-            )
-        }
     }
 }
 
+impl Handler<NotifyFinishOrder> for DeliveryCoordinator {
+    type Result = ();
+    fn handle(&mut self, msg: NotifyFinishOrder, _ctx: &mut Context<Self>) -> Self::Result {
+        if !self.manager.has_leader() {
+            println!("[Coordinator Delivery] Not yet incorporated to the cluster! Cannot receive requests from delivery");
+            return;
+        }
+
+        if self.finish_order(&msg.delivery_addr, &msg.order) {
+            println!("[Coordinator Delivery] Received Finished order delivery: {} finished: {:?}", msg.delivery_addr, msg.order );  
+
+            self.manager.do_send_all(&ForwardFinishedOrder::new(&msg.delivery_addr, &msg.order));
+            
+            //let mut client_sender = get_sender_for_addr(&msg.order.client_adr);
+        } else {
+            println!("[Coordinator Delivery] Invalid Notify Finish order delivery: {} finished: {:?}", msg.delivery_addr, msg.order );  
+        }
+
+        let mut sender = get_sender_for_addr(&msg.delivery_addr);
+        sender.do_send(
+            &ListActiveOrders::new(self.pending_orders.values().cloned().collect()));                        
+
+    }
+}

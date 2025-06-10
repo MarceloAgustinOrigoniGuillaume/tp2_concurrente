@@ -80,6 +80,19 @@ impl DistributedManager {
         self.cluster.do_send(UnicastMessage::from(index, message));
     }
 
+    pub fn do_send_leader<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
+        match self.leader {
+            Some(leader_ind)=>{
+                if leader_ind == self.get_my_index() { // No deberia pasar!!
+                    return;
+                }
+                
+                self.do_send_to(leader_ind, message);
+            }
+            _=>{}
+        }
+    }
+
     pub fn registered_node(&self, address: &String){
         if let Some(index) = self.peers_addresses.iter().position(|adr| adr == address) {
             self.cluster.do_send(RecoveredMessage{index:index});

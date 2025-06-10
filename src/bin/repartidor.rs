@@ -3,6 +3,8 @@ use actix::Actor;
 
 use pedidos_rust::configs::*;
 
+use pedidos_rust::net::cluster_sender::ClusterSender;
+
 use pedidos_rust::repartidor::actor::DeliveryActor;
 use pedidos_rust::repartidor::messages::*;
 
@@ -11,19 +13,21 @@ use pedidos_rust::common::redirect_actor::RedirectActor;
 use pedidos_rust::common::streams::MessageListener;
 use pedidos_rust::common::streams::ResolverBuilder;
 
-async fn start_listeners(address: String, location: (i32, i32), dirs_registros: Vec<String>){
-    let other_nodes = dirs_registros.iter()
-                            .map(|adr| RedirectActor::new_string(adr).start())
-                            .collect::<Vec<_>>();
+async fn start_listeners(address: String, location: (i32, i32), dirs_registros: Vec<DistributedNodeSpec>){
 
-    let main_actor = DeliveryActor::new(&address, location, other_nodes).start();
+    let main_actor = DeliveryActor::new(&address, location, ClusterSender::new(dirs_registros)).start();
 
     let mut resolver = ResolverBuilder::new();
 
-    resolver.add_message::<PreviousActiveOrder>();
+    resolver.add_message::<PreviousDeliveryState>();
     resolver.add_message::<ListActiveOrders>();
     resolver.add_message::<TakeActionSuccess>();
     resolver.add_message::<TakeActionFailed>();
+
+    // When leader assumes its disonnected tries to check wether it responds.
+    resolver.add_message::<DeliveryAliveCheck>();
+
+    
 
 
     let listener = MessageListener::with_string(main_actor, &resolver, address);
@@ -51,12 +55,7 @@ async fn main() {
 
         Ok(coordinators)=>{
             println!("COORDINATORS AT INIT {:?}", coordinators);
-            let coord_ips = coordinators.iter()
-                                .map(|itm| itm.ip.clone())
-                                .collect::<Vec<_>>();
-
-            start_listeners(address, location, coord_ips).await;
-            //start_listeners(address, coordinators).await;
+            start_listeners(address, location, coordinators).await;
         },
 
         Err(err)=>{

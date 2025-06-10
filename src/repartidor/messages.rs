@@ -25,9 +25,22 @@ impl Order {
 }
 
 
-/* // Se podria tener uno separado?
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub struct DeliveryState {
+    pub active_order: Option<Order>
+}
+
+impl DeliveryState {
+    pub fn new(order: Option<Order>)->Self {
+        DeliveryState{
+            active_order: order
+        }
+    }
+}
+
+
 #[derive(Message, Serialize, Deserialize)]
-#[rtype(result = "()")] // Or another type, like Result<_, _>
+#[rtype(result = "()")]
 pub struct AskCurrentOrders{
     pub address: String,
     pub location: Location,
@@ -35,19 +48,16 @@ pub struct AskCurrentOrders{
 
 impl AskCurrentOrders {
     pub fn new(address: &String, location: Location) -> Self {
-        RegisterDelivery {
+        AskCurrentOrders {
             address: address.to_string(),
             location: location
         }
     }
 }
-*/
-
-
 
 
 #[derive(Message, Serialize, Deserialize)]
-#[rtype(result = "()")] // Or another type, like Result<_, _>
+#[rtype(result = "()")]
 pub struct RegisterDelivery{
     pub address: String,
     pub location: Location,
@@ -65,22 +75,22 @@ impl RegisterDelivery {
 
 // Coordinator can answer with This message
 #[derive(Message, Serialize, Deserialize)]
-#[rtype(result = "()")] // Or another type, like Result<_, _>
-pub struct PreviousActiveOrder{
-    pub order: Order,
+#[rtype(result = "()")]
+pub struct PreviousDeliveryState {
+    pub state: DeliveryState,
 }
 
-impl PreviousActiveOrder {
-    pub fn new(order: Order) -> Self {
-        PreviousActiveOrder {
-            order
+impl PreviousDeliveryState  {
+    pub fn new(state: DeliveryState) -> Self {
+        PreviousDeliveryState  {
+            state
         }
     }
 }
 
 // Or ... If there is no previous order, instead notify available orders
 #[derive(Message, Serialize, Deserialize)]
-#[rtype(result = "()")] // Or another type, like Result<_, _>
+#[rtype(result = "()")]
 pub struct ListActiveOrders{
     pub orders: Vec<Order>,
 }
@@ -95,7 +105,7 @@ impl ListActiveOrders {
 
 
 #[derive(Message, Serialize, Deserialize)]
-#[rtype(result = "()")] // Or another type, like Result<_, _>
+#[rtype(result = "()")]
 pub struct DispatchOrder{
     pub order: Order
 }
@@ -109,15 +119,17 @@ impl DispatchOrder {
 }
 
 #[derive(Message, Serialize, Deserialize)]
-#[rtype(result = "()")] // Or another type, like Result<_, _>
-pub struct FinishOrder{
+#[rtype(result = "()")]
+pub struct NotifyFinishOrder{
+    pub delivery_addr: String,
     pub order: Order
 }
 
-impl FinishOrder {
-    pub fn new(order: Order) -> Self {
-        FinishOrder {
-            order
+impl NotifyFinishOrder {
+    pub fn new(delivery_addr: &String,order: Order) -> Self {
+        NotifyFinishOrder {
+            delivery_addr:delivery_addr.to_string(),
+            order:order
         }
     }
 }
@@ -132,7 +144,7 @@ impl FinishOrder {
 // of wether it succesfully took it.
 // Race for Order !! / Take order messages.
 #[derive(Message, Serialize, Deserialize)]
-#[rtype(result = "()")] // Or another type, like Result<_, _>
+#[rtype(result = "()")]
 pub struct TakeOrder{
     pub order: Order,
     pub delivery_adr: String
@@ -150,7 +162,7 @@ impl TakeOrder {
 
 
 #[derive(Message, Serialize, Deserialize)]
-#[rtype(result = "()")] // Or another type, like Result<_, _>
+#[rtype(result = "()")]
 pub struct TakeActionFailed {
     pub msg: String,
 }
@@ -171,7 +183,7 @@ impl TakeActionFailed {
 }
 
 #[derive(Message, Serialize, Deserialize)]
-#[rtype(result = "()")] // Or another type, like Result<_, _>
+#[rtype(result = "()")]
 pub struct TakeActionSuccess {
     pub order: Order,
 }
@@ -186,6 +198,38 @@ impl TakeActionSuccess {
 
 
 
+
+
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")]
+pub struct DeliveryAliveCheck {
+    pub has_order: bool,
+}
+
+impl DeliveryAliveCheck {
+    pub fn new(has_order: bool) -> Self {
+        DeliveryAliveCheck {
+            has_order: has_order
+        }
+    }
+}
+
+
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")]
+pub struct DeliveryAliveResponse {
+    pub delivery_addr: String,
+    pub refresh: bool,
+}
+
+impl DeliveryAliveResponse {
+    pub fn new(delivery_addr: &String,refresh: bool) -> Self {
+        DeliveryAliveResponse {
+            refresh: refresh,
+            delivery_addr: delivery_addr.to_string()
+        }
+    }
+}
 
 
 
