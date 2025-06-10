@@ -1,7 +1,6 @@
 use actix::prelude::*;
 
-use crate::common::redirect_actor::*;
-
+use crate::net::cluster_sender::ClusterSender;
 use crate::repartidor::messages::*;
 
 use rand::thread_rng;
@@ -10,54 +9,33 @@ use rand::prelude::SliceRandom;
 
 const DELAY_NOTIF:u64 = 1000;
 
-// Define the actor
 pub struct DeliveryActor {
     address: String,
     location: Location,
-    coordinators: Vec<Addr<RedirectActor>>,
-
+    sender: ClusterSender,
     active_order: Option<Order>,
-    //last_message_info: String,
-    //message_count : u32,
 }
 
 impl DeliveryActor {
-    pub fn new(address: &String, location: Location, coordinators: Vec<Addr<RedirectActor>>) -> Self {
+    pub fn new(address: &String, location: Location, sender: ClusterSender) -> Self {
         DeliveryActor {
             address: address.to_string(),
             location,
-            coordinators,
+            sender: sender,
             active_order: None
-            //last_message_info: "".to_string(),
-            //message_count: 0,
         }
     }
 
     fn ask_register(&self){
-        let msg = RegisterDelivery::new(&self.address, self.location);
-        
-        self.coordinators[0].do_send(
-                    NotifyRemoteMessage::from(&msg)
-                );
+        self.sender.do_send_any(RegisterDelivery::new(&self.address, self.location));
     }
     fn ask_current_orders(&self){
-        let msg = AskCurrentOrders::new(&self.address, self.location);
-        
-        self.coordinators[0].do_send(
-                    NotifyRemoteMessage::from(&msg)
-                );
+        self.sender.do_send_any(AskCurrentOrders::new(&self.address, self.location));
     }
 
-
-
     fn send_take_order(&self, order: &Order){
-        
-        //tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
         println!("[Repartidor] TRY TAKE {:?} ", order);
-
-        let msg = TakeOrder::new(self.address.clone(), order.clone());
-
-        self.coordinators[0].do_send(NotifyRemoteMessage::from(&msg));
+        self.sender.do_send_any(TakeOrder::new(self.address.clone(), order.clone()));
     }
 }
 
@@ -153,8 +131,7 @@ impl Handler<CheckDeliveryProgress> for DeliveryActor {
             // Notify cluster coordinators finished
             match &self.active_order {
                 Some(order)=>{
-                    self.coordinators[0].do_send(NotifyRemoteMessage::from(
-                                        &NotifyFinishOrder::new(&self.address, order.clone())));
+                    self.sender.do_send_any(NotifyFinishOrder::new(&self.address, order.clone()));
                     self.active_order= None;
                 },
                 _=>{}
@@ -194,15 +171,13 @@ impl Handler<DeliveryAliveCheck> for DeliveryActor {
         if msg.has_order {
 
             let should_refresh = self.active_order.is_none();
-            self.coordinators[0].do_send(NotifyRemoteMessage::from(
-                                &DeliveryAliveResponse::new(&self.address, should_refresh)));            
+            self.sender.do_send_any(DeliveryAliveResponse::new(&self.address, should_refresh));            
         } else{
             if self.active_order.is_some() {
                 self.active_order = None; // Throw current order.
             }
 
-            self.coordinators[0].do_send(NotifyRemoteMessage::from(
-                                &DeliveryAliveResponse::new(&self.address, true)));            
+            self.sender.do_send_any(DeliveryAliveResponse::new(&self.address, true));            
 
         }
 
