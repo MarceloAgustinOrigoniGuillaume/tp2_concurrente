@@ -26,8 +26,8 @@ impl DeliveryActor {
     pub fn new(address: &String, location: Location, coordinators: Vec<Addr<RedirectActor>>) -> Self {
         DeliveryActor {
             address: address.to_string(),
-            location:location,
-            coordinators: coordinators,
+            location,
+            coordinators,
             active_order: None
             //last_message_info: "".to_string(),
             //message_count: 0,
@@ -96,7 +96,7 @@ impl Handler<ListActiveOrders> for DeliveryActor {
         println!("[Repartidor] Got to choose active order from ... count orders: {} ", msg.orders.len());
 
         if let Some(order) = msg.orders.choose(&mut thread_rng()) {
-            self.send_take_order(&order)
+            self.send_take_order(order)
         }
     }
 }

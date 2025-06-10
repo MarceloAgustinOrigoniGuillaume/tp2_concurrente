@@ -1,7 +1,7 @@
 use actix::prelude::*;
 use serde::{Serialize, Deserialize};
 
-use crate::repartidor::messages::{Order, Location};
+use crate::repartidor::messages::Location;
 
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
@@ -14,7 +14,7 @@ impl ForwardCreateDelivery {
     pub fn new(address: &String, location: Location) -> Self {
         ForwardCreateDelivery {
             address: address.to_string(),
-            location: location
+            location
         }
     }
 }
@@ -31,7 +31,7 @@ impl ElectionMessage  {
     pub fn new(address: &String, number: usize) -> Self {
         ElectionMessage  {
             address: address.to_string(),
-            number: number
+            number
         }
     }
 }
@@ -45,7 +45,7 @@ pub struct AckMessage {
 impl AckMessage  {
     pub fn new(number: usize) -> Self {
         AckMessage  {
-            number: number
+            number
         }
     }
 }

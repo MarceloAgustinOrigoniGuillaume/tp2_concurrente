@@ -24,26 +24,18 @@ pub trait Redirector {
     fn do_send_event(&mut self, event: Event);
 
     async fn send<'a, T: Message + DeserializeOwned + Serialize + Sync>(&'a mut self, message:&T){
-        match serialize_message(message) {
-            Some(event) => {
-                self.send_event(event).await
-            }
-            None=>{
-            }
+        if let Some(event) = serialize_message(message) {
+            self.send_event(event).await
         }        
     }
 
     fn do_send<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
-        match serialize_message(message) {
-            Some(event) => {
-                self.do_send_event(event)
-            }
-            None=>{
-            }
+        if let Some(event) = serialize_message(message) {
+            self.do_send_event(event)
         }
     }
 
-    async fn send_and_wait<A: Actor>(&mut self,sender: Addr<A>, event: Event){
+    async fn send_and_wait<A: Actor>(&mut self,_sender: Addr<A>, event: Event){
         self.send_event(event).await;
     }
 }

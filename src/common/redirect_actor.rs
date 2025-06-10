@@ -1,7 +1,6 @@
 use actix::prelude::*;
 
 use serde_json;
-use tokio::net::TcpStream;
 use crate::common::event::Event;
 
 
@@ -14,8 +13,6 @@ use crate::net::tcp_sending::MultiTcpSender;
 use crate::net::redirector::Redirector;
 use async_trait::async_trait;
 
-use std::pin::Pin;
-use actix::fut::wrap_future;
 
 
 
@@ -90,7 +87,7 @@ impl Actor for RedirectActor {
 impl Handler<NotifyRemoteMessage> for RedirectActor {
     type Result = ResponseActFuture<Self, bool>;
 
-    fn handle(&mut self, msg: NotifyRemoteMessage, ctx: &mut Self::Context) -> Self::Result {
+    fn handle(&mut self, msg: NotifyRemoteMessage, _ctx: &mut Self::Context) -> Self::Result {
         let addr = self.target_addr.clone();
         let event = Event::new(&msg.kind, &msg.payload);
 
@@ -99,12 +96,12 @@ impl Handler<NotifyRemoteMessage> for RedirectActor {
             match MultiTcpSender::new(addr).await {
                 Ok(mut connection) =>{
                     connection.send_event(event).await;
-                    return true;        
+                    true
                 }
 
                 Err(err)=>{
                     println!("[Redirect Actor] Failed connection: {}", err);
-                    return false;
+                    false
                 }
             }
         };
@@ -143,7 +140,7 @@ impl RedirectSender {
 #[async_trait]
 impl Redirector for RedirectSender {
     async fn send_event<'a>(&'a mut self, event: Event){
-        self.target.send(NotifyRemoteMessage::from_event(&event)).await;
+        let _ = self.target.send(NotifyRemoteMessage::from_event(&event)).await;
     }
 
     fn do_send_event(&mut self, event: Event){

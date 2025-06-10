@@ -1,31 +1,20 @@
 use actix::prelude::*;
 
-use std::collections::HashMap;
 
 use crate::common::redirect_actor::*;
 
-use crate::repartidor::messages::{Order, Location};
 use crate::repartidor::distributed_messages::*;
 
 
-use std::collections::hash_map::DefaultHasher;
-use std::hash::Hasher;
-use std::hash::Hash;
 
-use rand::thread_rng;
-use rand::Rng;
 
-use rand::prelude::SliceRandom;
 
-use crate::net::tcp_sending::TcpSender;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 
 use crate::configs::DeliveryCoordinatorSpec;
 
-
-const MARK_IS_LEADER:i32 = -1;
 pub type RedirectType = Addr<RedirectActor>;
 
 pub type RespondeHandler = RedirectSender;//Addr<RedirectActor>;
@@ -45,10 +34,7 @@ impl PeerNode {
 
     pub async fn send<T: Message + DeserializeOwned + Serialize>(&mut self, message: &T){
         if self.reachable {
-            match self.redirector.send(NotifyRemoteMessage::from(message)).await {
-                Ok(false)=> {self.reachable = false;},
-                _ =>{}
-            }
+            if let Ok(false) = self.redirector.send(NotifyRemoteMessage::from(message)).await {self.reachable = false;}
         }    
     }
 
@@ -90,8 +76,8 @@ impl DistributedManager {
             peers_addresses: peers.clone(),
             peers: peers.iter().map(PeerNode::new).collect::<Vec<_>>(),
 
-            address: address,
-            weight: weight,
+            address,
+            weight,
             leader: None,
             my_index: index,
             _received_ack: true
@@ -124,10 +110,10 @@ impl DistributedManager {
     }
 
     pub fn received_ack(&self)-> bool{
-        return self._received_ack;
+        self._received_ack
     }
 
-    pub fn handle_ack(&mut self, msg: &AckMessage){
+    pub fn handle_ack(&mut self, _msg: &AckMessage){
         println!("[Distributed Manager] Received ACK message");
         self._received_ack = true;
     }
@@ -156,11 +142,11 @@ impl DistributedManager {
 
 
     pub fn has_leader(&self)->bool{
-        return self.leader.is_some();
+        self.leader.is_some()
     }
 
     pub fn is_leader(&self)->bool{
-        return self.leader.is_some_and(|leader| leader == self.my_index);
+        self.leader.is_some_and(|leader| leader == self.my_index)
     }
 
 

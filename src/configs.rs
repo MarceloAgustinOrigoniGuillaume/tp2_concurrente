@@ -60,6 +60,6 @@ pub fn get_configs<T>(file: String, process: fn(serde_json::Map<String, Value>) 
 
 pub fn get_delivery_coordinators(file: String) -> Result<Vec<DeliveryCoordinatorSpec>, String>{
     get_configs(file, |config| {
-        parse_delivery_coordinators(config.get(KEY_DELIVERY_COORDINATORS).clone())
+        parse_delivery_coordinators(config.get(KEY_DELIVERY_COORDINATORS))
     })
 }

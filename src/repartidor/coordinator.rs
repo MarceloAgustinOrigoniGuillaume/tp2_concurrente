@@ -3,7 +3,7 @@ use actix::prelude::*;
 use std::collections::HashMap;
 
 
-use crate::repartidor::messages::{Order, Location};
+use crate::repartidor::messages::Order;
 use crate::repartidor::distributed_messages::*;
 
 use crate::repartidor::distributed_manager::DistributedManager;
@@ -12,14 +12,10 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::Hasher;
 use std::hash::Hash;
 
-use rand::thread_rng;
 use rand::Rng;
-use rand::prelude::SliceRandom;
 
 use crate::net::tcp_sending::TcpSender;
 
-use std::pin::Pin;
-use actix::fut::wrap_future;
 
 
 //use crate::common::redirect_actor::*;
@@ -57,7 +53,7 @@ impl DeliveryCoordinator {
             pending_orders: HashMap::new(),
             count_act:4,
 
-            manager: manager,
+            manager,
         }
     }
 
@@ -173,6 +169,12 @@ impl Handler<NewLeaderMessage> for DeliveryCoordinator {
 #[rtype(result = "()")] // Or another type, like Result<_, _>
 pub struct RestartLeaderElection {
 }
+impl Default for RestartLeaderElection {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl RestartLeaderElection  {
     pub fn new() -> Self {
         RestartLeaderElection  {
@@ -184,7 +186,7 @@ impl RestartLeaderElection  {
 impl Handler<RestartLeaderElection> for DeliveryCoordinator {
     type Result = ResponseActFuture<Self, ()>;
 
-    fn handle(&mut self, msg: RestartLeaderElection, _ctx: &mut Context<Self>) -> Self::Result {
+    fn handle(&mut self, _msg: RestartLeaderElection, _ctx: &mut Context<Self>) -> Self::Result {
         self.manager.send_election();
 
         let fut = async move {
@@ -193,7 +195,7 @@ impl Handler<RestartLeaderElection> for DeliveryCoordinator {
         };
 
         Box::pin(fut.into_actor(self)
-            .map(|result, self_actor, _ctx| {
+            .map(|_, self_actor, _ctx| {
                 let _received_ack = self_actor.manager.received_ack();
                 println!("AFTER ELECTION SLEEP RECEIVED ACK? {}", _received_ack);
             })

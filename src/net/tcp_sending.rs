@@ -1,19 +1,13 @@
-use actix::prelude::*;
 
-use serde_json;
-use tokio::{net::TcpStream, sync::Mutex};
+use tokio::net::TcpStream;
 use crate::common::event::Event;
 
 
-use std::any::type_name;
 
-use serde::Serialize;
-use serde::de::DeserializeOwned;
 
 use crate::net::redirector::*;
 use std::io::Error;
 use async_trait::async_trait;
-use std::sync::Arc;
 use std::net::SocketAddr;
 
 // Send methods...
@@ -65,7 +59,7 @@ pub struct TcpSender {
 impl TcpSender {
     pub fn new(target: String) -> Self {
         TcpSender { 
-            target: target,
+            target,
         }
     }
 }
@@ -106,11 +100,8 @@ impl Redirector for MultiTcpSender {
 
     // New connection to avoid sharing.
     fn do_send_event(&mut self, event: Event){
-        match self.connection.peer_addr() {
-            Ok(peer)=>{
-                tokio::spawn(send_event_sync(peer, event));
-            },
-            Err(_)=>{}
+        if let Ok(peer) = self.connection.peer_addr() {
+            tokio::spawn(send_event_sync(peer, event));
         }
     }
 }

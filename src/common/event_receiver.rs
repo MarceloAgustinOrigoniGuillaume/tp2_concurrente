@@ -2,7 +2,6 @@
 //use futures::Stream;
 //use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, split, WriteHalf};
 
-use std::sync::Arc;
 
 use actix::prelude::*;
 
@@ -51,9 +50,9 @@ where
 {
     pub fn new(target: Addr<A>, remote_target: SocketAddr, resolver: &'a T) -> Self {
         Self {
-            target: target,
-            remote_target: remote_target,
-            resolver: resolver
+            target,
+            remote_target,
+            resolver
         }
     }
 

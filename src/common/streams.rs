@@ -1,17 +1,14 @@
 use std::collections::HashMap;
 
-use tokio::io::{AsyncRead};
 use actix::prelude::*;
 
 //use futures::Stream;
-use std::io;
 use std::net::SocketAddr;
 
 use tokio::io::{ split};
 
 use tokio::net::{TcpListener};// TcpStream
 
-use crate::common::event::Event;
 use crate::common::event_receiver::*;
 
 use std::any::type_name;
@@ -31,6 +28,15 @@ type EventMapper<A> = HashMap<String, HandlerCallback<A>>;
 
 pub struct ResolverBuilder<A: Actor +  'static> {
     handlers: EventMapper<A>
+}
+
+impl<A> Default for ResolverBuilder<A>
+where
+    A: Actor + 'static
+ {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl<A> ResolverBuilder<A> where
@@ -116,7 +122,7 @@ impl<A> MessageListener<A> where
 
     pub fn new(actor: Addr<A>, resolver: &ResolverBuilder<A>, bind_addr: &str) -> Self {
         Self {
-            actor: actor,
+            actor,
             bind_addr: bind_addr.parse().unwrap(),
             handlers: resolver.get_arc(),
         }
@@ -124,7 +130,7 @@ impl<A> MessageListener<A> where
 
     pub fn with_string(actor: Addr<A>, resolver: &ResolverBuilder<A>, bind_addr: String) -> Self {
         Self {
-            actor: actor,
+            actor,
             bind_addr: bind_addr.parse().unwrap(),
             handlers: resolver.get_arc(),
         }
@@ -132,7 +138,7 @@ impl<A> MessageListener<A> where
 
     pub fn with_addr(actor: Addr<A>, resolver: &ResolverBuilder<A>, bind_addr: SocketAddr) -> Self {
         Self {
-            actor: actor,
+            actor,
             bind_addr,
             handlers: resolver.get_arc(),
         }

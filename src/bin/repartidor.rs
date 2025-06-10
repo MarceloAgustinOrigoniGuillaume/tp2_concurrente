@@ -26,7 +26,7 @@ async fn start_listeners(address: String, location: (i32, i32), dirs_registros: 
     resolver.add_message::<TakeActionFailed>();
 
 
-    let mut listener = MessageListener::with_string(main_actor, &resolver, address);
+    let listener = MessageListener::with_string(main_actor, &resolver, address);
 
 
     listener.listen_tcp().await;

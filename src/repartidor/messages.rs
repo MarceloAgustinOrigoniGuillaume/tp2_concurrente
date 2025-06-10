@@ -18,8 +18,8 @@ impl Order {
     pub fn new(client_adr: &String, client_location: Location, restaurant_location: Location) -> Self {
         Order {
             client_adr: client_adr.to_string(),
-            client_location: client_location,
-            restaurant_location: restaurant_location,
+            client_location,
+            restaurant_location,
         }
     }
 }
@@ -57,7 +57,7 @@ impl RegisterDelivery {
     pub fn new(address: &String, location: Location) -> Self {
         RegisterDelivery {
             address: address.to_string(),
-            location: location
+            location
         }
     }
 }
@@ -73,7 +73,7 @@ pub struct PreviousActiveOrder{
 impl PreviousActiveOrder {
     pub fn new(order: Order) -> Self {
         PreviousActiveOrder {
-            order: order
+            order
         }
     }
 }
@@ -88,7 +88,7 @@ pub struct ListActiveOrders{
 impl ListActiveOrders {
     pub fn new(orders: Vec<Order>) -> Self {
         ListActiveOrders {
-            orders: orders
+            orders
         }
     }
 }
@@ -103,7 +103,7 @@ pub struct DispatchOrder{
 impl DispatchOrder {
     pub fn new(order: Order) -> Self {
         DispatchOrder {
-            order: order
+            order
         }
     }
 }
@@ -117,7 +117,7 @@ pub struct FinishOrder{
 impl FinishOrder {
     pub fn new(order: Order) -> Self {
         FinishOrder {
-            order: order
+            order
         }
     }
 }
@@ -141,8 +141,8 @@ pub struct TakeOrder{
 impl TakeOrder {
     pub fn new(delivery_adr: String, order: Order) -> Self {
         TakeOrder {
-            delivery_adr: delivery_adr, 
-            order: order
+            delivery_adr, 
+            order
         }
     }
 }
@@ -179,7 +179,7 @@ pub struct TakeActionSuccess {
 impl TakeActionSuccess {
     pub fn new(order: Order) -> Self {
         TakeActionSuccess {
-            order: order
+            order
         }
     }
 }

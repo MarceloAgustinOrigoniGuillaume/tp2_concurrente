@@ -11,7 +11,6 @@ use pedidos_rust::repartidor::distributed_messages::*;
 
 use pedidos_rust::repartidor::distributed_manager::DistributedManager;
 
-use pedidos_rust::common::redirect_actor::RedirectActor;
 
 
 use pedidos_rust::common::streams::MessageListener;
@@ -21,7 +20,7 @@ use pedidos_rust::common::streams::ResolverBuilder;
 // cargo run --bin coord_repartidor -- 127.0.0.1:50041
 // cargo run --bin coord_repartidor -- 127.0.0.1:50042
 
-async fn mockData(main_actor: Addr<DeliveryCoordinator>){
+async fn mock_data(main_actor: Addr<DeliveryCoordinator>){
     let client_adr = "127.0.0.1:5000".to_string();
 
     let _ = main_actor.send(DispatchOrder ::new(
@@ -40,7 +39,7 @@ async fn start_listeners(address: String, dirs_registros: Vec<DeliveryCoordinato
     ).start();
 
     // Set up some logic!
-    //mockData(main_actor.clone()).await;
+    //mock_data(main_actor.clone()).await;
 
     let mut resolver = ResolverBuilder::new();
 
@@ -52,7 +51,7 @@ async fn start_listeners(address: String, dirs_registros: Vec<DeliveryCoordinato
 
 
 
-    let mut listener = MessageListener::with_string(main_actor, &resolver, address);
+    let listener = MessageListener::with_string(main_actor, &resolver, address);
 
 
     listener.listen_tcp().await;
