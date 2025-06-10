@@ -249,7 +249,9 @@ impl Handler<VerifyLeaderIsAlive> for DeliveryCoordinator {
         }.into_actor(self)
             .map(|_, this, _ctx| {
                 if this.manager.missed_heartbeat() > MAX_MISSED_HEARTBEAT {
+                    this.manager.reset_leader();
                     _ctx.address().do_send(RestartLeaderElection::new());
+
                 }  else{
                     _ctx.address().do_send(VerifyLeaderIsAlive::new());
                 }

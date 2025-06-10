@@ -178,6 +178,9 @@ impl DistributedManager {
         self.do_send_higher(&elect);
     }
 
+    pub fn reset_leader(&mut self){
+        self.leader= None
+    }
 
     pub fn has_leader(&self)->bool{
         self.leader.is_some()
