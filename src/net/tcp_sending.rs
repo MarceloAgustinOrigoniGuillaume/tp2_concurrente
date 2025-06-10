@@ -14,7 +14,7 @@ use crate::net::redirector::*;
 use std::io::Error;
 use async_trait::async_trait;
 use std::sync::Arc;
-
+use std::net::SocketAddr;
 
 // Send methods...
 pub async fn send_event_to(conn: &mut TcpStream, event: Event){
@@ -28,10 +28,6 @@ pub async fn send_event_to(conn: &mut TcpStream, event: Event){
     }
 }
 
-pub async fn send_event_sync(conn:Arc<Mutex<TcpStream>>, event: Event){
-    let mut stream = conn.lock().await;
-    send_event_to(&mut stream, event);
-}
 
 pub async fn send_event_new_conn(target: String, event: Event){
     match TcpStream::connect(target.clone()).await {
@@ -42,6 +38,22 @@ pub async fn send_event_new_conn(target: String, event: Event){
         Err(err)=>println!("[TCP Sending] Failed connection {}", err)            
     };
 }
+
+
+pub async fn send_event_sync(target: SocketAddr, event: Event){
+    match TcpStream::connect(target).await {
+        Ok(mut conn)=>{
+            send_event_to(&mut conn, event).await;
+        },
+
+        Err(err)=>println!("[TCP Sending] Failed connection {}", err)            
+    };
+}
+
+
+
+
+
 
 
 
@@ -71,27 +83,34 @@ impl Redirector for TcpSender {
 }
 
 
-pub struct SyncTcpSender {
-    connection : Arc<Mutex<TcpStream>>,
+pub struct MultiTcpSender {
+    connection : TcpStream,
 }
 
-impl SyncTcpSender {
+
+//Arc::new(Mutex::new(
+impl MultiTcpSender {
     pub async fn new(target: String) -> Result<Self, Error> {
-        Ok(SyncTcpSender { 
-            connection: Arc::new(Mutex::new(TcpStream::connect(target).await?)),
+        Ok(MultiTcpSender { 
+            connection: TcpStream::connect(target).await?,
         })
     }
 }
 
 
 #[async_trait]
-impl Redirector for SyncTcpSender {
+impl Redirector for MultiTcpSender {
     async fn send_event<'a>(&'a mut self, event: Event){
-        let mut stream = self.connection.lock().await;
-        send_event_to(&mut stream, event).await;
+        send_event_to(&mut self.connection, event).await;
     }
 
+    // New connection to avoid sharing.
     fn do_send_event(&mut self, event: Event){
-        tokio::spawn(send_event_sync(self.connection.clone(), event));
+        match self.connection.peer_addr() {
+            Ok(peer)=>{
+                tokio::spawn(send_event_sync(peer, event));
+            },
+            Err(_)=>{}
+        }
     }
 }

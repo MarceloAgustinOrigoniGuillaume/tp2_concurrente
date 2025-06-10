@@ -10,9 +10,13 @@ use std::any::type_name;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::net::tcp_sending::TcpSender;
+use crate::net::tcp_sending::MultiTcpSender;
 use crate::net::redirector::Redirector;
 use async_trait::async_trait;
+
+use std::pin::Pin;
+use actix::fut::wrap_future;
+
 
 
 fn to_json_string<T: Serialize>(val: &T) -> serde_json::Result<String> {
@@ -20,12 +24,11 @@ fn to_json_string<T: Serialize>(val: &T) -> serde_json::Result<String> {
 }
 
 #[derive(Message)]
-#[rtype(result = "()")] // Or another type, like Result<_, _>
+#[rtype(result = "bool")] // Or another type, like Result<_, _>
 // Define a message that can be sent to the actor
 pub struct NotifyRemoteMessage {
     pub kind: String,
     pub payload: String,
-    pub keep_alive: bool
 }
 
 impl NotifyRemoteMessage {
@@ -33,7 +36,6 @@ impl NotifyRemoteMessage {
         NotifyRemoteMessage {
             kind: kind.to_string(),
             payload: to_json_string(data).expect("Serializable should serialize without errors."),
-            keep_alive: false,
         }
     }    
 
@@ -41,7 +43,6 @@ impl NotifyRemoteMessage {
         NotifyRemoteMessage {
             kind: type_name::<T>().to_string(),
             payload: to_json_string(message).expect("Serializable should serialize without errors."),
-            keep_alive: false,
         }
     }    
 
@@ -49,7 +50,6 @@ impl NotifyRemoteMessage {
         NotifyRemoteMessage {
             kind: event.event_type.clone(),
             payload: event.data.clone(),
-            keep_alive: false,
         }
     }    
 
@@ -58,31 +58,35 @@ impl NotifyRemoteMessage {
 // Define the actor
 pub struct RedirectActor {
    target_addr: String,
+   reachable: bool,
 }
 
 impl RedirectActor {
     pub fn new_str(target: String) -> Self {
         RedirectActor {
             target_addr: target,
+            reachable: true,
         }
+    }
+
+    pub fn is_reachable(&self)->bool {
+        return self.reachable;
+    }
+
+    pub fn assume_reachable(&mut self){
+        self.reachable = true;
     }
 
     pub fn new_string(target: &String) -> Self {
         RedirectActor {
             target_addr: target.clone(),
+            reachable: true,
         }
     }
     pub fn new(target: &str) -> Self {
         RedirectActor {
             target_addr: target.to_string(),
-        }
-    }
-
-
-    async fn get_new_connection(&self) -> Option<TcpStream>{
-        match TcpStream::connect(self.target_addr.clone()).await {
-            Ok(vl)=>Some(vl),
-            Err(_)=>None            
+            reachable: true,
         }
     }
 }
@@ -96,11 +100,34 @@ impl Actor for RedirectActor {
 
 
 impl Handler<NotifyRemoteMessage> for RedirectActor {
-    type Result = ();
+    type Result = ResponseActFuture<Self, bool>;
 
     fn handle(&mut self, msg: NotifyRemoteMessage, ctx: &mut Self::Context) -> Self::Result {
-        TcpSender::new(self.target_addr.clone())
-            .do_send_event(Event::new(&msg.kind, &msg.payload));
+        let addr = self.target_addr.clone();
+        let event = Event::new(&msg.kind, &msg.payload);
+
+
+        let fut = async move {
+            match MultiTcpSender::new(addr).await {
+                Ok(mut connection) =>{
+                    connection.send_event(event).await;
+                    return true;        
+                }
+
+                Err(err)=>{
+                    println!("[Redirect Actor] Failed connection: {}", err);
+                    return false;
+                }
+            }
+        };
+
+        Box::pin(fut.into_actor(self)
+            .map(|result, self_actor, _ctx| {
+                println!("Checking reachable? {}", result);
+                self_actor.reachable = result;
+                result
+            })
+        )
 
     }
 }

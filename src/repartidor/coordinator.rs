@@ -18,10 +18,16 @@ use rand::prelude::SliceRandom;
 
 use crate::net::tcp_sending::TcpSender;
 
+use std::pin::Pin;
+use actix::fut::wrap_future;
+
 
 //use crate::common::redirect_actor::*;
 //use serde::Serialize;
 //use serde::de::DeserializeOwned;
+
+const TIMEOUT_ELECTION:u64 = 500;
+const TIMEOUT_HEARBEAT:u64 = 500;
 
 pub type ResponseHandler = TcpSender;//RedirectSender;
 
@@ -117,15 +123,30 @@ impl Actor for DeliveryCoordinator {
 
     fn started(&mut self, _ctx: &mut Self::Context) {
         println!("[Coordinator Delivery] Started should check for leader and/or a copy of data?");
-        self.manager.send_election();
+        //self.manager.send_election();
+
+        _ctx.address().do_send(RestartLeaderElection::new())
+        /*
+        ctx.spawn(
+            async {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                println!("Async init logic finished");
+            }
+            .into_actor(self)
+            .map(|_, _actor, _ctx| {
+                println!("Back in actor after async");
+            }),
+        );
+        */
     }
 }
 
 impl Handler<ElectionMessage> for DeliveryCoordinator {
+    //type Result = ();
     type Result = ();
 
     fn handle(&mut self, msg: ElectionMessage, _ctx: &mut Context<Self>) -> Self::Result {
-        self.manager.handle_election(&msg);         
+        self.manager.handle_election(&msg);        
     }
 }
 
@@ -145,3 +166,39 @@ impl Handler<NewLeaderMessage> for DeliveryCoordinator {
         self.manager.handle_new_leader(&msg);
     }
 }
+
+
+
+#[derive(Message)]
+#[rtype(result = "()")] // Or another type, like Result<_, _>
+pub struct RestartLeaderElection {
+}
+impl RestartLeaderElection  {
+    pub fn new() -> Self {
+        RestartLeaderElection  {
+        }
+    }
+}
+
+// Mensaje que se envia a si mismo.
+impl Handler<RestartLeaderElection> for DeliveryCoordinator {
+    type Result = ResponseActFuture<Self, ()>;
+
+    fn handle(&mut self, msg: RestartLeaderElection, _ctx: &mut Context<Self>) -> Self::Result {
+        self.manager.send_election();
+
+        let fut = async move {
+            println!("SENT ELECTION ... now wait for timeout");
+            tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_ELECTION)).await;
+        };
+
+        Box::pin(fut.into_actor(self)
+            .map(|result, self_actor, _ctx| {
+                let _received_ack = self_actor.manager.received_ack();
+                println!("AFTER ELECTION SLEEP RECEIVED ACK? {}", _received_ack);
+            })
+        )
+
+    }
+}
+

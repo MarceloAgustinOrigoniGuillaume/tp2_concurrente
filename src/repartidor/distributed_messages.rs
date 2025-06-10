@@ -63,3 +63,18 @@ impl NewLeaderMessage  {
         }
     }
 }
+
+
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")] // Or another type, like Result<_, _>
+pub struct LeaderHearbeat {
+    pub address: String,
+}
+
+impl LeaderHearbeat  {
+    pub fn new(address: &String) -> Self {
+        LeaderHearbeat  {
+            address: address.to_string(),
+        }
+    }
+}
