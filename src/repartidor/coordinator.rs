@@ -339,7 +339,9 @@ impl Handler<CoordinatorJoinState> for DeliveryCoordinator {
 
         match msg.leader {
             Some(leader) => {
-                self.manager.handle_new_leader(leader);
+                if self.manager.handle_new_leader(leader.clone()) {
+                    _ctx.address().do_send(VerifyLeaderIsAlive::new())
+                }
             },
             _=>{}
         };
