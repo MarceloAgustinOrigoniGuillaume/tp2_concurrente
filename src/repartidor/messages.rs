@@ -39,8 +39,6 @@ impl DeliveryState {
 }
 
 
-
-/* // Se podria tener uno separado?
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct AskCurrentOrders{
@@ -50,15 +48,12 @@ pub struct AskCurrentOrders{
 
 impl AskCurrentOrders {
     pub fn new(address: &String, location: Location) -> Self {
-        RegisterDelivery {
+        AskCurrentOrders {
             address: address.to_string(),
             location: location
         }
     }
 }
-*/
-
-
 
 
 #[derive(Message, Serialize, Deserialize)]
@@ -81,14 +76,14 @@ impl RegisterDelivery {
 // Coordinator can answer with This message
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
-pub struct PreviousActiveOrder{
-    pub order: Order,
+pub struct PreviousDeliveryState {
+    pub state: DeliveryState,
 }
 
-impl PreviousActiveOrder {
-    pub fn new(order: Order) -> Self {
-        PreviousActiveOrder {
-            order
+impl PreviousDeliveryState  {
+    pub fn new(state: DeliveryState) -> Self {
+        PreviousDeliveryState  {
+            state
         }
     }
 }

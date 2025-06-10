@@ -4,8 +4,9 @@ use std::collections::HashMap;
 use serde::{Serialize, Deserialize};
 
 
-use crate::repartidor::messages::{Order,DeliveryState};
+use crate::repartidor::messages::{Order,DeliveryState, TakeActionSuccess, TakeActionFailed};
 use crate::repartidor::distributed_messages::*;
+use crate::repartidor::sync_messages::*;
 
 use crate::repartidor::distributed_manager::DistributedManager;
 
@@ -76,6 +77,28 @@ impl DeliveryCoordinator {
         res
     }
 
+    pub (in crate::repartidor) fn add_register(&mut self, delivery_addr: &String){
+        self.registered_deliveries.insert(delivery_addr.to_string(), DeliveryState::new(None));
+    }
+
+    pub (in crate::repartidor) fn new_register(&mut self, delivery_addr: &String) -> Option<DeliveryState>{
+            match self.registered_deliveries.entry(delivery_addr.to_string()) {
+                std::collections::hash_map::Entry::Occupied(entry) => {
+                    Some(entry.get().clone())
+                },
+
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    println!("[Coordinator Delivery] Not registered delivery {}, adding.", delivery_addr);
+                    entry.insert(DeliveryState::new(None)); // insert returns a mutable reference if needed
+                    None
+                }
+            }
+    }
+
+
+
+
+
     pub (in crate::repartidor) fn should_allow()->bool{
         let mut rng = rand::thread_rng();
 
@@ -113,16 +136,26 @@ impl DeliveryCoordinator {
     }
 
 
-    pub (in crate::repartidor) fn take_order(&mut self, delivery_adr: &String, order : &Order) -> bool{
+    // Lets not check, just override! Since its supposed to be from the leader!
+    pub (in crate::repartidor) fn register_taken_order(&mut self, delivery_adr: &String, order : &Order){
+        let id = DeliveryCoordinator::get_order_id(order);
+        let _ = self.pending_orders.remove(&id);
+        println!("[Coordinator Delivery] Registered TAKEN order {:?} by {}",order, delivery_adr);
+
+        self.registered_deliveries.insert(delivery_adr.to_string(), 
+                                          DeliveryState::new(Some(order.clone())));
+
+    }
+
+    fn take_order(&mut self, delivery_adr: &String, order : &Order) -> bool{
         let id = DeliveryCoordinator::get_order_id(order);
         if self.pending_orders.contains_key(&id) {
-            self.count_act+=1;
-            self.add_pending(&Order::new(&"127.0.0.1:10000".to_string(), (self.count_act,self.count_act), (3,3)));
+            //self.count_act+=1;
+            //self.add_pending(&Order::new(&"127.0.0.1:10000".to_string(), (self.count_act,self.count_act), (3,3)));
 
-        //if let Some(value) = self.pending_orders.remove(&id) {
             if DeliveryCoordinator::should_allow() {
                 let _ = self.pending_orders.remove(&id);
-                println!("[Coordinator Delivery] took order? {:?}",order);
+                println!("[Coordinator Delivery] Registered TAKEN order {:?} by {}",order, delivery_adr);
 
                 self.registered_deliveries.insert(delivery_adr.to_string(), 
                                                   DeliveryState::new(Some(order.clone())));
@@ -138,6 +171,52 @@ impl DeliveryCoordinator {
         println!("[Coordinator Delivery] Order not found at remove");
         false
     }
+
+    pub (in crate::repartidor) fn handle_take_order(&mut self, delivery_adr: &String, order : &Order) -> bool{
+        let mut sender = get_sender_for_addr(delivery_adr);
+
+        // Check no active order is in place.
+        match self.registered_deliveries.entry(delivery_adr.to_string()) {
+            std::collections::hash_map::Entry::Occupied(entry) => {
+                
+                match entry.get().active_order {
+                    Some(_) => {
+                        sender.do_send(
+                            &TakeActionFailed::with_msg("Already have active order!")
+                        );
+                        return false;
+                    }, 
+                    _=>{}
+                }
+            },
+            _=>{
+                // Handle/notify not registered? / add it? who knows! for now just ignore it
+                println!("[Coordinator Delivery] Received Take order from unregistered Delivery! {}", delivery_adr);
+                return false;
+            }
+        };
+
+        if self.take_order(delivery_adr, order) {
+            sender.do_send(
+                &TakeActionSuccess::new(order.clone())
+            );
+            return true;
+        }
+
+        sender.do_send(
+            &TakeActionFailed::with_msg("Not Allowed!")
+        );
+
+        return false;
+    }
+
+
+
+
+
+
+
+
 
     pub fn get_order_id(order: &Order) -> TypeID {
         let mut hasher = DefaultHasher::new();
@@ -308,24 +387,12 @@ impl Handler<LeaderHearbeat> for DeliveryCoordinator {
 }
 
 
-//// State recover and leader notif!
-
-
-#[derive(Debug, Deserialize, Serialize)]
-struct RegisteredDeliveryEntry {
-    delivery: String,
-    state: DeliveryState,
-}
-#[derive(Message, Deserialize, Serialize)]
-#[rtype(result = "()")] // Or another type, like Result<_, _>
-pub struct CoordinatorJoinState {
-    pub leader: Option<String>, 
-    pub deliveries: Vec<RegisteredDeliveryEntry>,
-    pub orders: Vec<Order>,
-}
 
 
 
+////
+//// Coordinator specific sync handlers...
+////
 
 impl Handler<RegisterDistributedNode> for DeliveryCoordinator {
     type Result = ();
@@ -353,7 +420,6 @@ impl Handler<RegisterDistributedNode> for DeliveryCoordinator {
     }
 }
 
-
 impl Handler<CoordinatorJoinState> for DeliveryCoordinator {
     type Result = ();
     fn handle(&mut self, msg: CoordinatorJoinState, _ctx: &mut Context<Self>) -> Self::Result {
@@ -370,6 +436,75 @@ impl Handler<CoordinatorJoinState> for DeliveryCoordinator {
 
     }
 }
+
+
+
+
+impl Handler<ForwardNewOrder> for DeliveryCoordinator {
+    type Result = ();
+    fn handle(&mut self, msg: ForwardNewOrder, _ctx: &mut Context<Self>) -> Self::Result {
+        //self.manager.registered_node(&msg.coord_address); // In case its unreachable
+        println!("[Coordinator Delivery] Received Forward New Order created {:?}", msg.order);
+        self.add_pending(&msg.order);
+    }
+}
+
+impl Handler<ForwardNewDelivery> for DeliveryCoordinator {
+    type Result = ();
+    fn handle(&mut self, msg: ForwardNewDelivery, _ctx: &mut Context<Self>) -> Self::Result {
+        //self.manager.registered_node(&msg.coord_address); // In case its unreachable
+        println!("[Coordinator Delivery] Received Forward New Delivery registered {}", msg.delivery_addr);
+        self.add_register(&msg.delivery_addr);
+    }
+}
+
+
+impl Handler<ForwardFinishedOrder> for DeliveryCoordinator {
+    type Result = ();
+    fn handle(&mut self, msg: ForwardFinishedOrder, _ctx: &mut Context<Self>) -> Self::Result {
+        //self.manager.registered_node(&msg.coord_address); // In case its unreachable
+        println!("[Coordinator Delivery] Received Forward Finished deliverie {} finished {:?}", msg.delivery_addr, msg.order);
+        self.finish_order(&msg.delivery_addr, &msg.order);
+        
+    }
+}
+
+
+
+
+impl Handler<ForwardTakeOrder> for DeliveryCoordinator {
+    type Result = ();
+    fn handle(&mut self, msg: ForwardTakeOrder, _ctx: &mut Context<Self>) -> Self::Result {
+        if !self.manager.is_leader() {
+            if self.manager.has_leader() {
+                println!("[Coordinator Delivery] Received Forward Take order but not the leader! forward, the forward!! delivery: {:?}", msg.delivery_addr);
+                // Forward/gossip order take to leader. And the leader does the work!
+                self.manager.do_send_leader(&msg);
+                return;
+            }
+            println!("[Coordinator Delivery] Received Forward Take order but no leader is set, ignore!");
+            return;
+        }
+
+        if self.handle_take_order(&msg.delivery_addr, &msg.order) {
+            // Notify taken order to the rest!
+            self.manager.do_send_all(&NotifyTakenOrder::new(&msg.delivery_addr, &msg.order));
+        }
+    }
+}
+
+
+impl Handler<NotifyTakenOrder> for DeliveryCoordinator {
+    type Result = ();
+    fn handle(&mut self, msg: NotifyTakenOrder, _ctx: &mut Context<Self>) -> Self::Result {
+        println!("[Coordinator Delivery] Received Confirmation Taken order deliver: {} !", msg.delivery_addr);
+        self.register_taken_order(&msg.delivery_addr, &msg.order);        
+    }
+}
+
+
+
+
 
 
 

@@ -36,14 +36,19 @@ impl DeliveryActor {
     fn ask_register(&self){
         let msg = RegisterDelivery::new(&self.address, self.location);
         
-        self.coordinators
-            .iter()
-            .for_each(|coordinator| {
-                coordinator.do_send(
+        self.coordinators[0].do_send(
                     NotifyRemoteMessage::from(&msg)
                 );
-            });
     }
+    fn ask_current_orders(&self){
+        let msg = AskCurrentOrders::new(&self.address, self.location);
+        
+        self.coordinators[0].do_send(
+                    NotifyRemoteMessage::from(&msg)
+                );
+    }
+
+
 
     fn send_take_order(&self, order: &Order){
         
@@ -53,15 +58,6 @@ impl DeliveryActor {
         let msg = TakeOrder::new(self.address.clone(), order.clone());
 
         self.coordinators[0].do_send(NotifyRemoteMessage::from(&msg));
-        /*
-        self.coordinators
-            .iter()
-            .for_each(|coordinator| {
-                coordinator.do_send(
-                    NotifyRemoteMessage::from(&msg)
-                );
-            });
-        */
     }
 }
 
@@ -77,12 +73,22 @@ impl Actor for DeliveryActor {
 
 
 
-impl Handler<PreviousActiveOrder> for DeliveryActor {
+impl Handler<PreviousDeliveryState> for DeliveryActor {
     type Result = ();
 
-    fn handle(&mut self, msg: PreviousActiveOrder, _ctx: &mut Context<Self>) -> Self::Result {
-        println!("[Repartidor] Recovered previous active order... {:?} ", msg.order);
-        self.active_order = Some(msg.order.clone());
+    fn handle(&mut self, msg: PreviousDeliveryState, _ctx: &mut Context<Self>) -> Self::Result {
+        match msg.state.active_order {
+            Some(ref order)=>{
+                println!("[Repartidor] Recovered previous order state: {:?} ", msg.state);
+                self.active_order = Some(order.clone());
+                _ctx.address().do_send(CheckDeliveryProgress{counter:0});
+            },
+            None =>{
+                println!("[Repartidor] Recovered previous state NO order {:?} ", msg.state);
+                self.ask_current_orders();
+            }
+        };
+
     }
 }
 
@@ -106,7 +112,7 @@ impl Handler<TakeActionFailed> for DeliveryActor {
 
     fn handle(&mut self, msg: TakeActionFailed, _ctx: &mut Context<Self>) -> Self::Result {
         println!("[Repartidor] Take Action Failed!!! Reason? {} ... refetch", msg.msg);
-        self.ask_register();
+        self.ask_current_orders();
     }
 }
 

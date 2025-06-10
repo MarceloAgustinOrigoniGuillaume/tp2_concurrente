@@ -20,7 +20,7 @@ async fn start_listeners(address: String, location: (i32, i32), dirs_registros: 
 
     let mut resolver = ResolverBuilder::new();
 
-    resolver.add_message::<PreviousActiveOrder>();
+    resolver.add_message::<PreviousDeliveryState>();
     resolver.add_message::<ListActiveOrders>();
     resolver.add_message::<TakeActionSuccess>();
     resolver.add_message::<TakeActionFailed>();

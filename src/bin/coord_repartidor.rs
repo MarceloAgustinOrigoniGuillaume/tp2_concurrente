@@ -1,12 +1,12 @@
 use std::env;
 use actix::{Actor, Addr};
 
-use pedidos_rust::repartidor::coordinator::{DeliveryCoordinator,CoordinatorJoinState};
+use pedidos_rust::repartidor::coordinator::{DeliveryCoordinator};
 
 use pedidos_rust::configs::*;
 
-
 use pedidos_rust::repartidor::messages::*;
+use pedidos_rust::repartidor::sync_messages::*;
 use pedidos_rust::repartidor::distributed_messages::*;
 
 use pedidos_rust::repartidor::distributed_manager::DistributedManager;
@@ -43,16 +43,28 @@ async fn start_listeners(address: String, dirs_registros: Vec<DistributedNodeSpe
 
     let mut resolver = ResolverBuilder::new();
 
-    resolver.add_message::<RegisterDelivery>();
+    // Initialize
+    resolver.add_message::<CoordinatorJoinState>();
+
+    // Leader election
     resolver.add_message::<TakeOrder>();
     resolver.add_message::<ElectionMessage>();
     resolver.add_message::<AckMessage>();
     resolver.add_message::<NewLeaderMessage>();
     resolver.add_message::<LeaderHearbeat>();
-    resolver.add_message::<RegisterDistributedNode>();
-    resolver.add_message::<CoordinatorJoinState>();
-    resolver.add_message::<NotifyFinishOrder>();
 
+    // Forwarding
+    resolver.add_message::<ForwardNewDelivery>();
+    resolver.add_message::<ForwardTakeOrder>();
+    resolver.add_message::<ForwardFinishedOrder>();
+    
+    resolver.add_message::<NotifyTakenOrder>();
+
+    // Coordinator specific
+    resolver.add_message::<RegisterDelivery>();
+    resolver.add_message::<RegisterDistributedNode>();
+    resolver.add_message::<NotifyFinishOrder>();
+    resolver.add_message::<AskCurrentOrders>();
 
 
 
