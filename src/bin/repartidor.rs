@@ -25,6 +25,11 @@ async fn start_listeners(address: String, location: (i32, i32), dirs_registros: 
     resolver.add_message::<TakeActionSuccess>();
     resolver.add_message::<TakeActionFailed>();
 
+    // When leader assumes its disonnected tries to check wether it responds.
+    resolver.add_message::<DeliveryAliveCheck>();
+
+    
+
 
     let listener = MessageListener::with_string(main_actor, &resolver, address);
 

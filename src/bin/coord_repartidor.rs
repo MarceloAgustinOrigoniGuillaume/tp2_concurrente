@@ -60,8 +60,14 @@ async fn start_listeners(address: String, dirs_registros: Vec<DistributedNodeSpe
     resolver.add_message::<ForwardFinishedOrder>();
     
     resolver.add_message::<NotifyTakenOrder>();
+    resolver.add_message::<NotifyDeliveryWasRemoved>();
+    
+
+    // Check alive deliveries /notify 
+    resolver.add_message::<DeliveryAliveResponse>();
 
     // Coordinator specific
+
     resolver.add_message::<RegisterDelivery>();
     resolver.add_message::<RegisterDistributedNode>();
     resolver.add_message::<NotifyFinishOrder>();

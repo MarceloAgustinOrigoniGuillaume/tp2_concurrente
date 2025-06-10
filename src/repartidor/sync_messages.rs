@@ -102,6 +102,22 @@ impl NotifyTakenOrder {
 
 
 
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")]
+pub struct NotifyDeliveryWasRemoved {
+    pub delivery_addr: String,
+}
+
+impl NotifyDeliveryWasRemoved {
+    pub fn new(delivery_addr: &String) -> Self {
+        NotifyDeliveryWasRemoved {
+            delivery_addr: delivery_addr.to_string(),
+        }
+    }
+}
+
+
+
 
 
 

@@ -200,6 +200,38 @@ impl TakeActionSuccess {
 
 
 
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")]
+pub struct DeliveryAliveCheck {
+    pub has_order: bool,
+}
+
+impl DeliveryAliveCheck {
+    pub fn new(has_order: bool) -> Self {
+        DeliveryAliveCheck {
+            has_order: has_order
+        }
+    }
+}
+
+
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")]
+pub struct DeliveryAliveResponse {
+    pub delivery_addr: String,
+    pub refresh: bool,
+}
+
+impl DeliveryAliveResponse {
+    pub fn new(delivery_addr: &String,refresh: bool) -> Self {
+        DeliveryAliveResponse {
+            refresh: refresh,
+            delivery_addr: delivery_addr.to_string()
+        }
+    }
+}
+
+
 
 
 

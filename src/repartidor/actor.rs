@@ -180,3 +180,32 @@ impl Handler<CheckDeliveryProgress> for DeliveryActor {
         )
     }
 }
+
+
+
+// When no action happens after long time, the coordinator sends a check for checking wether is alive
+// Also as a remainder of wether they have an active order or not.
+// So they can see If they ask for a refresh of pending orders.
+impl Handler<DeliveryAliveCheck> for DeliveryActor {
+    type Result = ();
+
+    fn handle(&mut self, msg: DeliveryAliveCheck, _ctx: &mut Context<Self>) -> Self::Result {
+
+        if msg.has_order {
+
+            let should_refresh = self.active_order.is_none();
+            self.coordinators[0].do_send(NotifyRemoteMessage::from(
+                                &DeliveryAliveResponse::new(&self.address, should_refresh)));            
+        } else{
+            if self.active_order.is_some() {
+                self.active_order = None; // Throw current order.
+            }
+
+            self.coordinators[0].do_send(NotifyRemoteMessage::from(
+                                &DeliveryAliveResponse::new(&self.address, true)));            
+
+        }
+
+    }
+}
+
