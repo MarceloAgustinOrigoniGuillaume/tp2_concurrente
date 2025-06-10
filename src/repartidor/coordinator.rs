@@ -175,23 +175,6 @@ impl Handler<NewLeaderMessage> for DeliveryCoordinator {
 
 
 
-#[derive(Message)]
-#[rtype(result = "()")] // Or another type, like Result<_, _>
-pub struct RestartLeaderElection {
-}
-impl Default for RestartLeaderElection {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl RestartLeaderElection  {
-    pub fn new() -> Self {
-        RestartLeaderElection  {
-        }
-    }
-}
-
 // Mensaje que se envia a si mismo.
 impl Handler<RestartLeaderElection> for DeliveryCoordinator {
     type Result = ResponseActFuture<Self, ()>;

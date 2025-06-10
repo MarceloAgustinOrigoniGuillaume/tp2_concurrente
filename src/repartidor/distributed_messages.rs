@@ -96,6 +96,10 @@ impl LeaderHearbeat  {
 }
 
 
+
+
+
+// Messages to actors themselves to signal actions.
 #[derive(Message)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
 pub struct NotifyAlive {
@@ -115,6 +119,23 @@ pub struct VerifyLeaderIsAlive {
 impl VerifyLeaderIsAlive  {
     pub fn new() -> Self {
         VerifyLeaderIsAlive  {
+        }
+    }
+}
+
+#[derive(Message)]
+#[rtype(result = "()")] // Or another type, like Result<_, _>
+pub struct RestartLeaderElection {
+}
+impl Default for RestartLeaderElection {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RestartLeaderElection  {
+    pub fn new() -> Self {
+        RestartLeaderElection  {
         }
     }
 }
