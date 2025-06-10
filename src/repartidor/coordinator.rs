@@ -25,6 +25,7 @@ use crate::net::tcp_sending::TcpSender;
 const TIMEOUT_ELECTION:u64 = 500;
 const DELAY_HEARBEAT:u64 = 1000;
 const TIMEOUT_HEARBEAT:u64 = 800;
+const INITIAL_WAIT:u64 = 2000;
 
 const MAX_MISSED_HEARTBEAT:usize = 4;
 
@@ -124,19 +125,17 @@ impl Actor for DeliveryCoordinator {
         println!("[Coordinator Delivery] Started should check for leader and/or a copy of data?");
         //self.manager.send_election();
 
-        _ctx.address().do_send(RestartLeaderElection::new())
-        /*
-        ctx.spawn(
+        _ctx.spawn(
             async {
-                tokio::time::sleep(Duration::from_secs(1)).await;
-                println!("Async init logic finished");
+                println!("[Coordinator Delivery] Before starting... wait for {}ms", INITIAL_WAIT);
+                tokio::time::sleep(std::time::Duration::from_millis(INITIAL_WAIT)).await;
             }
             .into_actor(self)
             .map(|_, _actor, _ctx| {
-                println!("Back in actor after async");
+                println!("[Coordinator Delivery] Before starting... wait for {}s", INITIAL_WAIT/1000);
+                _ctx.address().do_send(RestartLeaderElection::new())
             }),
         );
-        */
     }
 }
 
@@ -195,18 +194,18 @@ impl Handler<RestartLeaderElection> for DeliveryCoordinator {
         self.manager.send_election();
 
         let fut = async move {
-            println!("SENT ELECTION ... now wait for timeout");
+            println!("[Coordinator Delivery] SENT ELECTION ... wait for timeout");
             tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_ELECTION)).await;
         };
 
         Box::pin(fut.into_actor(self)
             .map(|_, self_actor, _ctx| {
                 let _received_ack = self_actor.manager.received_ack();
-                //println!("AFTER ELECTION SLEEP RECEIVED ACK? {}", _received_ack);
                 
                 if(_received_ack){
                     return;
                 }
+                println!("[Coordinator Delivery] Setting self as leader");
                 self_actor.manager.set_self_leader();
                 _ctx.address().do_send(NotifyAlive::new())
             })
@@ -242,6 +241,7 @@ impl Handler<VerifyLeaderIsAlive> for DeliveryCoordinator {
     fn handle(&mut self, _msg: VerifyLeaderIsAlive, _ctx: &mut Context<Self>) -> Self::Result {
         Box::pin(
         async move {
+            println!("VERIFY LEADER ALIVE IN {} ms", TIMEOUT_HEARBEAT);
             tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_HEARBEAT)).await;
             //tokio::time::sleep(std::time::Duration::from_millis(DELAY_HEARBEAT+TIMEOUT_HEARBEAT)).await;
         }.into_actor(self)
@@ -249,7 +249,7 @@ impl Handler<VerifyLeaderIsAlive> for DeliveryCoordinator {
                 if self_actor.manager.missed_heartbeat() > MAX_MISSED_HEARTBEAT {
                     _ctx.address().do_send(RestartLeaderElection::new());
                 }  else{
-                    _ctx.address().do_send(NotifyAlive::new());
+                    _ctx.address().do_send(VerifyLeaderIsAlive::new());
                 }
             })
         )
@@ -260,8 +260,8 @@ impl Handler<VerifyLeaderIsAlive> for DeliveryCoordinator {
 
 impl Handler<LeaderHearbeat> for DeliveryCoordinator {
     type Result = ();
-    fn handle(&mut self, _msg: LeaderHearbeat, _ctx: &mut Context<Self>) -> Self::Result {
-        self.manager.reset_missed_heartbeats();
+    fn handle(&mut self, msg: LeaderHearbeat, _ctx: &mut Context<Self>) -> Self::Result {
+        self.manager.handle_heartbeat(&msg);
 
     }
 }

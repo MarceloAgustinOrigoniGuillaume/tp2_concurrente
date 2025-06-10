@@ -86,7 +86,13 @@ impl DistributedManager {
         }
     }
 
-    pub fn reset_missed_heartbeats(&mut self){
+    pub fn handle_heartbeat(&mut self,msg: &LeaderHearbeat){
+        
+        if self.leader.is_none() {
+            println!("[Distributed Manager] Before Actual start, received leader heartbeat from {}", msg.address);
+            return;
+        }
+
         self.missed_hearbeats = 0;
     }
     pub fn missed_heartbeat(&mut self) -> usize{

@@ -14,7 +14,7 @@ use std::net::SocketAddr;
 pub async fn send_event_to(conn: &mut TcpStream, event: Event){
     match event.send_to(conn).await {
         Ok(_)=>{
-            println!("[TCP Sending] to {:?} sent {}", conn.peer_addr(), event.event_type);
+            //println!("[TCP Sending] to {:?} sent {}", conn.peer_addr(), event.event_type);
         },
         Err(err)=>{
             println!("[TCP Sending] Failed send to {:?} {}",conn.peer_addr(), err);
