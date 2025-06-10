@@ -78,3 +78,27 @@ impl LeaderHearbeat  {
         }
     }
 }
+
+
+#[derive(Message)]
+#[rtype(result = "()")] // Or another type, like Result<_, _>
+pub struct NotifyAlive {
+}
+impl NotifyAlive  {
+    pub fn new() -> Self {
+        NotifyAlive  {
+        }
+    }
+}
+
+
+#[derive(Message)]
+#[rtype(result = "()")] // Or another type, like Result<_, _>
+pub struct VerifyLeaderIsAlive {
+}
+impl VerifyLeaderIsAlive  {
+    pub fn new() -> Self {
+        VerifyLeaderIsAlive  {
+        }
+    }
+}

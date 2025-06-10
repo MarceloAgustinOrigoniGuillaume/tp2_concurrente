@@ -23,7 +23,10 @@ use crate::net::tcp_sending::TcpSender;
 //use serde::de::DeserializeOwned;
 
 const TIMEOUT_ELECTION:u64 = 500;
-const TIMEOUT_HEARBEAT:u64 = 500;
+const DELAY_HEARBEAT:u64 = 1000;
+const TIMEOUT_HEARBEAT:u64 = 800;
+
+const MAX_MISSED_HEARTBEAT:usize = 4;
 
 pub type ResponseHandler = TcpSender;//RedirectSender;
 
@@ -159,7 +162,9 @@ impl Handler<NewLeaderMessage> for DeliveryCoordinator {
     type Result = ();
 
     fn handle(&mut self, msg: NewLeaderMessage, _ctx: &mut Context<Self>) -> Self::Result {
-        self.manager.handle_new_leader(&msg);
+        if (self.manager.handle_new_leader(&msg)) {
+            _ctx.address().do_send(VerifyLeaderIsAlive::new())
+        }
     }
 }
 
@@ -197,10 +202,66 @@ impl Handler<RestartLeaderElection> for DeliveryCoordinator {
         Box::pin(fut.into_actor(self)
             .map(|_, self_actor, _ctx| {
                 let _received_ack = self_actor.manager.received_ack();
-                println!("AFTER ELECTION SLEEP RECEIVED ACK? {}", _received_ack);
+                //println!("AFTER ELECTION SLEEP RECEIVED ACK? {}", _received_ack);
+                
+                if(_received_ack){
+                    return;
+                }
+                self_actor.manager.set_self_leader();
+                _ctx.address().do_send(NotifyAlive::new())
             })
         )
 
     }
 }
 
+impl Handler<NotifyAlive> for DeliveryCoordinator {
+    type Result = ResponseActFuture<Self, ()>;
+
+    fn handle(&mut self, _msg: NotifyAlive, _ctx: &mut Context<Self>) -> Self::Result {
+        //println!("SHOULD NOTIFY ALIVE AS LEADER!");
+        self.manager.send_heartbeat();
+
+        Box::pin(
+        async move {
+            tokio::time::sleep(std::time::Duration::from_millis(DELAY_HEARBEAT)).await;
+        }.into_actor(self)
+            .map(|_, self_actor, _ctx| {
+                _ctx.address().do_send(NotifyAlive::new())
+            })
+        )
+
+    }
+}
+
+
+
+impl Handler<VerifyLeaderIsAlive> for DeliveryCoordinator {
+    type Result = ResponseActFuture<Self, ()>;
+
+    fn handle(&mut self, _msg: VerifyLeaderIsAlive, _ctx: &mut Context<Self>) -> Self::Result {
+        Box::pin(
+        async move {
+            tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_HEARBEAT)).await;
+            //tokio::time::sleep(std::time::Duration::from_millis(DELAY_HEARBEAT+TIMEOUT_HEARBEAT)).await;
+        }.into_actor(self)
+            .map(|_, self_actor, _ctx| {
+                if self_actor.manager.missed_heartbeat() > MAX_MISSED_HEARTBEAT {
+                    _ctx.address().do_send(RestartLeaderElection::new());
+                }  else{
+                    _ctx.address().do_send(NotifyAlive::new());
+                }
+            })
+        )
+
+    }
+}
+
+
+impl Handler<LeaderHearbeat> for DeliveryCoordinator {
+    type Result = ();
+    fn handle(&mut self, _msg: LeaderHearbeat, _ctx: &mut Context<Self>) -> Self::Result {
+        self.manager.reset_missed_heartbeats();
+
+    }
+}

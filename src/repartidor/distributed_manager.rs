@@ -57,7 +57,8 @@ pub struct DistributedManager {
     weight: usize,
     leader: Option<usize>,
     my_index: usize,
-    _received_ack: bool
+    _received_ack: bool,
+    missed_hearbeats: usize,
 }
 
 impl DistributedManager {
@@ -80,8 +81,17 @@ impl DistributedManager {
             weight,
             leader: None,
             my_index: index,
-            _received_ack: true
+            _received_ack: true,
+            missed_hearbeats: 0
         }
+    }
+
+    pub fn reset_missed_heartbeats(&mut self){
+        self.missed_hearbeats = 0;
+    }
+    pub fn missed_heartbeat(&mut self) -> usize{
+        self.missed_hearbeats +=1;
+        return self.missed_hearbeats;
     }
 
     pub fn do_send_all<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
@@ -117,21 +127,35 @@ impl DistributedManager {
         println!("[Distributed Manager] Received ACK message");
         self._received_ack = true;
     }
+    pub fn send_heartbeat(&mut self){
+        let msg = LeaderHearbeat::new(&self.address);
+        
+        self.do_send_all(&msg);        
+    }
 
-    pub fn handle_new_leader(&mut self, msg: &NewLeaderMessage){
+    pub fn set_self_leader(&mut self){
+        self.leader = Some(self.my_index);
+
+        let msg = NewLeaderMessage::new(&self.address);
+        
+        self.do_send_all(&msg);
+
+    }
+    pub fn handle_new_leader(&mut self, msg: &NewLeaderMessage) -> bool{
         if self.has_leader(){
             println!("[Distributed Manager] Received Leader {} ... But had leader!! Ignore", msg.address); 
-            return;
+            return false;
         }
 
 
         if let Some(index) = self.peers_addresses.iter().position(|adr| *adr == msg.address) {
             println!("[Distributed Manager] Received SET NEW Leader {} at {}", msg.address, index); 
             self.leader = Some(index);
-        } else{
-            println!("[Distributed Manager] Received New Leader {} Not found on registered peers!", msg.address); 
+            return true;
         }
 
+        println!("[Distributed Manager] Received New Leader {} Not found on registered peers!", msg.address); 
+        return false;
     }
 
     pub fn send_election(&mut self){

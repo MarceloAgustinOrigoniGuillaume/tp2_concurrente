@@ -48,6 +48,7 @@ async fn start_listeners(address: String, dirs_registros: Vec<DeliveryCoordinato
     resolver.add_message::<ElectionMessage>();
     resolver.add_message::<AckMessage>();
     resolver.add_message::<NewLeaderMessage>();
+    resolver.add_message::<LeaderHearbeat>();
 
 
 
