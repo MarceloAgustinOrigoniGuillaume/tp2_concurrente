@@ -1,25 +1,6 @@
 use actix::prelude::*;
 use serde::{Serialize, Deserialize};
 
-use crate::repartidor::messages::Location;
-
-#[derive(Message, Serialize, Deserialize)]
-#[rtype(result = "()")] // Or another type, like Result<_, _>
-pub struct ForwardCreateDelivery{
-    pub address: String,
-    pub location: Location,
-}
-
-impl ForwardCreateDelivery {
-    pub fn new(address: &String, location: Location) -> Self {
-        ForwardCreateDelivery {
-            address: address.to_string(),
-            location
-        }
-    }
-}
-
-
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
 pub struct ElectionMessage {
