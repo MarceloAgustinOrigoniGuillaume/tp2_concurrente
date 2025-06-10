@@ -58,35 +58,23 @@ impl NotifyRemoteMessage {
 // Define the actor
 pub struct RedirectActor {
    target_addr: String,
-   reachable: bool,
 }
 
 impl RedirectActor {
     pub fn new_str(target: String) -> Self {
         RedirectActor {
             target_addr: target,
-            reachable: true,
         }
-    }
-
-    pub fn is_reachable(&self)->bool {
-        return self.reachable;
-    }
-
-    pub fn assume_reachable(&mut self){
-        self.reachable = true;
     }
 
     pub fn new_string(target: &String) -> Self {
         RedirectActor {
             target_addr: target.clone(),
-            reachable: true,
         }
     }
     pub fn new(target: &str) -> Self {
         RedirectActor {
             target_addr: target.to_string(),
-            reachable: true,
         }
     }
 }
@@ -121,14 +109,7 @@ impl Handler<NotifyRemoteMessage> for RedirectActor {
             }
         };
 
-        Box::pin(fut.into_actor(self)
-            .map(|result, self_actor, _ctx| {
-                println!("Checking reachable? {}", result);
-                self_actor.reachable = result;
-                result
-            })
-        )
-
+        Box::pin(fut.into_actor(self))
     }
 }
 

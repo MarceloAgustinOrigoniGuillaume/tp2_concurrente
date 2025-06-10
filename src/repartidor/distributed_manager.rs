@@ -25,33 +25,39 @@ use serde::de::DeserializeOwned;
 use crate::configs::DeliveryCoordinatorSpec;
 
 
-
 const MARK_IS_LEADER:i32 = -1;
 pub type RedirectType = Addr<RedirectActor>;
 
 pub type RespondeHandler = RedirectSender;//Addr<RedirectActor>;
 
 pub struct PeerNode {
-    //reachable: bool,
+    reachable: bool,
     redirector: RedirectType
 }
 
 impl PeerNode {
     pub fn new(item : &String) -> Self {
         PeerNode {
-            //reachable : true, 
+            reachable : true, 
             redirector: RedirectActor::new_str(item.clone()).start()
         }
     }
 
-    pub fn do_send<T: Message + DeserializeOwned + Serialize>(&mut self, message: &T){
-        //if self.reachable {
+    pub async fn send<T: Message + DeserializeOwned + Serialize>(&mut self, message: &T){
+        if self.reachable {
+            match self.redirector.send(NotifyRemoteMessage::from(message)).await {
+                Ok(false)=> {self.reachable = false;},
+                _ =>{}
+            }
+        }    
+    }
+
+    pub fn do_send<T: Message + DeserializeOwned + Serialize>(&self, message: &T){
         self.redirector.do_send(NotifyRemoteMessage::from(message))
-        //}    
     }
 
     pub fn recovered(&mut self){
-        //self.reachable = true;
+        self.reachable = true;
     }
 }
 
