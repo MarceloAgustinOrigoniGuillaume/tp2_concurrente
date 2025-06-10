@@ -277,11 +277,14 @@ impl Handler<LeaderHearbeat> for DeliveryCoordinator {
         if self.manager.has_leader() {
             self.manager.handle_heartbeat(&msg);
         } else if self.should_do_initial_selection {
-            // Set the flag to true since already asking for register. No need to do broadcast afterwards
+            // Set the flag to true since already asking for register. No need to do Election.
             self.should_do_initial_selection= false;
-            let mut sender = get_sender_for_addr(&msg.address);
 
-            sender.do_send(&RegisterDistributedNode::new(self.manager.address.clone()))
+            // Still broadcasting since it works as a remainder that the node is back!
+            self.manager.do_send_all(&RegisterDistributedNode::new(self.manager.address.clone()));
+            
+            //let mut sender = get_sender_for_addr(&msg.address);
+            //sender.do_send(&RegisterDistributedNode::new(self.manager.address.clone()));
         }
 
 
@@ -311,7 +314,10 @@ pub struct CoordinatorJoinState {
 impl Handler<RegisterDistributedNode> for DeliveryCoordinator {
     type Result = ();
     fn handle(&mut self, msg: RegisterDistributedNode, _ctx: &mut Context<Self>) -> Self::Result {
+        self.manager.registered_node(&msg.address); // In case its unreachable
+        
         if !self.manager.is_leader() {
+
             // Ignore if not the leader.
             return;
         }

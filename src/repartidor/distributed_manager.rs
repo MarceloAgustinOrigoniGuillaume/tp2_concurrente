@@ -1,7 +1,7 @@
 use actix::prelude::*;
 
 
-use crate::common::redirect_actor::*;
+use crate::common::cluster_redirect_actor::*;
 
 use crate::repartidor::distributed_messages::*;
 
@@ -14,47 +14,12 @@ use serde::de::DeserializeOwned;
 
 use crate::configs::DistributedNodeSpec;
 
-pub type RedirectType = Addr<RedirectActor>;
 
-pub type RespondeHandler = RedirectSender;//Addr<RedirectActor>;
-
-pub struct PeerNode {
-    reachable: bool,
-    redirector: RedirectType,
-    //addr: String,
-}
-
-impl PeerNode {
-    pub fn new(item : &String) -> Self {
-        PeerNode {
-            reachable : true, 
-            //addr:item.to_string(),
-            redirector: RedirectActor::new_str(item.clone()).start()
-        }
-    }
-
-    pub async fn send<T: Message + DeserializeOwned + Serialize>(&mut self, message: &T){
-        if self.reachable {
-            if let Ok(false) = self.redirector.send(NotifyRemoteMessage::from(message)).await {self.reachable = false;}
-        }    
-    }
-
-    pub fn do_send<T: Message + DeserializeOwned + Serialize>(&self, message: &T){
-        self.redirector.do_send(NotifyRemoteMessage::from(message))
-    }
-
-    pub fn recovered(&mut self){
-        self.reachable = true;
-    }
-}
-
-type TypeID = u64;
-
-// Define the actor
 pub struct DistributedManager {
     // Reference to peers, their address and the redirect managers
     peers_addresses: Vec<String>,
-    peers: Vec<PeerNode>,
+    //peers: Vec<PeerNode>,
+    cluster: Addr<ClusterRedirectActor>,
 
     // My info on the 'Cluster'
     pub address: String,
@@ -81,8 +46,7 @@ impl DistributedManager {
 
         DistributedManager {
             peers_addresses: peers.clone(),
-            peers: peers.iter().map(PeerNode::new).collect::<Vec<_>>(),
-
+            cluster: ClusterRedirectActor::new(peers).start(),
             address,
             weight,
             leader: None,
@@ -91,6 +55,38 @@ impl DistributedManager {
             missed_hearbeats: 0
         }
     }
+
+
+    // Send methods
+    pub fn do_send_all<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
+        self.cluster.do_send(BroadCastMessage::from(message));
+    }
+
+    pub fn do_send_higher<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
+        let mut msg = BroadCastMessage::from(message);
+        msg.skipped = self.my_index;
+        self.cluster.do_send(msg);
+        /*
+        self.peers
+            .iter_mut()
+            .skip(self.my_index)
+            .for_each(|coordinator| {
+                coordinator.do_send(message);
+            });
+        */
+    }
+
+    fn do_send_to<T: Message + DeserializeOwned + Serialize>(&mut self, index:usize, message:&T){
+        self.cluster.do_send(UnicastMessage::from(index, message));
+    }
+
+    pub fn registered_node(&self, address: &String){
+        if let Some(index) = self.peers_addresses.iter().position(|adr| adr == address) {
+            self.cluster.do_send(RecoveredMessage{index:index});
+        }
+    }
+
+
 
     fn get_my_index(&self)->usize{
         self.peers_addresses.len()
@@ -110,24 +106,6 @@ impl DistributedManager {
         return self.missed_hearbeats;
     }
 
-    pub fn do_send_all<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
-        self.peers
-            .iter_mut()
-            .for_each(|coordinator| {
-                coordinator.do_send(message);
-            });
-    }
-
-    pub fn do_send_higher<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
-        self.peers
-            .iter_mut()
-            .skip(self.my_index)
-            .for_each(|coordinator| {
-                coordinator.do_send(message);
-            });
-    }
-
-
     pub fn handle_election(&mut self, msg: &ElectionMessage){
         if self.weight < msg.number{
             println!("[Distributed Manager] Received ElectionMessage weight: {} vs mine {}, not ACK", msg.number, self.weight);
@@ -137,7 +115,9 @@ impl DistributedManager {
 
         if let Some(index) = self.peers_addresses.iter().position(|adr| *adr == msg.address) {
             println!("[Distributed Manager] Received ElectionMessage SEND ACK TO {} with {} vs mine {}", msg.address, msg.number, self.weight);
-            self.peers[index].do_send(&AckMessage::new(self.weight))
+
+
+            self.do_send_to(index, &AckMessage::new(self.weight));
         } else{
             println!("[Distributed Manager] Received Election from {} .. Not found on registered peers!", msg.address); 
         }

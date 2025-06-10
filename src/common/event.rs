@@ -7,7 +7,7 @@ fn to_json_string<T: Serialize>(val: &T) -> serde_json::Result<String> {
     serde_json::to_string(val)
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Event {
     pub event_type: String,
     pub data: String,
