@@ -31,6 +31,7 @@ impl Handler<RestaurarOInicializarEstado> for NodoBackup {
     fn handle(&mut self, _msg: RestaurarOInicializarEstado, _ctx: &mut Context<Self>) {
         // Aquí se restauraría el estado desde los nodos de respaldo
         // o se inicializaría si no hay respaldo disponible.
+        // se busca dentro de backup si existe un estado guardado
         println!("NodoBackup: Restaurando o inicializando el estado...");
     }
 }
@@ -83,3 +84,19 @@ impl Handler<Eliminar> for NodoBackup {
         }
     }
 }
+
+
+/*
+        // OPCION 1 MALA!!
+        let comensal = RedirectActor::new_string(&msg.comensal).start();
+        comensal.do_send(NotifyRemoteMessage::from(
+            &InformarRestaurantesCercanosA {
+                restaurantes_cercanos,
+            },
+        ));
+
+        // OPCION 2 MALA!!
+        let mut comensal = TcpSender::new(msg.comensal.clone())
+        comensal.do_send(&InformarRestaurantesCercanosA {restaurantes_cercanos,});
+
+*/
