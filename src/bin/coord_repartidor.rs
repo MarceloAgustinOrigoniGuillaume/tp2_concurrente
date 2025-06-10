@@ -51,6 +51,7 @@ async fn start_listeners(address: String, dirs_registros: Vec<DistributedNodeSpe
     resolver.add_message::<LeaderHearbeat>();
     resolver.add_message::<RegisterDistributedNode>();
     resolver.add_message::<CoordinatorJoinState>();
+    resolver.add_message::<NotifyFinishOrder>();
 
 
 

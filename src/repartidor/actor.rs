@@ -8,7 +8,7 @@ use rand::thread_rng;
 use rand::prelude::SliceRandom;
 
 
-type Location = (i32, i32);
+const DELAY_NOTIF:u64 = 1000;
 
 // Define the actor
 pub struct DeliveryActor {
@@ -16,8 +16,7 @@ pub struct DeliveryActor {
     location: Location,
     coordinators: Vec<Addr<RedirectActor>>,
 
-    active_order: Option<Order>,    
-
+    active_order: Option<Order>,
     //last_message_info: String,
     //message_count : u32,
 }
@@ -111,29 +110,67 @@ impl Handler<TakeActionFailed> for DeliveryActor {
     }
 }
 
+
+
+
+
+
+#[derive(Message)]
+#[rtype(result = "()")] 
+pub struct CheckDeliveryProgress {
+    counter: usize
+}
+
+
 impl Handler<TakeActionSuccess> for DeliveryActor {
     type Result = ();
 
     fn handle(&mut self, msg: TakeActionSuccess, _ctx: &mut Context<Self>) -> Self::Result {
         println!("[Repartidor] Take Action Succeed!!!! Active send of: {:?}", msg.order);
         self.active_order = Some(msg.order.clone());
-        println!("[Repartidor] ... Should sleep or something? mimic sleep.. but ... it ... is not async!");
+
+        _ctx.address().do_send(CheckDeliveryProgress{counter:0});
     }
 }
 
 
 
+const FINAL_COUNTS:usize = 4;
 
-/*
-impl Handler<PrintMessage> for DeliveryActor {
-    type Result = ();
+impl Handler<CheckDeliveryProgress> for DeliveryActor {
+    type Result = ResponseActFuture<Self, ()>;
 
-    fn handle(&mut self, msg: PrintMessage, _ctx: &mut Context<Self>) -> Self::Result {
-        println!("[Repartidor] PrintMessage: {} count curr: {} == {}", msg.message, self.message_count, msg.message == "SEND");
-        self.last_message_info = msg.message.clone();
-        self.message_count += 1;
+    fn handle(&mut self, msg: CheckDeliveryProgress, _ctx: &mut Context<Self>) -> Self::Result {
+        if msg.counter == FINAL_COUNTS {
+            println!("[Repartidor] Delivery finished! order: {:?}", self.active_order);
 
-        self.nodes.do_send(NotifyRemoteMessage::new("NOT HANDLED", &msg));            
+            // Notify cluster coordinators finished
+            match &self.active_order {
+                Some(order)=>{
+                    self.coordinators[0].do_send(NotifyRemoteMessage::from(
+                                        &NotifyFinishOrder::new(&self.address, order.clone())));
+                    self.active_order= None;
+                },
+                _=>{}
+            }
+
+
+            return Box::pin(async move {}.into_actor(self))
+        }
+        
+        println!("[Repartidor] Checking delivery progress, and notifying! curr counter: {}", msg.counter);
+
+        let count = msg.counter;
+        Box::pin(
+        async move {
+            tokio::time::sleep(std::time::Duration::from_millis(DELAY_NOTIF)).await;
+            // Move location or some logic?
+
+            return count+1
+        }.into_actor(self)
+            .map(|next_count, _self_actor, _ctx| {
+                _ctx.address().do_send(CheckDeliveryProgress{counter:next_count})
+            })
+        )
     }
 }
-*/

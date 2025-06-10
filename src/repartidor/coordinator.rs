@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use serde::{Serialize, Deserialize};
 
 
-use crate::repartidor::messages::Order;
+use crate::repartidor::messages::{Order,DeliveryState};
 use crate::repartidor::distributed_messages::*;
 
 use crate::repartidor::distributed_manager::DistributedManager;
@@ -36,14 +36,18 @@ pub fn get_sender_for_addr(adr: &String) -> ResponseHandler{
 type TypeID = u64;
 
 
+fn mock_data(res: &mut DeliveryCoordinator){
+    
 
-
-
+    let client_adr = "127.0.0.1:5000".to_string();
+    res.add_pending(&Order::new(&client_adr, (0,0), (2,2)));
+    res.add_pending(&Order::new(&client_adr, (0,0), (3,3)));
+}
 
 
 // Define the actor
 pub struct DeliveryCoordinator {
-    pub (in crate::repartidor) registered_deliveries: HashMap<String, Option<Order>>,
+    pub (in crate::repartidor) registered_deliveries: HashMap<String, DeliveryState>,
 
     //pending_orders_indexs: HashMap<TypeID, usize>,
     pub (in crate::repartidor) pending_orders: HashMap<TypeID, Order>, //Vec<Order>,
@@ -55,15 +59,21 @@ pub struct DeliveryCoordinator {
 }
 
 impl DeliveryCoordinator {
+
+
     pub fn new(manager: DistributedManager) -> Self {
-        DeliveryCoordinator {
+        let mut res = DeliveryCoordinator {
             registered_deliveries: HashMap::new(),
             pending_orders: HashMap::new(),
             count_act:4,
 
             manager,
             should_do_initial_selection: true,
-        }
+        };
+
+        mock_data(&mut res);
+
+        res
     }
 
     pub (in crate::repartidor) fn should_allow()->bool{
@@ -79,6 +89,30 @@ impl DeliveryCoordinator {
         self.pending_orders.insert(DeliveryCoordinator::get_order_id(order), order.clone());
     }
 
+    pub (in crate::repartidor) fn finish_order(&mut self, delivery_adr: &String, order : &Order) -> bool{
+        
+        match self.registered_deliveries.get_mut(delivery_adr) {
+            Some(state) => {
+                // Check If order is the order!
+                match &state.active_order {
+                    Some(saved_order) => {
+                        let id = DeliveryCoordinator::get_order_id(order);
+                        let id_saved = DeliveryCoordinator::get_order_id(&saved_order);
+
+                        if id_saved == id{
+                            state.active_order = None;
+                            return true;
+                        }
+                        false
+                    }
+                    None=> false
+                }
+            },
+            None => false
+        }
+    }
+
+
     pub (in crate::repartidor) fn take_order(&mut self, delivery_adr: &String, order : &Order) -> bool{
         let id = DeliveryCoordinator::get_order_id(order);
         if self.pending_orders.contains_key(&id) {
@@ -90,7 +124,8 @@ impl DeliveryCoordinator {
                 let _ = self.pending_orders.remove(&id);
                 println!("[Coordinator Delivery] took order? {:?}",order);
 
-                self.registered_deliveries.insert(delivery_adr.to_string(), Some(order.clone()));
+                self.registered_deliveries.insert(delivery_adr.to_string(), 
+                                                  DeliveryState::new(Some(order.clone())));
 
                 return true;
             }
@@ -173,8 +208,6 @@ impl Handler<NewLeaderMessage> for DeliveryCoordinator {
     }
 }
 
-
-
 // Mensaje que se envia a si mismo.
 impl Handler<RestartLeaderElection> for DeliveryCoordinator {
     type Result = ResponseActFuture<Self, ()>;
@@ -194,7 +227,7 @@ impl Handler<RestartLeaderElection> for DeliveryCoordinator {
                 if _received_ack {
                     return;
                 }
-                println!("[Coordinator Delivery] Setting self as leader");
+                println!("[Coordinator Delivery] Setting self as leader ");
                 self_actor.manager.set_self_leader();
                 _ctx.address().do_send(NotifyAlive::new())
             })
@@ -281,7 +314,7 @@ impl Handler<LeaderHearbeat> for DeliveryCoordinator {
 #[derive(Debug, Deserialize, Serialize)]
 struct RegisteredDeliveryEntry {
     delivery: String,
-    order: Option<Order>,
+    state: DeliveryState,
 }
 #[derive(Message, Deserialize, Serialize)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
@@ -312,7 +345,7 @@ impl Handler<RegisterDistributedNode> for DeliveryCoordinator {
             leader: self.manager.leader_str(),
 
             deliveries: self.registered_deliveries.iter()
-            .map(|(k, v)| RegisteredDeliveryEntry { delivery: k.clone(), order: v.clone() })
+            .map(|(k, v)| RegisteredDeliveryEntry { delivery: k.clone(), state: v.clone() })
             .collect::<Vec<_>>(),
             orders: self.pending_orders.values().cloned().collect::<Vec<_>>()
 
