@@ -1,7 +1,7 @@
 use std::env;
 use actix::{Actor, Addr};
 
-use pedidos_rust::repartidor::coordinator::DeliveryCoordinator;
+use pedidos_rust::repartidor::coordinator::{DeliveryCoordinator,CoordinatorJoinState};
 
 use pedidos_rust::configs::*;
 
@@ -49,6 +49,9 @@ async fn start_listeners(address: String, dirs_registros: Vec<DistributedNodeSpe
     resolver.add_message::<AckMessage>();
     resolver.add_message::<NewLeaderMessage>();
     resolver.add_message::<LeaderHearbeat>();
+    resolver.add_message::<RegisterDistributedNode>();
+    resolver.add_message::<CoordinatorJoinState>();
+
 
 
 

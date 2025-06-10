@@ -1,6 +1,41 @@
 use actix::prelude::*;
 use serde::{Serialize, Deserialize};
 
+
+
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")] // Or another type, like Result<_, _>
+pub struct RegisterDistributedNode {
+    pub address: String,
+}
+
+impl RegisterDistributedNode  {
+    pub fn new(address: String) -> Self {
+        RegisterDistributedNode  {
+            address: address,
+        }
+    }
+}
+/*
+// La respuesta a RegisterDistributedNode que se manda al inicio de un nodo coordinador 
+// Es especifica a cada nodo! Pero se presenta una posibilidad
+// Que sea lider vacio para decir no hay lider! O que no se responda! hay varias posibilidades
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")] // Or another type, like Result<_, _>
+pub struct DistributedNodeState {
+    pub leader: String, 
+    pub orders: Vec<Order>
+}
+
+*/
+
+
+
+
+
+
+
+
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
 pub struct ElectionMessage {

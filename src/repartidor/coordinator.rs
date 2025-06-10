@@ -1,6 +1,7 @@
 use actix::prelude::*;
 
 use std::collections::HashMap;
+use serde::{Serialize, Deserialize};
 
 
 use crate::repartidor::messages::Order;
@@ -15,28 +16,29 @@ use std::hash::Hash;
 use rand::Rng;
 
 use crate::net::tcp_sending::TcpSender;
-
-
-
-//use crate::common::redirect_actor::*;
-//use serde::Serialize;
-//use serde::de::DeserializeOwned;
+use crate::net::redirector::Redirector;
 
 const TIMEOUT_ELECTION:u64 = 500;
 const DELAY_HEARBEAT:u64 = 1000;
 const TIMEOUT_HEARBEAT:u64 = 800;
-const INITIAL_WAIT:u64 = 2000;
+
+const INITIAL_WAIT:u64 = DELAY_HEARBEAT+TIMEOUT_HEARBEAT;
+//const INITIAL_WAIT:u64 = 2000;
 
 const MAX_MISSED_HEARTBEAT:usize = 4;
 
 pub type ResponseHandler = TcpSender;//RedirectSender;
 
-fn get_response_handler(adr: &String) -> ResponseHandler{
+pub fn get_sender_for_addr(adr: &String) -> ResponseHandler{
     TcpSender::new(adr.to_string())
-    //RedirectSender::new(RedirectActor::new_string(adr).start())
 }
 
 type TypeID = u64;
+
+
+
+
+
 
 
 // Define the actor
@@ -48,6 +50,8 @@ pub struct DeliveryCoordinator {
     pub (in crate::repartidor) count_act: i32,
 
     pub (in crate::repartidor) manager: DistributedManager,
+
+    should_do_initial_selection: bool
 }
 
 impl DeliveryCoordinator {
@@ -58,6 +62,7 @@ impl DeliveryCoordinator {
             count_act:4,
 
             manager,
+            should_do_initial_selection: true,
         }
     }
 
@@ -99,13 +104,6 @@ impl DeliveryCoordinator {
         false
     }
 
-
-
-
-    pub fn get_sender_actor(&self, adr: &String) -> ResponseHandler{
-        get_response_handler(adr)
-    }
-
     pub fn get_order_id(order: &Order) -> TypeID {
         let mut hasher = DefaultHasher::new();
 
@@ -117,23 +115,28 @@ impl DeliveryCoordinator {
     }
 }
 
-// Implement the Actor trait for your actor
 impl Actor for DeliveryCoordinator {
     type Context = Context<Self>; // This is the actor’s execution context
 
     fn started(&mut self, _ctx: &mut Self::Context) {
         println!("[Coordinator Delivery] Started should check for leader and/or a copy of data?");
-        //self.manager.send_election();
-
         _ctx.spawn(
+
+            // Initial wait to give some time to receive a heartbeat from a current leader If it exists.
             async {
-                println!("[Coordinator Delivery] Before starting... wait for {}ms", INITIAL_WAIT);
+                println!("[Coordinator Delivery] Before starting... wait for {} ms", INITIAL_WAIT);
                 tokio::time::sleep(std::time::Duration::from_millis(INITIAL_WAIT)).await;
             }
             .into_actor(self)
             .map(|_, _actor, _ctx| {
-                println!("[Coordinator Delivery] Before starting... wait for {}s", INITIAL_WAIT/1000);
-                _ctx.address().do_send(RestartLeaderElection::new())
+
+                // Check If a leader heartbeat was not received basically. Or some other msg
+                // then start leader selection.. by Bully method.
+                if _actor.should_do_initial_selection {
+                    _ctx.address().do_send(RestartLeaderElection::new());
+                }
+
+
             }),
         );
     }
@@ -164,7 +167,7 @@ impl Handler<NewLeaderMessage> for DeliveryCoordinator {
     type Result = ();
 
     fn handle(&mut self, msg: NewLeaderMessage, _ctx: &mut Context<Self>) -> Self::Result {
-        if (self.manager.handle_new_leader(&msg)) {
+        if self.manager.handle_new_leader(msg.address.clone()) {
             _ctx.address().do_send(VerifyLeaderIsAlive::new())
         }
     }
@@ -205,7 +208,7 @@ impl Handler<RestartLeaderElection> for DeliveryCoordinator {
             .map(|_, self_actor, _ctx| {
                 let _received_ack = self_actor.manager.received_ack();
                 
-                if(_received_ack){
+                if _received_ack {
                     return;
                 }
                 println!("[Coordinator Delivery] Setting self as leader");
@@ -243,7 +246,7 @@ impl Handler<VerifyLeaderIsAlive> for DeliveryCoordinator {
     fn handle(&mut self, _msg: VerifyLeaderIsAlive, _ctx: &mut Context<Self>) -> Self::Result {
         Box::pin(
         async move {
-            println!("VERIFY LEADER ALIVE IN {} ms", TIMEOUT_HEARBEAT);
+            //println!("VERIFY LEADER ALIVE IN {} ms", TIMEOUT_HEARBEAT);
             tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_HEARBEAT)).await;
             //tokio::time::sleep(std::time::Duration::from_millis(DELAY_HEARBEAT+TIMEOUT_HEARBEAT)).await;
         }.into_actor(self)
@@ -262,10 +265,87 @@ impl Handler<VerifyLeaderIsAlive> for DeliveryCoordinator {
 }
 
 
+
+
+// When the leader is setted, the leader periodically sends a heartbeat message.
+// The manager handles that case. But ... there is also the case where the heartbeat reaches
+// when a 'cluster' node is recovering after crash and a leader already exists.
 impl Handler<LeaderHearbeat> for DeliveryCoordinator {
     type Result = ();
     fn handle(&mut self, msg: LeaderHearbeat, _ctx: &mut Context<Self>) -> Self::Result {
-        self.manager.handle_heartbeat(&msg);
+
+        if self.manager.has_leader() {
+            self.manager.handle_heartbeat(&msg);
+        } else if self.should_do_initial_selection {
+            // Set the flag to true since already asking for register. No need to do broadcast afterwards
+            self.should_do_initial_selection= false;
+            let mut sender = get_sender_for_addr(&msg.address);
+
+            sender.do_send(&RegisterDistributedNode::new(self.manager.address.clone()))
+        }
+
 
     }
 }
+
+
+//// State recover and leader notif!
+
+
+#[derive(Debug, Deserialize, Serialize)]
+struct RegisteredDeliveryEntry {
+    delivery: String,
+    order: Option<Order>,
+}
+#[derive(Message, Deserialize, Serialize)]
+#[rtype(result = "()")] // Or another type, like Result<_, _>
+pub struct CoordinatorJoinState {
+    pub leader: Option<String>, 
+    pub deliveries: Vec<RegisteredDeliveryEntry>,
+    pub orders: Vec<Order>,
+}
+
+
+
+
+impl Handler<RegisterDistributedNode> for DeliveryCoordinator {
+    type Result = ();
+    fn handle(&mut self, msg: RegisterDistributedNode, _ctx: &mut Context<Self>) -> Self::Result {
+        if !self.manager.is_leader() {
+            // Ignore if not the leader.
+            return;
+        }
+        println!("[Coordinator Delivery] Received as leader  register distributed node. {}", msg.address);
+
+        let mut sender = get_sender_for_addr(&msg.address);
+
+        sender.do_send(&CoordinatorJoinState {
+            leader: self.manager.leader_str(),
+
+            deliveries: self.registered_deliveries.iter()
+            .map(|(k, v)| RegisteredDeliveryEntry { delivery: k.clone(), order: v.clone() })
+            .collect::<Vec<_>>(),
+            orders: self.pending_orders.values().cloned().collect::<Vec<_>>()
+
+        })
+    }
+}
+
+
+impl Handler<CoordinatorJoinState> for DeliveryCoordinator {
+    type Result = ();
+    fn handle(&mut self, msg: CoordinatorJoinState, _ctx: &mut Context<Self>) -> Self::Result {
+        println!("[Coordinator Delivery] Received Status? leader:{:?}\ndeliveries:{:?}\norders:{:?}", msg.leader, msg.deliveries, msg.orders);
+
+        match msg.leader {
+            Some(leader) => {
+                self.manager.handle_new_leader(leader);
+            },
+            _=>{}
+        };
+
+    }
+}
+
+
+
