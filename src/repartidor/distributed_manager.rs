@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 
-use crate::configs::DeliveryCoordinatorSpec;
+use crate::configs::DistributedNodeSpec;
 
 pub type RedirectType = Addr<RedirectActor>;
 
@@ -62,7 +62,7 @@ pub struct DistributedManager {
 }
 
 impl DistributedManager {
-    pub fn new(address: String, address_peers: Vec<DeliveryCoordinatorSpec>) -> Self {
+    pub fn new(address: String, address_peers: Vec<DistributedNodeSpec>) -> Self {
         let index = address_peers.iter().position(|itm| itm.ip == address)
                             .expect("Adress is on the valid ips on config");
 

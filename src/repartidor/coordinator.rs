@@ -218,7 +218,6 @@ impl Handler<NotifyAlive> for DeliveryCoordinator {
     type Result = ResponseActFuture<Self, ()>;
 
     fn handle(&mut self, _msg: NotifyAlive, _ctx: &mut Context<Self>) -> Self::Result {
-        //println!("SHOULD NOTIFY ALIVE AS LEADER!");
         self.manager.send_heartbeat();
 
         Box::pin(
@@ -245,8 +244,8 @@ impl Handler<VerifyLeaderIsAlive> for DeliveryCoordinator {
             tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_HEARBEAT)).await;
             //tokio::time::sleep(std::time::Duration::from_millis(DELAY_HEARBEAT+TIMEOUT_HEARBEAT)).await;
         }.into_actor(self)
-            .map(|_, self_actor, _ctx| {
-                if self_actor.manager.missed_heartbeat() > MAX_MISSED_HEARTBEAT {
+            .map(|_, this, _ctx| {
+                if this.manager.missed_heartbeat() > MAX_MISSED_HEARTBEAT {
                     _ctx.address().do_send(RestartLeaderElection::new());
                 }  else{
                     _ctx.address().do_send(VerifyLeaderIsAlive::new());

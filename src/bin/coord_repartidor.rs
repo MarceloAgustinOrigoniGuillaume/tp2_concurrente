@@ -31,7 +31,7 @@ async fn mock_data(main_actor: Addr<DeliveryCoordinator>){
         )).await;    
 }
 
-async fn start_listeners(address: String, dirs_registros: Vec<DeliveryCoordinatorSpec>){
+async fn start_listeners(address: String, dirs_registros: Vec<DistributedNodeSpec>){
     //let dirs_registros = vec!["127.0.0.1:50040", "127.0.0.1:50041"];
 
     let main_actor = DeliveryCoordinator::new(

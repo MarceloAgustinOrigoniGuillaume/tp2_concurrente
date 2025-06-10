@@ -7,22 +7,23 @@ use serde::{Serialize, Deserialize};
 //use crate::configs::;
 
 const KEY_DELIVERY_COORDINATORS: &str = "coordinator_delivery";
+const KEY_BACKUPS_COORDINATORS: &str = "backups_nodes";
 pub const DEF_CONFIG_FILE: &str = "./config.json";
 
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct DeliveryCoordinatorSpec {
+pub struct DistributedNodeSpec {
     pub ip: String,
     pub weight: usize
 }
 
-pub fn parse_delivery_coordinators(value: Option<&Value>) -> Result<Vec<DeliveryCoordinatorSpec>, String>{
+pub fn parse_delivery_coordinators(value: Option<&Value>) -> Result<Vec<DistributedNodeSpec>, String>{
     match value {
         Some(Value::Array(registered_coordinators)) =>{
 
             let mut res = registered_coordinators.iter()
                 .filter_map(|itm|{
-                    match serde_json::from_value::<DeliveryCoordinatorSpec>(itm.clone()) {
+                    match serde_json::from_value::<DistributedNodeSpec>(itm.clone()) {
                         Ok(vl)=>Some(vl),
                         Err(err)=>{
                             println!("Failed deserial coordinator spec {}", err);
@@ -58,8 +59,17 @@ pub fn get_configs<T>(file: String, process: fn(serde_json::Map<String, Value>) 
     }
 }
 
-pub fn get_delivery_coordinators(file: String) -> Result<Vec<DeliveryCoordinatorSpec>, String>{
+pub fn get_delivery_coordinators(file: String) -> Result<Vec<DistributedNodeSpec>, String>{
     get_configs(file, |config| {
         parse_delivery_coordinators(config.get(KEY_DELIVERY_COORDINATORS))
     })
 }
+
+
+pub fn get_backup_nodes(file: String) -> Result<Vec<DistributedNodeSpec>, String>{
+    get_configs(file, |config| {
+        parse_delivery_coordinators(config.get(KEY_BACKUPS_COORDINATORS))
+    })
+}
+
+
