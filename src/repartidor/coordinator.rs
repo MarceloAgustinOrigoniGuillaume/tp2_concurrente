@@ -19,12 +19,15 @@ use rand::Rng;
 use crate::net::tcp_sending::TcpSender;
 use crate::net::redirector::Redirector;
 
-const TIMEOUT_ELECTION:u64 = 500;
-const DELAY_HEARBEAT:u64 = 1000;
-const TIMEOUT_HEARBEAT:u64 = 800;
 
-const INITIAL_WAIT:u64 = DELAY_HEARBEAT+TIMEOUT_HEARBEAT;
-//const INITIAL_WAIT:u64 = 2000;
+const DELAY_HEARBEAT:u64 = 1000;
+const TIMEOUT_MESSAGE:u64 = 300;
+
+const TIMEOUT_ELECTION:u64 = TIMEOUT_MESSAGE;
+
+const TIMEOUT_HEARTBEAT:u64 = DELAY_HEARBEAT+ TIMEOUT_MESSAGE;
+
+const TIMEOUT_REGISTER:u64 = 2*TIMEOUT_MESSAGE;
 
 const MAX_MISSED_HEARTBEAT:usize = 4;
 
@@ -233,28 +236,43 @@ impl Actor for DeliveryCoordinator {
     type Context = Context<Self>; // This is the actor’s execution context
 
     fn started(&mut self, _ctx: &mut Self::Context) {
-        println!("[Coordinator Delivery] Started should check for leader and/or a copy of data?");
+        println!("[Coordinator Delivery] Before starting/sending register ... wait for {} ms", TIMEOUT_HEARTBEAT);
         _ctx.spawn(
 
             // Initial wait to give some time to receive a heartbeat from a current leader If it exists.
             async {
-                println!("[Coordinator Delivery] Before starting... wait for {} ms", INITIAL_WAIT);
-                tokio::time::sleep(std::time::Duration::from_millis(INITIAL_WAIT)).await;
+                tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_HEARTBEAT)).await;
             }
             .into_actor(self)
-            .map(|_, _actor, _ctx| {
-
-                // Check If a leader heartbeat was not received basically. Or some other msg
-                // then start leader selection.. by Bully method.
-                if _actor.should_do_initial_selection {
+            .map(|_, this, _| {
+                // First check is to check wether to send broadcast register or not.
+                // If heartbeat was received this would not be needed!
+                if  this.should_do_initial_selection {
+                    println!("[Coordinator Delivery] No leader heartbeat, send register broadcast, before assuming no leader, time out on {} ms", TIMEOUT_REGISTER);
+                    this.manager.do_send_all(&RegisterDistributedNode::new(this.manager.address.clone()));
+                    return true;
+                }
+                return false;
+            }).then(|should_wait, this, _ctx|{
+                async move {
+                    if(should_wait){
+                        tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_REGISTER)).await;
+                    }
+                }.into_actor(this)
+            }).map(|_, this, _ctx| {
+                // If after all this no response was received, assume not leader is set and start election.
+                if this.should_do_initial_selection {
+                    println!("[Coordinator Delivery] Assuming no leader, start election");
+                    this.should_do_initial_selection = false;
                     _ctx.address().do_send(RestartLeaderElection::new());
                 }
-
-
             }),
         );
     }
 }
+
+
+
 
 impl Handler<ElectionMessage> for DeliveryCoordinator {
     //type Result = ();
@@ -341,9 +359,9 @@ impl Handler<VerifyLeaderIsAlive> for DeliveryCoordinator {
     fn handle(&mut self, _msg: VerifyLeaderIsAlive, _ctx: &mut Context<Self>) -> Self::Result {
         Box::pin(
         async move {
-            //println!("VERIFY LEADER ALIVE IN {} ms", TIMEOUT_HEARBEAT);
-            tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_HEARBEAT)).await;
-            //tokio::time::sleep(std::time::Duration::from_millis(DELAY_HEARBEAT+TIMEOUT_HEARBEAT)).await;
+            //println!("VERIFY LEADER ALIVE IN {} ms", TIMEOUT_MESSAGE);
+            tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_HEARTBEAT)).await;
+            //tokio::time::sleep(std::time::Duration::from_millis(DELAY_HEARBEAT+TIMEOUT_MESSAGE)).await;
         }.into_actor(self)
             .map(|_, this, _ctx| {
                 if this.manager.missed_heartbeat() > MAX_MISSED_HEARTBEAT {
@@ -427,6 +445,7 @@ impl Handler<CoordinatorJoinState> for DeliveryCoordinator {
 
         match msg.leader {
             Some(leader) => {
+                self.should_do_initial_selection = false;
                 if self.manager.handle_new_leader(leader.clone()) {
                     _ctx.address().do_send(VerifyLeaderIsAlive::new())
                 }
@@ -465,7 +484,7 @@ impl Handler<ForwardFinishedOrder> for DeliveryCoordinator {
         //self.manager.registered_node(&msg.coord_address); // In case its unreachable
         println!("[Coordinator Delivery] Received Forward Finished deliverie {} finished {:?}", msg.delivery_addr, msg.order);
         self.finish_order(&msg.delivery_addr, &msg.order);
-        
+
     }
 }
 
