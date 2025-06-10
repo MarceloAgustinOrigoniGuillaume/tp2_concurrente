@@ -17,23 +17,6 @@ pub struct CoordinatorJoinState {
 }
 
 
-
-
-#[derive(Message, Serialize, Deserialize)]
-#[rtype(result = "()")]
-pub struct ForwardNewOrder {
-    pub order: Order
-}
-
-impl ForwardNewOrder {
-    pub fn new(order: Order) -> Self {
-        ForwardNewOrder {
-            order
-        }
-    }
-}
-
-
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct ForwardNewDelivery {
@@ -50,6 +33,19 @@ impl ForwardNewDelivery {
 
 
 
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")]
+pub struct ForwardNewOrder {
+    pub order: Order
+}
+
+impl ForwardNewOrder {
+    pub fn new(order: Order) -> Self {
+        ForwardNewOrder {
+            order
+        }
+    }
+}
 
 
 
@@ -103,8 +99,6 @@ impl NotifyTakenOrder {
         }
     }
 }
-
-
 
 
 

@@ -55,6 +55,7 @@ async fn start_listeners(address: String, dirs_registros: Vec<DistributedNodeSpe
 
     // Forwarding
     resolver.add_message::<ForwardNewDelivery>();
+    resolver.add_message::<ForwardNewOrder>();
     resolver.add_message::<ForwardTakeOrder>();
     resolver.add_message::<ForwardFinishedOrder>();
     

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use serde::{Serialize, Deserialize};
 
 
-use crate::repartidor::messages::{Order,DeliveryState, TakeActionSuccess, TakeActionFailed};
+use crate::repartidor::messages::{Order,DeliveryState, TakeActionSuccess, TakeActionFailed, DispatchOrder};
 use crate::repartidor::distributed_messages::*;
 use crate::repartidor::sync_messages::*;
 
@@ -80,8 +80,12 @@ impl DeliveryCoordinator {
         res
     }
 
-    pub (in crate::repartidor) fn add_register(&mut self, delivery_addr: &String){
-        self.registered_deliveries.insert(delivery_addr.to_string(), DeliveryState::new(None));
+    pub fn show_status(&self){
+        println!("[Coordinator Delivery] STATUS:\n\ndelivering:{:?}\n\npending orders:{:?}", self.registered_deliveries, self.pending_orders);
+    }
+
+    pub (in crate::repartidor) fn add_register(&mut self, delivery_addr: &String, state: DeliveryState){
+        self.registered_deliveries.insert(delivery_addr.to_string(), state);
     }
 
     pub (in crate::repartidor) fn new_register(&mut self, delivery_addr: &String) -> Option<DeliveryState>{
@@ -153,8 +157,6 @@ impl DeliveryCoordinator {
     fn take_order(&mut self, delivery_adr: &String, order : &Order) -> bool{
         let id = DeliveryCoordinator::get_order_id(order);
         if self.pending_orders.contains_key(&id) {
-            //self.count_act+=1;
-            //self.add_pending(&Order::new(&"127.0.0.1:10000".to_string(), (self.count_act,self.count_act), (3,3)));
 
             if DeliveryCoordinator::should_allow() {
                 let _ = self.pending_orders.remove(&id);
@@ -255,7 +257,7 @@ impl Actor for DeliveryCoordinator {
                 return false;
             }).then(|should_wait, this, _ctx|{
                 async move {
-                    if(should_wait){
+                    if should_wait {
                         tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_REGISTER)).await;
                     }
                 }.into_actor(this)
@@ -441,7 +443,14 @@ impl Handler<RegisterDistributedNode> for DeliveryCoordinator {
 impl Handler<CoordinatorJoinState> for DeliveryCoordinator {
     type Result = ();
     fn handle(&mut self, msg: CoordinatorJoinState, _ctx: &mut Context<Self>) -> Self::Result {
-        println!("[Coordinator Delivery] Received Status? leader:{:?}\ndeliveries:{:?}\norders:{:?}", msg.leader, msg.deliveries, msg.orders);
+        msg.orders.iter().for_each(|item| self.add_pending(item));
+
+        msg.deliveries.iter().for_each(|item| {
+            self.add_register(&item.delivery, item.state.clone());
+        });
+
+        self.show_status();
+
 
         match msg.leader {
             Some(leader) => {
@@ -462,18 +471,19 @@ impl Handler<CoordinatorJoinState> for DeliveryCoordinator {
 impl Handler<ForwardNewOrder> for DeliveryCoordinator {
     type Result = ();
     fn handle(&mut self, msg: ForwardNewOrder, _ctx: &mut Context<Self>) -> Self::Result {
-        //self.manager.registered_node(&msg.coord_address); // In case its unreachable
         println!("[Coordinator Delivery] Received Forward New Order created {:?}", msg.order);
         self.add_pending(&msg.order);
     }
 }
+
+
 
 impl Handler<ForwardNewDelivery> for DeliveryCoordinator {
     type Result = ();
     fn handle(&mut self, msg: ForwardNewDelivery, _ctx: &mut Context<Self>) -> Self::Result {
         //self.manager.registered_node(&msg.coord_address); // In case its unreachable
         println!("[Coordinator Delivery] Received Forward New Delivery registered {}", msg.delivery_addr);
-        self.add_register(&msg.delivery_addr);
+        self.add_register(&msg.delivery_addr, DeliveryState::new(None));
     }
 }
 
@@ -506,8 +516,15 @@ impl Handler<ForwardTakeOrder> for DeliveryCoordinator {
         }
 
         if self.handle_take_order(&msg.delivery_addr, &msg.order) {
+
             // Notify taken order to the rest!
             self.manager.do_send_all(&NotifyTakenOrder::new(&msg.delivery_addr, &msg.order));
+
+            // Mock add new order!            
+            self.count_act+=1;
+            _ctx.address().do_send(DispatchOrder ::new(
+                Order::new(&"127.0.0.1:10000".to_string(), (self.count_act,self.count_act), (3,3))
+                ));
         }
     }
 }

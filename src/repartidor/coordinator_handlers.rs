@@ -70,8 +70,10 @@ impl Handler<DispatchOrder> for DeliveryCoordinator {
         println!("[Coordinator Delivery] Received Dispatch order,i.e new order ... {:?} ", msg.order);
     
         self.add_pending(&msg.order);
+        println!("GOT {} Pending orders!", self.pending_orders.len());
 
-        println!("NOW GOT {} Pending orders!", self.pending_orders.len());
+        self.manager.do_send_all(&ForwardNewOrder::new(msg.order.clone()));
+
     }
 }
 
