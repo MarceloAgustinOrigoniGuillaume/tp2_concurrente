@@ -108,9 +108,18 @@ impl DistributedManager {
             });
     }
 
+    pub fn do_send_higher<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
+        self.peers
+            .iter_mut()
+            .skip(self.my_index)
+            .for_each(|coordinator| {
+                coordinator.do_send(message);
+            });
+    }
+
 
     pub fn handle_election(&mut self, msg: &ElectionMessage){
-        if msg.number >= self.weight{
+        if self.weight < msg.number{
             println!("[Distributed Manager] Received ElectionMessage weight: {} vs mine {}, not ACK", msg.number, self.weight);
             //self._received_ack = false; // Por las dudas tomalo como un ack. Que lo es a final
             return;
@@ -118,7 +127,6 @@ impl DistributedManager {
 
         if let Some(index) = self.peers_addresses.iter().position(|adr| *adr == msg.address) {
             println!("[Distributed Manager] Received ElectionMessage SEND ACK TO {} with {} vs mine {}", msg.address, msg.number, self.weight);
-            
             self.peers[index].do_send(&AckMessage::new(self.weight))
         } else{
             println!("[Distributed Manager] Received Election from {} .. Not found on registered peers!", msg.address); 
@@ -167,7 +175,7 @@ impl DistributedManager {
     pub fn send_election(&mut self){
         let elect = ElectionMessage::new(&self.address, self.weight);
         self._received_ack = false;
-        self.do_send_all(&elect);
+        self.do_send_higher(&elect);
     }
 
 

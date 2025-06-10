@@ -144,6 +144,7 @@ impl Handler<ElectionMessage> for DeliveryCoordinator {
     type Result = ();
 
     fn handle(&mut self, msg: ElectionMessage, _ctx: &mut Context<Self>) -> Self::Result {
+        println!("[Coordinator Delivery] RECV ELECTION MESSAGE FROM {} {}", msg.address, msg.number);
         self.manager.handle_election(&msg);        
     }
 }
@@ -153,6 +154,8 @@ impl Handler<AckMessage> for DeliveryCoordinator {
     type Result = ();
 
     fn handle(&mut self, msg: AckMessage, _ctx: &mut Context<Self>) -> Self::Result {
+        println!("[Coordinator Delivery] RECV ACK");
+
         self.manager.handle_ack(&msg); 
     }
 }

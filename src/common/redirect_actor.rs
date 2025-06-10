@@ -100,7 +100,7 @@ impl Handler<NotifyRemoteMessage> for RedirectActor {
                 }
 
                 Err(err)=>{
-                    println!("[Redirect Actor] Failed connection: {}", err);
+                    //println!("[Redirect Actor] Failed connection: {}", err);
                     false
                 }
             }

@@ -2,11 +2,11 @@
 	"coordinator_delivery": [
 		{
 			"ip":"127.0.0.1:50040",
-			"weight": 50
+			"weight": 40
 		},
 		{
 			"ip":"127.0.0.1:50041",
-			"weight": 40
+			"weight": 50
 		}
 	],
 	"backups_nodes": [
