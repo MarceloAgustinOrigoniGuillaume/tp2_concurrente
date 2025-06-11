@@ -68,17 +68,6 @@ impl DeliveryStatus {
     }
 }
 
-
-
-fn mock_data(res: &mut DeliveryCoordinator){
-    
-
-    let client_adr = "127.0.0.1:5000".to_string();
-    res.add_pending(&Order::new(&client_adr, (0,0), (2,2)));
-    res.add_pending(&Order::new(&client_adr, (0,0), (3,3)));
-}
-
-
 // Define the actor
 pub struct DeliveryCoordinator {
     pub (in crate::repartidor) registered_deliveries: HashMap<String, DeliveryStatus>,
@@ -96,18 +85,14 @@ impl DeliveryCoordinator {
 
 
     pub fn new(manager: DistributedManager) -> Self {
-        let mut res = DeliveryCoordinator {
+        DeliveryCoordinator {
             registered_deliveries: HashMap::new(),
             pending_orders: HashMap::new(),
             count_act:4,
 
             manager,
             should_do_initial_selection: true,
-        };
-
-        mock_data(&mut res);
-
-        res
+        }
     }
 
     pub fn show_status(&self){
