@@ -5,6 +5,9 @@ use serde::{Serialize, Deserialize};
 
 pub type Location = (i32, i32);
 
+pub const ERROR_ALREADY_TAKEN: &str = "Not Allowed!";
+pub const ERROR_HAS_ACTIVE_ORDER: &str = "Already have active order!";
+
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Order{
@@ -173,13 +176,6 @@ impl TakeActionFailed {
             msg: msg.to_string()
         }
     }
-
-
-    pub fn new() -> Self {
-        TakeActionFailed {
-            msg: "".to_string()
-        }
-    }
 }
 
 #[derive(Message, Serialize, Deserialize)]
@@ -232,14 +228,16 @@ impl DeliveryAliveResponse {
 }
 
 
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")]
+pub struct NotifyPendingOrder {
+    pub order: Order,
+}
 
-
-
-
-
-
-
-
-
-
-
+impl NotifyPendingOrder {
+    pub fn new(order: &Order) -> Self {
+        NotifyPendingOrder {
+            order: order.clone()
+        }
+    }
+}

@@ -226,6 +226,16 @@ impl DeliveryCoordinator {
         }
     }
 
+    pub (in crate::repartidor) fn notify_deliveries_new_order(&self, order: &Order){
+        let msg = NotifyPendingOrder::new(order);
+        self.registered_deliveries.iter().for_each(|(addr, status)|{
+            if status.state.active_order.is_none() {
+                let mut sender = get_sender_for_addr(&addr);
+                sender.do_send(&msg);
+            }
+        });
+    }
+
     pub (in crate::repartidor) fn handle_take_order(&mut self, delivery_adr: &String, order : &Order) -> bool{
         let mut sender = get_sender_for_addr(delivery_adr);
 
@@ -234,7 +244,7 @@ impl DeliveryCoordinator {
             Some(vl)=>{id = vl;},
             None=>{
                 sender.do_send(
-                    &TakeActionFailed::with_msg("Not Allowed!")
+                    &TakeActionFailed::with_msg(ERROR_ALREADY_TAKEN)
                 );
                 return false;
             }
@@ -249,7 +259,7 @@ impl DeliveryCoordinator {
                     Some(_) => {
                         entry.get_mut().reset_checks();
                         sender.do_send(
-                            &TakeActionFailed::with_msg("Already have active order!")
+                            &TakeActionFailed::with_msg(ERROR_HAS_ACTIVE_ORDER)
                         );
                         false
                     }, 
@@ -485,6 +495,7 @@ impl Handler<ForwardNewOrder> for DeliveryCoordinator {
     type Result = ();
     fn handle(&mut self, msg: ForwardNewOrder, _ctx: &mut Context<Self>) -> Self::Result {
         println!("[Coordinator Delivery] Received Forward New Order created {:?}", msg.order);
+
         self.add_pending(&msg.order);
     }
 }
@@ -532,12 +543,6 @@ impl Handler<ForwardTakeOrder> for DeliveryCoordinator {
 
             // Notify taken order to the rest!
             self.manager.do_send_all(&NotifyTakenOrder::new(&msg.delivery_addr, &msg.order));
-
-            // Mock add new order!            
-            self.count_act+=1;
-            _ctx.address().do_send(DispatchOrder ::new(
-                Order::new(&"127.0.0.1:10000".to_string(), (self.count_act,self.count_act), (3,3))
-                ));
         }
     }
 }
@@ -662,8 +667,8 @@ impl Handler<DeliveryAliveResponse> for DeliveryCoordinator {
                 if !msg.refresh {
                     return;
                 }
-                println!("[Coordinator Delivery] Delivery asked for a refresh {}! Has active order? {}"
-                    , msg.delivery_addr, state.active_order.is_some());
+                println!("[Coordinator Delivery] Delivery asked for a refresh {}! Has active order? {} pending len: {}"
+                    , msg.delivery_addr, state.active_order.is_some(), self.pending_orders.len());
 
                 let mut sender = get_sender_for_addr(&msg.delivery_addr);
                 

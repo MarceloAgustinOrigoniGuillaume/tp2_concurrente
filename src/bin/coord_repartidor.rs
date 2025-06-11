@@ -68,6 +68,8 @@ async fn start_listeners(address: String, dirs_registros: Vec<DistributedNodeSpe
 
     // Coordinator specific
 
+    
+    resolver.add_message::<DispatchOrder>();
     resolver.add_message::<RegisterDelivery>();
     resolver.add_message::<RegisterDistributedNode>();
     resolver.add_message::<NotifyFinishOrder>();

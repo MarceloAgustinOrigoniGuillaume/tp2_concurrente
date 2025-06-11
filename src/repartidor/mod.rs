@@ -1,4 +1,4 @@
-pub mod actor;
+pub mod delivery;
 pub mod coordinator;
 pub mod messages;
 pub mod sync_messages;

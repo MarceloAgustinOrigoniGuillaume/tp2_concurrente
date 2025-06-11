@@ -40,7 +40,7 @@ impl Handler<RegisterDelivery> for DeliveryCoordinator {
         match self.new_register(&msg.address) {
             Some(state)=> {
                 println!("[Coordinator Delivery] Existed Delivery state: {:?}", state);
-                sender.do_send(&PreviousDeliveryState::new(state.clone()));                        
+                sender.do_send(&PreviousDeliveryState::new(state.clone()));
             },
             None=>{
                 println!("[Coordinator Delivery] New Delivery registered! {}", msg.address);
@@ -48,8 +48,13 @@ impl Handler<RegisterDelivery> for DeliveryCoordinator {
                 // Forward/gossip new delivery
                 self.manager.do_send_all(&ForwardNewDelivery::new(msg.address.clone()));
 
-                sender.do_send(
-                    &ListActiveOrders::new(self.pending_orders.values().cloned().collect()));                        
+                // Notify no previous state
+                sender.do_send(&PreviousDeliveryState::new(
+                                        DeliveryState::new(None)
+                                ));
+
+                //sender.do_send(
+                //    &ListActiveOrders::new(self.pending_orders.values().cloned().collect()));
             }
         };
 
@@ -73,7 +78,7 @@ impl Handler<DispatchOrder> for DeliveryCoordinator {
         println!("GOT {} Pending orders!", self.pending_orders.len());
 
         self.manager.do_send_all(&ForwardNewOrder::new(msg.order.clone()));
-
+        self.notify_deliveries_new_order(&msg.order);
     }
 }
 

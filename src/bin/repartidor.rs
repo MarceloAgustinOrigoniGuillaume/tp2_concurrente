@@ -5,7 +5,7 @@ use pedidos_rust::configs::*;
 
 use pedidos_rust::net::cluster_sender::ClusterSender;
 
-use pedidos_rust::repartidor::actor::DeliveryActor;
+use pedidos_rust::repartidor::delivery::DeliveryActor;
 use pedidos_rust::repartidor::messages::*;
 
 use pedidos_rust::common::redirect_actor::RedirectActor;
@@ -24,8 +24,9 @@ async fn start_listeners(address: String, location: (i32, i32), dirs_registros: 
     resolver.add_message::<TakeActionSuccess>();
     resolver.add_message::<TakeActionFailed>();
 
-    // When leader assumes its disonnected tries to check wether it responds.
+    // When leader assumes its disconnected tries to check wether it responds.
     resolver.add_message::<DeliveryAliveCheck>();
+    resolver.add_message::<NotifyPendingOrder>();
 
     
 
