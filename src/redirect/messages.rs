@@ -107,7 +107,7 @@ impl UnicastMessage {
 
 
 // Mainly used by clients/not coordinators.
-#[derive(Message, Debug)]
+#[derive(Message, Debug, Clone)]
 #[rtype(result = "bool")]
 pub struct AnycastMessage {
     pub kind: String,
@@ -121,6 +121,21 @@ impl AnycastMessage {
             payload: to_json_string(message).expect("Serializable should serialize without errors."),
         }
     }    
+
+    pub fn try_from<T: Message + DeserializeOwned + Serialize>(message:&T) -> serde_json::Result<Self>{
+        match to_json_string(message) {
+            Ok(data)=>{
+                Ok(AnycastMessage { //
+                    kind: type_name::<T>().to_string(),
+                    payload: data,
+                    })
+            },
+            Err(err)=>{
+                Err(err)
+            }
+        }
+    }    
+
 
     pub fn from_event(event:&Event) -> Self {
         AnycastMessage {

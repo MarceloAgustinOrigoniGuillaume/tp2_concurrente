@@ -1,0 +1,42 @@
+use actix::prelude::*;
+
+use crate::deserial::event::Event;
+use crate::testing::actor_messages::*;
+use crate::testing::message_validator::*;
+
+
+
+pub struct MessageTracker {
+   messages: Vec<EventValidator>,
+}
+
+impl MessageTracker {
+    pub fn new() -> Self {
+        MessageTracker {
+            messages: Vec::new(),
+        }
+    }
+}
+
+impl Actor for MessageTracker {
+    type Context = Context<Self>;
+}
+
+impl Handler<EventMessage> for MessageTracker {
+    type Result = ();
+
+    fn handle(&mut self, msg: EventMessage, _ctx: &mut Self::Context) -> Self::Result {
+        println!("[MESSAGE TRACKING] New message of type {} :: data {}", msg.event.event_type , msg.event.data);
+        
+        self.messages.push(EventValidator{event: msg.event});
+    }
+}
+impl Handler<GetCheckpoint> for MessageTracker {
+    type Result = Vec<EventValidator>;
+
+    fn handle(&mut self, msg: GetCheckpoint, _ctx: &mut Self::Context) -> Self::Result {
+        return self.messages.clone();
+    }
+}
+
+

@@ -1,0 +1,14 @@
+use actix::prelude::{Message};
+use crate::deserial::event::Event;
+
+use crate::testing::message_validator::EventValidator;
+
+#[derive(Message, Debug)]
+#[rtype(result = "()")]
+pub struct EventMessage {
+    pub event: Event
+}
+
+#[derive(Message)]
+#[rtype(result = "Vec<EventValidator>")]
+pub struct GetCheckpoint {}
