@@ -48,7 +48,7 @@ impl Actor for Comensal {
                     "RestaurantesCercanosA",
                     &RestaurantesCercanosA {
                         comensal: self.address.clone(),
-                        ubicacion: self.ubicacion.clone(),
+                        ubicacion: self.ubicacion,
                     },
                 ));
             });

@@ -15,14 +15,14 @@ pub async fn send_event(addr: String, event :&Event) -> bool{
     match MultiTcpSender::new(addr).await {
         Ok(mut connection) =>{
             connection.send_event(event.clone()).await;
-            return true;
+            true
         }
 
         Err(_)=>{
             // println!(error)?
-            return false;
+            false
         }
-    };
+    }
 
 }
 
@@ -84,7 +84,7 @@ impl UnicastMessage {
     pub fn from<T: Message + DeserializeOwned + Serialize>(index: usize, message:&T) -> Self {
         UnicastMessage {
             kind: type_name::<T>().to_string(),
-            index: index,
+            index,
             payload: to_json_string(message).expect("Serializable should serialize without errors."),
         }
     }    
@@ -92,7 +92,7 @@ impl UnicastMessage {
     pub fn from_event(index: usize, event:&Event) -> Self {
         UnicastMessage {
             kind: event.event_type.clone(),
-            index: index,
+            index,
             payload: event.data.clone(),
         }
     }    

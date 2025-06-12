@@ -1,5 +1,5 @@
 use std::env;
-use actix::{Actor, Addr};
+use actix::{Actor};
 
 
 use pedidos_rust::configs::*;
@@ -22,17 +22,6 @@ use pedidos_rust::common::distributed_manager::DistributedManager;
 // cargo run --bin coord_repartidor -- 127.0.0.1:50040
 // cargo run --bin coord_repartidor -- 127.0.0.1:50041
 // cargo run --bin coord_repartidor -- 127.0.0.1:50042
-
-async fn mock_data(main_actor: Addr<DeliveryCoordinator>){
-    let client_adr = "127.0.0.1:5000".to_string();
-
-    let _ = main_actor.send(DispatchOrder ::new(
-        Order::new(&client_adr, (0,0), (2,2))
-        )).await;
-    let _ = main_actor.send(DispatchOrder ::new(
-        Order::new(&client_adr, (0,0), (3,3))
-        )).await;    
-}
 
 async fn start_listeners(address: String, dirs_registros: Vec<DistributedNodeSpec>){
     //let dirs_registros = vec!["127.0.0.1:50040", "127.0.0.1:50041"];

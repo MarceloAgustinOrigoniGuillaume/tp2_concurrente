@@ -44,6 +44,6 @@ impl EventSender for RedirectSender {
     }
 
     async fn send<'a, T: Message + DeserializeOwned + Serialize + Sync>(&'a mut self, message:&T){
-        self.target.send(AnycastMessage::from(message)).await;
+        let _ = self.target.send(AnycastMessage::from(message)).await;
     }
 }

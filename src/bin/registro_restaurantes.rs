@@ -31,7 +31,7 @@ async fn start_intefaz(address: String){
 async fn start_listeners(address: String){
     
 
-    let dirs_registros = vec!["127.0.0.1:50050", "127.0.0.1:50051", "127.0.0.1:50052"];
+    let dirs_registros = ["127.0.0.1:50050", "127.0.0.1:50051", "127.0.0.1:50052"];
 
     let other_nodes = dirs_registros.iter().filter(|itm| itm.to_string() != address)
                             .map(|adr| RedirectActor::new(adr).start())
@@ -53,7 +53,7 @@ async fn start_listeners(address: String){
     resolver.add_key_message::<RestaurantesCercanosA>("RestaurantesCercanosA");
     //resolver.add_message::<RestaurantesCercanosA>(); // Con el nombre del tipo perse como key.
 
-    let mut listener = MessageListener::with_string(main_actor, &resolver, address);
+    let listener = MessageListener::with_string(main_actor, &resolver, address);
 
 
     listener.listen_tcp().await;

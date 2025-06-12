@@ -54,7 +54,7 @@ impl Handler<Registrar> for RegistroRestaurantes {
                 "Registrar",
                 &Registrar {
                     restaurante: msg.restaurante.clone(),
-                    ubicacion: msg.ubicacion.clone(),
+                    ubicacion: msg.ubicacion,
                 },
             ));
         });

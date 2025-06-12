@@ -77,21 +77,18 @@ impl DistributedManager {
     }
 
     pub fn do_send_leader<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
-        match self.leader {
-            Some(leader_ind)=>{
-                if leader_ind == self.get_my_index() { // No deberia pasar!!
-                    return;
-                }
-                
-                self.do_send_to(leader_ind, message);
+        if let Some(leader_ind) = self.leader {
+            if leader_ind == self.get_my_index() { // No deberia pasar!!
+                return;
             }
-            _=>{}
+            
+            self.do_send_to(leader_ind, message);
         }
     }
 
     pub fn registered_node(&self, address: &String){
         if let Some(index) = self.peers_addresses.iter().position(|adr| adr == address) {
-            self.cluster.do_send(RecoveredMessage{index:index});
+            self.cluster.do_send(RecoveredMessage{index});
         }
     }
 
@@ -112,7 +109,7 @@ impl DistributedManager {
     }
     pub fn missed_heartbeat(&mut self) -> usize{
         self.missed_hearbeats +=1;
-        return self.missed_hearbeats;
+        self.missed_hearbeats
     }
 
     pub fn handle_election(&mut self, msg: &ElectionMessage){
@@ -168,7 +165,7 @@ impl DistributedManager {
         }
 
         println!("[Distributed Manager] Received New Leader {} Not found on registered peers!", address); 
-        return false;
+        false
     }
 
     pub fn send_election(&mut self){
@@ -197,7 +194,7 @@ impl DistributedManager {
                 return self.address.clone();
             }
 
-            return self.peers_addresses[leader_ind].clone();
+            self.peers_addresses[leader_ind].clone()
         })
     }
 

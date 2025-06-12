@@ -26,7 +26,7 @@ impl DeliveryActor {
         DeliveryActor {
             address: address.to_string(),
             location,
-            sender: sender,
+            sender,
             active_order: None,
             _asked_take_order: false,
             _joined_cluster: false,
@@ -81,7 +81,7 @@ impl Handler<AttemptJoinMessage> for DeliveryActor {
         Box::pin(
         async move {
             tokio::time::sleep(std::time::Duration::from_millis(MESSAGE_TIMEOUT)).await;
-            return count+1;
+            count+1
         }.into_actor(self)
             .map(|next_count, this, _ctx| {
                 if this._joined_cluster {
@@ -195,12 +195,9 @@ impl Handler<CheckDeliveryProgress> for DeliveryActor {
             println!("[Repartidor] Delivery finished! order: {:?}", self.active_order);
 
             // Notify cluster coordinators finished
-            match &self.active_order {
-                Some(order)=>{
-                    self.sender.do_send_any(NotifyFinishOrder::new(&self.address, order.clone()));
-                    self.active_order= None;
-                },
-                _=>{}
+            if let Some(order) = &self.active_order {
+                self.sender.do_send_any(NotifyFinishOrder::new(&self.address, order.clone()));
+                self.active_order= None;
             }
 
 
@@ -215,7 +212,7 @@ impl Handler<CheckDeliveryProgress> for DeliveryActor {
             tokio::time::sleep(std::time::Duration::from_millis(DELAY_NOTIF)).await;
             // Move location or some logic?
 
-            return count+1
+            count+1
         }.into_actor(self)
             .map(|next_count, _self_actor, _ctx| {
                 _ctx.address().do_send(CheckDeliveryProgress{counter:next_count})

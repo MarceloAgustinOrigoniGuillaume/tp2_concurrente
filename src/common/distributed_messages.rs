@@ -12,7 +12,7 @@ pub struct RegisterDistributedNode {
 impl RegisterDistributedNode  {
     pub fn new(address: String) -> Self {
         RegisterDistributedNode  {
-            address: address,
+            address,
         }
     }
 }
@@ -104,6 +104,12 @@ impl LeaderHearbeat  {
 #[rtype(result = "()")] // Or another type, like Result<_, _>
 pub struct NotifyAlive {
 }
+impl Default for NotifyAlive {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl NotifyAlive  {
     pub fn new() -> Self {
         NotifyAlive  {
@@ -116,6 +122,12 @@ impl NotifyAlive  {
 #[rtype(result = "()")] // Or another type, like Result<_, _>
 pub struct VerifyLeaderIsAlive {
 }
+impl Default for VerifyLeaderIsAlive {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl VerifyLeaderIsAlive  {
     pub fn new() -> Self {
         VerifyLeaderIsAlive  {

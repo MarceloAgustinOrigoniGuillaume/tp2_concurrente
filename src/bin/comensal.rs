@@ -26,7 +26,7 @@ async fn start_interfaz(address: String, ubicacion: (i32, i32)){
 
 async fn start_listeners(address: String, ubicacion: (i32, i32)){
 
-    let dirs_registros = vec!["127.0.0.1:50050", "127.0.0.1:50051", "127.0.0.1:50052"];
+    let dirs_registros = ["127.0.0.1:50050", "127.0.0.1:50051", "127.0.0.1:50052"];
 
 
 
@@ -42,7 +42,7 @@ async fn start_listeners(address: String, ubicacion: (i32, i32)){
     resolver.add_key_message::<InformarRestaurantesCercanosA>("InformarRestaurantesCercanosA");
     //resolver.add_message::<InformarRestaurantesCercanosA>(); // Con el nombre del tipo perse como key.
 
-    let mut listener = MessageListener::with_string(main_actor, &resolver, address);
+    let listener = MessageListener::with_string(main_actor, &resolver, address);
 
 
     listener.listen_tcp().await;

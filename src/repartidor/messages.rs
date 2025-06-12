@@ -51,7 +51,7 @@ impl AskCurrentOrders {
     pub fn new(address: &String, location: Location) -> Self {
         AskCurrentOrders {
             address: address.to_string(),
-            location: location
+            location
         }
     }
 }
@@ -130,7 +130,7 @@ impl NotifyFinishOrder {
     pub fn new(delivery_addr: &String,order: Order) -> Self {
         NotifyFinishOrder {
             delivery_addr:delivery_addr.to_string(),
-            order:order
+            order
         }
     }
 }
@@ -203,7 +203,7 @@ pub struct DeliveryAliveCheck {
 impl DeliveryAliveCheck {
     pub fn new(has_order: bool) -> Self {
         DeliveryAliveCheck {
-            has_order: has_order
+            has_order
         }
     }
 }
@@ -219,7 +219,7 @@ pub struct DeliveryAliveResponse {
 impl DeliveryAliveResponse {
     pub fn new(delivery_addr: &String,refresh: bool) -> Self {
         DeliveryAliveResponse {
-            refresh: refresh,
+            refresh,
             delivery_addr: delivery_addr.to_string()
         }
     }

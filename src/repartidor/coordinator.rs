@@ -48,9 +48,9 @@ type TypeID = u64;
 
 
 #[derive(Debug)]
-struct DeliveryStatus {
-    pub state: DeliveryState,
-    pub checks_without_action: usize
+pub (in crate::repartidor) struct DeliveryStatus {
+    pub (in crate::repartidor) state: DeliveryState,
+    pub (in crate::repartidor) checks_without_action: usize
 }
 
 
@@ -75,7 +75,6 @@ pub struct DeliveryCoordinator {
 
     //pending_orders_indexs: HashMap<TypeID, usize>,
     pub (in crate::repartidor) pending_orders: HashMap<TypeID, Order>, //Vec<Order>,
-    pub (in crate::repartidor) count_act: i32,
 
     pub (in crate::repartidor) manager: DistributedManager,
 
@@ -89,8 +88,6 @@ impl DeliveryCoordinator {
         DeliveryCoordinator {
             registered_deliveries: HashMap::new(),
             pending_orders: HashMap::new(),
-            count_act:4,
-
             manager,
             should_do_initial_selection: true,
         }
@@ -103,7 +100,7 @@ impl DeliveryCoordinator {
     pub (in crate::repartidor) fn add_register(&mut self, delivery_addr: &String, state: DeliveryState){
         self.registered_deliveries.insert(delivery_addr.to_string(), 
             DeliveryStatus{
-                state: state,
+                state,
                 checks_without_action: 0
             });
     }
@@ -166,7 +163,7 @@ impl DeliveryCoordinator {
                 match &status.state.active_order {
                     Some(saved_order) => {
                         let id = DeliveryCoordinator::get_order_id(order);
-                        let id_saved = DeliveryCoordinator::get_order_id(&saved_order);
+                        let id_saved = DeliveryCoordinator::get_order_id(saved_order);
 
                         if id_saved == id{
 
@@ -197,7 +194,7 @@ impl DeliveryCoordinator {
     }
 
     fn remove_delivery_state(&mut self, delivery_adr: &String)-> bool{
-        return self.registered_deliveries.remove(delivery_adr).is_some()
+        self.registered_deliveries.remove(delivery_adr).is_some()
     }
 
     fn check_delivery_state(&mut self, delivery_adr: &String)-> Option<DeliveryState>{
@@ -216,7 +213,7 @@ impl DeliveryCoordinator {
         let msg = NotifyPendingOrder::new(order);
         self.registered_deliveries.iter().for_each(|(addr, status)|{
             if status.state.active_order.is_none() {
-                let mut sender = get_sender_for_addr(&addr);
+                let mut sender = get_sender_for_addr(addr);
                 sender.do_send(&msg);
             }
         });
@@ -293,9 +290,9 @@ impl DeliveryCoordinator {
 impl Actor for DeliveryCoordinator {
     type Context = Context<Self>; // This is the actor’s execution context
 
-    fn started(&mut self, _ctx: &mut Self::Context) {
+    fn started(&mut self, ctx: &mut Self::Context) {
         println!("[Coordinator Delivery] Before starting/sending register ... wait for {} ms", TIMEOUT_HEARTBEAT);
-        _ctx.spawn(
+        ctx.spawn(
 
             // Initial wait to give some time to receive a heartbeat from a current leader If it exists.
             async {
@@ -310,19 +307,19 @@ impl Actor for DeliveryCoordinator {
                     this.manager.do_send_all(&RegisterDistributedNode::new(this.manager.address.clone()));
                     return true;
                 }
-                return false;
-            }).then(|should_wait, this, _ctx|{
+                false
+            }).then(|should_wait, this, _|{
                 async move {
                     if should_wait {
                         tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_REGISTER)).await;
                     }
                 }.into_actor(this)
-            }).map(|_, this, _ctx| {
+            }).map(|_, this, ctx| {
                 // If after all this no response was received, assume not leader is set and start election.
                 if this.should_do_initial_selection {
                     println!("[Coordinator Delivery] Assuming no leader, start election");
                     this.should_do_initial_selection = false;
-                    _ctx.address().do_send(RestartLeaderElection::new());
+                    ctx.address().do_send(RestartLeaderElection::new());
                 }
             }),
         );
@@ -356,9 +353,9 @@ impl Handler<AckMessage> for DeliveryCoordinator {
 impl Handler<NewLeaderMessage> for DeliveryCoordinator {
     type Result = ();
 
-    fn handle(&mut self, msg: NewLeaderMessage, _ctx: &mut Context<Self>) -> Self::Result {
+    fn handle(&mut self, msg: NewLeaderMessage, ctx: &mut Context<Self>) -> Self::Result {
         if self.manager.handle_new_leader(msg.address.clone()) {
-            _ctx.address().do_send(VerifyLeaderIsAlive::new())
+            ctx.address().do_send(VerifyLeaderIsAlive::new())
         }
     }
 }
@@ -374,13 +371,13 @@ impl Handler<VerifyLeaderIsAlive> for DeliveryCoordinator {
             tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_HEARTBEAT)).await;
             //tokio::time::sleep(std::time::Duration::from_millis(DELAY_HEARBEAT+TIMEOUT_MESSAGE)).await;
         }.into_actor(self)
-            .map(|_, this, _ctx| {
+            .map(|_, this, ctx| {
                 if this.manager.missed_heartbeat() > MAX_MISSED_HEARTBEAT {
                     this.manager.reset_leader();
-                    _ctx.address().do_send(RestartLeaderElection::new());
+                    ctx.address().do_send(RestartLeaderElection::new());
 
                 }  else{
-                    _ctx.address().do_send(VerifyLeaderIsAlive::new());
+                    ctx.address().do_send(VerifyLeaderIsAlive::new());
                 }
             })
         )
@@ -419,9 +416,9 @@ impl Handler<LeaderHearbeat> for DeliveryCoordinator {
 
 
 
-////
-//// Coordinator specific sync handlers...
-////
+///
+/// Coordinator specific sync handlers...
+///
 
 impl Handler<RegisterDistributedNode> for DeliveryCoordinator {
     type Result = ();
@@ -461,14 +458,11 @@ impl Handler<CoordinatorJoinState> for DeliveryCoordinator {
         self.show_status();
 
 
-        match msg.leader {
-            Some(leader) => {
-                self.should_do_initial_selection = false;
-                if self.manager.handle_new_leader(leader.clone()) {
-                    _ctx.address().do_send(VerifyLeaderIsAlive::new())
-                }
-            },
-            _=>{}
+        if let Some(leader) = msg.leader {
+            self.should_do_initial_selection = false;
+            if self.manager.handle_new_leader(leader.clone()) {
+                _ctx.address().do_send(VerifyLeaderIsAlive::new())
+            }
         };
 
     }
@@ -557,11 +551,17 @@ impl Handler<NotifyDeliveryWasRemoved> for DeliveryCoordinator {
 
 
 
-//// Leader election
-//// and periodic actions a leader would do
+/// Leader election
+/// and periodic actions a leader would do
 #[derive(Message)]
 #[rtype(result = "()")]
 pub struct CleanDeadDeliveries;
+
+impl Default for CleanDeadDeliveries {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl CleanDeadDeliveries  {
     pub fn new() -> Self {
@@ -624,7 +624,7 @@ impl Handler<NotifyAlive> for DeliveryCoordinator {
         async move {
             tokio::time::sleep(std::time::Duration::from_millis(DELAY_HEARBEAT)).await;
         }.into_actor(self)
-            .map(|_, self_actor, _ctx| {
+            .map(|_, _, _ctx| {
                 _ctx.address().do_send(NotifyAlive::new())
             })
         )
@@ -703,19 +703,19 @@ impl Handler<CleanupDelivery> for DeliveryCoordinator {
 impl Handler<CleanDeadDeliveries> for DeliveryCoordinator {
     type Result = ResponseActFuture<Self, ()>;
 
-    fn handle(&mut self, _msg: CleanDeadDeliveries, _ctx: &mut Context<Self>) -> Self::Result {
+    fn handle(&mut self, _msg: CleanDeadDeliveries, ctx: &mut Context<Self>) -> Self::Result {
         //println!("[Coordinator Delivery] As leader check deliveries are still alive! ");
 
         self.registered_deliveries.iter_mut().for_each(|(addr, status)|{
 
             if status.checks_without_action >= ASSUME_DEAD_AFTER {
-                _ctx.address().do_send(CleanupDelivery::new(&addr));
+                ctx.address().do_send(CleanupDelivery::new(addr));
                 return;
             }
             if status.checks_without_action >=SEND_MSG_TO_DELIVERY_AFTER {
 
                 println!("[Coordinator Delivery] Send alive check {} without actions {}", addr, status.checks_without_action);
-                let mut sender = get_sender_for_addr(&addr);
+                let mut sender = get_sender_for_addr(addr);
                 sender.do_send(&DeliveryAliveCheck::new(status.state.active_order.is_some()));
 
 
@@ -729,8 +729,8 @@ impl Handler<CleanDeadDeliveries> for DeliveryCoordinator {
         async move {
             tokio::time::sleep(std::time::Duration::from_millis(DELAY_CLEAN_DELIVERIES)).await;
         }.into_actor(self)
-            .map(|_, self_actor, _ctx| {
-                _ctx.address().do_send(CleanDeadDeliveries::new())
+            .map(|_, _, ctx| {
+                ctx.address().do_send(CleanDeadDeliveries::new())
             })
         )
 
