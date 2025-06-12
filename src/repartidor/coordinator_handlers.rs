@@ -1,11 +1,8 @@
 use actix::prelude::*;
 
-use crate::repartidor::coordinator::{DeliveryCoordinator, get_sender_for_addr};
+use crate::repartidor::coordinator::DeliveryCoordinator;
 use crate::repartidor::messages::*;
 use crate::repartidor::sync_messages::*;
-
-use crate::deserial::event_sender::EventSender;
-
 
 
 impl Handler<AskCurrentOrders> for DeliveryCoordinator {
@@ -19,8 +16,7 @@ impl Handler<AskCurrentOrders> for DeliveryCoordinator {
 
         println!("[Coordinator Delivery] Received Req current orders from {} , location {:?}", msg.address, msg.location);
         
-        let mut sender = get_sender_for_addr(&msg.address);
-        sender.do_send(
+        self.manager.do_send_to_external(&msg.address,        
             &ListActiveOrders::new(self.pending_orders.values().cloned().collect()));
     }
 }
@@ -35,12 +31,11 @@ impl Handler<RegisterDelivery> for DeliveryCoordinator {
 
         println!("[Coordinator Delivery] Received Register/Request orders from {} , location {:?}", msg.address, msg.location);
 
-        let mut sender = get_sender_for_addr(&msg.address);
-
         match self.new_register(&msg.address) {
             Some(state)=> {
                 println!("[Coordinator Delivery] Existed Delivery state: {:?}", state);
-                sender.do_send(&PreviousDeliveryState::new(state.clone()));
+                self.manager.do_send_to_external(&msg.address,
+                            &PreviousDeliveryState::new(state.clone()));
             },
             None=>{
                 println!("[Coordinator Delivery] New Delivery registered! {}", msg.address);
@@ -49,12 +44,10 @@ impl Handler<RegisterDelivery> for DeliveryCoordinator {
                 self.manager.do_send_all(&ForwardNewDelivery::new(msg.address.clone()));
 
                 // Notify no previous state
-                sender.do_send(&PreviousDeliveryState::new(
+                self.manager.do_send_to_external(&msg.address,
+                                &PreviousDeliveryState::new(
                                         DeliveryState::new(None)
                                 ));
-
-                //sender.do_send(
-                //    &ListActiveOrders::new(self.pending_orders.values().cloned().collect()));
             }
         };
 
@@ -118,15 +111,12 @@ impl Handler<NotifyFinishOrder> for DeliveryCoordinator {
         if self.finish_order(&msg.delivery_addr, &msg.order) {
             println!("[Coordinator Delivery] Received Finished order delivery: {} finished: {:?}", msg.delivery_addr, msg.order );  
 
-            self.manager.do_send_all(&ForwardFinishedOrder::new(&msg.delivery_addr, &msg.order));
-            
-            //let mut client_sender = get_sender_for_addr(&msg.order.client_adr);
+            self.manager.do_send_all(&ForwardFinishedOrder::new(&msg.delivery_addr, &msg.order));            
         } else {
             println!("[Coordinator Delivery] Invalid Notify Finish order delivery: {} finished: {:?}", msg.delivery_addr, msg.order );  
         }
 
-        let mut sender = get_sender_for_addr(&msg.delivery_addr);
-        sender.do_send(
+        self.manager.do_send_to_external(&msg.delivery_addr,
             &ListActiveOrders::new(self.pending_orders.values().cloned().collect()));                        
 
     }

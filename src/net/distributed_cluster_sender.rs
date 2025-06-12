@@ -7,6 +7,11 @@ use serde::de::DeserializeOwned;
 use crate::redirect::cluster_redirect_actor::*;
 use crate::redirect::messages::*;
 
+use crate::net::tcp_sender::TcpSender;
+use crate::deserial::event_sender::EventSender;
+
+pub type ExternalSenderType = TcpSender;
+
 pub struct DistributedClusterSender {
     addresses: Vec<String>,
     cluster: Addr<ClusterRedirectActor>,
@@ -59,6 +64,18 @@ impl DistributedClusterSender {
         self.addresses.len()
     }
 
+
+
+    pub fn do_send_to_external<T: Message + DeserializeOwned + Serialize>(&self, addr:&String, message:&T){
+        self.get_sender_for_addr(addr).do_send(message);
+    }
+
+
+    pub fn get_sender_for_addr(&self, addr:&String) -> ExternalSenderType {
+        TcpSender::new(addr.to_string())
+    }
+
+    
 
 
     /*

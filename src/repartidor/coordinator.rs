@@ -17,16 +17,6 @@ use crate::repartidor::messages::*;
 use crate::repartidor::sync_messages::*;
 
 
-use crate::net::tcp_sender::TcpSender;
-use crate::deserial::event_sender::EventSender;
-
-pub fn get_sender_for_addr(adr: &String) -> TcpSender{
-    TcpSender::new(adr.to_string())
-}
-
-
-
-
 
 const DELAY_CLEAN_DELIVERIES:u64 = 1500;
 const SEND_MSG_TO_DELIVERY_AFTER:usize = 2;
@@ -213,22 +203,18 @@ impl DeliveryCoordinator {
         let msg = NotifyPendingOrder::new(order);
         self.registered_deliveries.iter().for_each(|(addr, status)|{
             if status.state.active_order.is_none() {
-                let mut sender = get_sender_for_addr(addr);
-                sender.do_send(&msg);
+                self.manager.do_send_to_external(addr, &msg);
             }
         });
     }
 
     pub (in crate::repartidor) fn handle_take_order(&mut self, delivery_adr: &String, order : &Order) -> bool{
-        let mut sender = get_sender_for_addr(delivery_adr);
-
         let id;
         match self.validate_pending_order(order) {
             Some(vl)=>{id = vl;},
             None=>{
-                sender.do_send(
-                    &TakeActionFailed::with_msg(ERROR_ALREADY_TAKEN)
-                );
+                self.manager.do_send_to_external(delivery_adr,
+                                                &TakeActionFailed::with_msg(ERROR_ALREADY_TAKEN));
                 return false;
             }
         }
@@ -241,7 +227,7 @@ impl DeliveryCoordinator {
                 match entry.get().state.active_order {
                     Some(_) => {
                         entry.get_mut().reset_checks();
-                        sender.do_send(
+                        self.manager.do_send_to_external(delivery_adr,
                             &TakeActionFailed::with_msg(ERROR_HAS_ACTIVE_ORDER)
                         );
                         false
@@ -253,7 +239,7 @@ impl DeliveryCoordinator {
                         let _ = self.pending_orders.remove(&id);
                         entry.get_mut().set_active_order(order); 
 
-                        sender.do_send(
+                        self.manager.do_send_to_external(delivery_adr,
                             &TakeActionSuccess::new(order.clone())
                         );
                         true
@@ -404,8 +390,6 @@ impl Handler<LeaderHearbeat> for DeliveryCoordinator {
             // Still broadcasting since it works as a remainder that the node is back!
             self.manager.do_send_all(&RegisterDistributedNode::new(self.manager.address.clone()));
             
-            //let mut sender = get_sender_for_addr(&msg.address);
-            //sender.do_send(&RegisterDistributedNode::new(self.manager.address.clone()));
         }
 
 
@@ -432,9 +416,7 @@ impl Handler<RegisterDistributedNode> for DeliveryCoordinator {
         }
         println!("[Coordinator Delivery] Received as leader  register distributed node. {}", msg.address);
 
-        let mut sender = get_sender_for_addr(&msg.address);
-
-        sender.do_send(&CoordinatorJoinState {
+        self.manager.do_send_to_internal(&msg.address, &CoordinatorJoinState {
             leader: self.manager.leader_str(),
 
             deliveries: self.registered_deliveries.iter()
@@ -442,7 +424,7 @@ impl Handler<RegisterDistributedNode> for DeliveryCoordinator {
             .collect::<Vec<_>>(),
             orders: self.pending_orders.values().cloned().collect::<Vec<_>>()
 
-        })
+        });
     }
 }
 
@@ -656,12 +638,11 @@ impl Handler<DeliveryAliveResponse> for DeliveryCoordinator {
                 println!("[Coordinator Delivery] Delivery asked for a refresh {}! Has active order? {} pending len: {}"
                     , msg.delivery_addr, state.active_order.is_some(), self.pending_orders.len());
 
-                let mut sender = get_sender_for_addr(&msg.delivery_addr);
-                
                 if state.active_order.is_some() {
-                    sender.do_send(&PreviousDeliveryState::new(state));                        
+                    self.manager.do_send_to_external( &msg.delivery_addr,
+                                    &PreviousDeliveryState::new(state));                        
                 } else{
-                    sender.do_send(
+                    self.manager.do_send_to_external( &msg.delivery_addr,
                         &ListActiveOrders::new(self.pending_orders.values().cloned().collect()));                        
                 }
             }
@@ -715,10 +696,9 @@ impl Handler<CleanDeadDeliveries> for DeliveryCoordinator {
             if status.checks_without_action >=SEND_MSG_TO_DELIVERY_AFTER {
 
                 println!("[Coordinator Delivery] Send alive check {} without actions {}", addr, status.checks_without_action);
-                let mut sender = get_sender_for_addr(addr);
-                sender.do_send(&DeliveryAliveCheck::new(status.state.active_order.is_some()));
-
-
+                
+                self.manager.do_send_to_external(addr,
+                        &DeliveryAliveCheck::new(status.state.active_order.is_some()));
             }
 
 

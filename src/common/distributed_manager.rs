@@ -42,6 +42,24 @@ impl DistributedManager {
     }
 
     // Send methods
+    pub fn do_send_to_external<T: Message + DeserializeOwned + Serialize>(&self, addr:&String, message:&T){
+        self.sender.do_send_to_external(addr, message);
+    }
+
+    pub fn do_send_to_internal<T: Message + DeserializeOwned + Serialize>(&mut self, addr:&String, message:&T){
+        if let Some(index) = self.sender.get_index_of(addr) {
+            self.sender.do_send_to(index, message);
+        } else {
+            println!("[DistributedManager] Error: Internal send, was to non registered address {}",addr);
+        }
+    }
+
+
+    pub fn get_sender_for_addr(&self, addr:&String) -> ExternalSenderType{
+        self.sender.get_sender_for_addr(addr)
+    }
+
+
     pub fn do_send_all<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
         self.sender.do_send_all(message);
     }
