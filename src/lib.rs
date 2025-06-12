@@ -1,10 +1,4 @@
-pub mod actors {
-    pub mod comensal;
-    pub mod registro_restaurantes;
-    pub mod restaurante;
-    pub mod nodo_backup;
-}
-
+pub mod actors;
 pub mod configs;
 
 pub mod common;

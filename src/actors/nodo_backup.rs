@@ -1,8 +1,15 @@
-use actix::{ Actor, Addr, Context, Handler, Message, WrapFuture, AsyncContext, ActorFutureExt, ResponseActFuture };
-use crate::common::redirect_actor::*;
-use crate::repartidor::distributed_manager::DistributedManager;
-use crate::repartidor::distributed_messages::*;
-use crate::repartidor::coordinator::get_sender_for_addr;
+use actix::prelude::*;
+
+//use actix::{ Actor, Addr, Context, Handler, Message, WrapFuture, AsyncContext, ActorFutureExt, ResponseActFuture };
+
+use crate::net::cluster_sender::ClusterSender;
+
+use crate::common::distributed_manager::DistributedManager;
+use crate::common::distributed_messages::*;
+
+
+
+
 use serde::{Serialize, Deserialize};
 use std::collections::HashMap;
 
@@ -10,26 +17,37 @@ use std::collections::HashMap;
 //        Asegurar que los pedidos tomados sean preparados dentro de un 
 //        tiempo establecido o notificar al cliente en caso contrario.
 
+//nodos_backup: Vec<Addr<NodoBackup>>,
+// Vec<Addr<RegistroRestaurantes>>
+//nodos_registro_restaurantes: Vec<Addr<RedirectActor>>,
+// HashMap<Addr<Restaurante>, Vec<(Addr<Comensal>, monto, ubicacion), timestamp>>
+
 pub struct NodoBackup {
-    nodos_backup: Vec<Addr<NodoBackup>>,
-    // Vec<Addr<RegistroRestaurantes>>
-    nodos_registro_restaurantes: Vec<Addr<RedirectActor>>,
-    // HashMap<Addr<Restaurante>, Vec<(Addr<Comensal>, monto, ubicacion), timestamp>>
-    backup: HashMap<String, Vec<(String, i32, (i32, i32))>>,
-    // Nuevo campo para manejo distribuido
     manager: DistributedManager,
+    nodos_registro_restaurantes: ClusterSender,
+    backup: HashMap<String, Vec<(String, i32, (i32, i32))>>,
+
+    // Nuevo campo para manejo distribuido
     // Indica si debe hacer la elección inicial
     should_do_initial_selection: bool,
 }
 
+/*
+Para mandarle a los nodos registro restaurantes fijarse en delivery.rs ... la idea es la misma
+'any' es el unico metodo por ahora almenos, basicamente le envia de a uno hasta que uno le llega..
+
+    self.nodos_registro_restaurantes.do_send_any(RestaurantDied::new(restaurant_address));
+*/
+
 impl NodoBackup {
-    pub fn new(address: String, peers: Vec<crate::configs::DistributedNodeSpec>) -> Self {
+    pub fn new(manager: DistributedManager, registro_restaurantes: ClusterSender) -> Self {
         NodoBackup {
-            nodos_backup: Vec::new(),
-            nodos_registro_restaurantes: Vec::new(),
+            nodos_registro_restaurantes: registro_restaurantes,
+            manager: manager,
             backup: HashMap::new(),
-            manager: DistributedManager::new(address, peers),
-            should_do_initial_selection: true
+            should_do_initial_selection: true,
+            //nodos_backup: Vec::new(),
+            //nodos_registro_restaurantes: Vec::new(),
         }
     }
 }
@@ -63,7 +81,9 @@ impl Actor for NodoBackup {
                 if this.should_do_initial_selection {
                     println!("[NodoBackup] Asumimos que aun no hay lider, comienza la eleccion");
                     this.should_do_initial_selection = false;
-                    _ctx.address().do_send(RestartLeaderElection::new());
+                    
+                    // TODO Implementar Handler para RestartLeaderElection! Si queres toma de ref el coordinator.rs
+                    //_ctx.address().do_send(RestartLeaderElection::new());
                 }
             }),
         );
@@ -72,6 +92,7 @@ impl Actor for NodoBackup {
 
 // MENSAJES:
 
+#[derive(Serialize , Deserialize)]
 pub struct RestaurarOInicializarEstado {
     pub restaurante: String,
 }
@@ -95,6 +116,7 @@ impl Handler<RestaurarOInicializarEstado> for NodoBackup {
     }
 }
 
+#[derive(Serialize , Deserialize)]
 pub struct Guardar {
     pub restaurante: String, 
     pub comensal: String,
@@ -122,6 +144,7 @@ impl Handler<Guardar> for NodoBackup {
     }
 }
 
+#[derive(Serialize , Deserialize)]
 pub struct Eliminar {
     pub restaurante: String,
     pub comensal: String,
@@ -244,7 +267,7 @@ pub struct BackupJoinState {
     pub backup: HashMap<String, Vec<(String, i32, (i32, i32))>>,
 }
 
-#[derive(Message)]
+#[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct RegisterBackupNode {
     pub address: String,
@@ -271,8 +294,8 @@ impl Handler<RegisterBackupNode> for NodoBackup {
             leader: self.manager.leader_str(),
             backup: self.backup.clone(),
         };
-        let mut sender = get_sender_for_addr(&msg.address);
-        sender.do_send(&join_state);
+
+        self.manager.do_send_to_internal(&msg.address, &join_state);
     }
 }
 
@@ -350,7 +373,7 @@ impl Handler<RestartLeaderElectionBackup> for NodoBackup {
                 _ctx.address().do_send(NotifyAliveBackup::new());
                 
                 //TODO: IMPLEMENTAR
-                _ctx.address().do_send(CleanDeadDeliveries::new());
+                //_ctx.address().do_send(CleanDeadRestaurants::new());
             }))
     }
 }
