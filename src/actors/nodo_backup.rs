@@ -2,7 +2,7 @@ use actix::prelude::*;
 
 //use actix::{ Actor, Addr, Context, Handler, Message, WrapFuture, AsyncContext, ActorFutureExt, ResponseActFuture };
 
-use crate::net::cluster_sender::ClusterSender;
+use crate::wrappers::cluster_sender::ClusterSender;
 
 use crate::common::distributed_manager::DistributedManager;
 use crate::common::distributed_messages::*;

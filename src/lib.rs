@@ -5,10 +5,30 @@ pub mod common;
 
 pub mod deserial;
 pub mod redirect;
-
-
-// If on prod should include net. Else double?
 pub mod net;
-
-
 pub mod repartidor;
+
+
+
+
+
+// On 'production' you wrap the modules senders on a fake module
+#[cfg(not(feature = "test-utils"))]
+pub mod prod;
+
+#[cfg(not(feature = "test-utils"))]
+pub mod wrappers {
+    pub use crate::prod::cluster_sender;
+    pub use crate::prod::distributed_cluster_sender;
+}
+
+// On tests you wrap the test modules on the same fake module, to have same imports.
+
+#[cfg(feature = "test-utils")]
+pub mod testing;
+
+#[cfg(feature = "test-utils")]
+pub mod wrappers {
+	  pub use crate::testing::cluster_sender;
+      pub use crate::testing::distributed_cluster_sender;
+}

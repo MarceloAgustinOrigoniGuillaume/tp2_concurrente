@@ -3,7 +3,7 @@ use actix::Actor;
 
 use pedidos_rust::configs::*;
 
-use pedidos_rust::net::cluster_sender::ClusterSender;
+use pedidos_rust::wrappers::cluster_sender::ClusterSender;
 
 use pedidos_rust::repartidor::delivery::DeliveryActor;
 use pedidos_rust::repartidor::messages::*;

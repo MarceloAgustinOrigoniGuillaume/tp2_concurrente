@@ -14,8 +14,8 @@ use pedidos_rust::common::distributed_messages::*;
 use pedidos_rust::common::distributed_manager::DistributedManager;
 
 use pedidos_rust::net::tcp_listener::MessageListener;
-use pedidos_rust::net::distributed_cluster_sender::DistributedClusterSender;
-use pedidos_rust::net::cluster_sender::ClusterSender;
+use pedidos_rust::wrappers::distributed_cluster_sender::DistributedClusterSender;
+use pedidos_rust::wrappers::cluster_sender::ClusterSender;
 
 
 

@@ -107,7 +107,7 @@ impl UnicastMessage {
 
 
 // Mainly used by clients/not coordinators.
-#[derive(Message)]
+#[derive(Message, Debug)]
 #[rtype(result = "bool")]
 pub struct AnycastMessage {
     pub kind: String,

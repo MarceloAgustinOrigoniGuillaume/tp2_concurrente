@@ -1,6 +1,6 @@
 use actix::prelude::*;
 
-use crate::net::cluster_sender::ClusterSender;
+use crate::wrappers::cluster_sender::ClusterSender;
 
 use crate::repartidor::messages::*;
 
