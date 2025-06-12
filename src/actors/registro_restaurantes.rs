@@ -4,10 +4,12 @@ use std::collections::HashMap;
 
 use crate::actors::comensal::InformarRestaurantesCercanosA;
 
-use crate::common::event::Event;
 use crate::common::interfaz_externa::EventHandler;
-use crate::common::redirect_actor::NotifyRemoteMessage;
-use crate::common::redirect_actor::RedirectActor;
+
+use crate::deserial::event::Event;
+
+use crate::redirect::messages::AnycastMessage;
+use crate::redirect::redirect_actor::RedirectActor;
 
 pub struct RegistroRestaurantes {
     nodos_registros: Vec<Addr<RedirectActor>>,
@@ -48,7 +50,7 @@ impl Handler<Registrar> for RegistroRestaurantes {
             msg.restaurante, msg.ubicacion.0, msg.ubicacion.1
         );
         self.nodos_registros.iter().for_each(|nodo_registro| {
-            nodo_registro.do_send(NotifyRemoteMessage::new(
+            nodo_registro.do_send(AnycastMessage::new(
                 "Registrar",
                 &Registrar {
                     restaurante: msg.restaurante.clone(),
@@ -80,7 +82,7 @@ impl Handler<Eliminar> for RegistroRestaurantes {
             msg.restaurante
         );
         self.nodos_registros.iter().for_each(|nodo_registro| {
-            nodo_registro.do_send(NotifyRemoteMessage::new(
+            nodo_registro.do_send(AnycastMessage::new(
                 "Eliminar",
                 &Eliminar {
                     restaurante: msg.restaurante.clone(),
@@ -108,7 +110,7 @@ impl Handler<RestaurantesCercanosA> for RegistroRestaurantes {
         );
         let restaurantes_cercanos: Vec<String> = self.restaurantes.keys().cloned().collect();
         let comensal = RedirectActor::new_string(&msg.comensal).start();
-        comensal.do_send(NotifyRemoteMessage::new(
+        comensal.do_send(AnycastMessage::new(
             "InformarRestaurantesCercanosA",
             &InformarRestaurantesCercanosA {
                 restaurantes_cercanos,

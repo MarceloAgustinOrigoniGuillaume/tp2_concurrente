@@ -1,14 +1,12 @@
 
 use tokio::net::TcpStream;
-use crate::common::event::Event;
-
-
-
-
-use crate::net::redirector::*;
-use std::io::Error;
-use async_trait::async_trait;
 use std::net::SocketAddr;
+use std::io::Error;
+
+
+use async_trait::async_trait;
+use crate::deserial::event::Event;
+use crate::deserial::event_sender::*;
 
 // Send methods...
 pub async fn send_event_to(conn: &mut TcpStream, event: Event){
@@ -21,7 +19,6 @@ pub async fn send_event_to(conn: &mut TcpStream, event: Event){
         }
     }
 }
-
 
 pub async fn send_event_new_conn(target: String, event: Event){
     match TcpStream::connect(target.clone()).await {
@@ -44,14 +41,6 @@ pub async fn send_event_sync(target: SocketAddr, event: Event){
     };
 }
 
-
-
-
-
-
-
-
-
 pub struct TcpSender {
     target : String,
 }
@@ -66,7 +55,7 @@ impl TcpSender {
 
 
 #[async_trait]
-impl Redirector for TcpSender {
+impl EventSender for TcpSender {
     async fn send_event<'a>(&'a mut self, event: Event){
         send_event_new_conn(self.target.clone(), event).await;
     }
@@ -93,7 +82,7 @@ impl MultiTcpSender {
 
 
 #[async_trait]
-impl Redirector for MultiTcpSender {
+impl EventSender for MultiTcpSender {
     async fn send_event<'a>(&'a mut self, event: Event){
         send_event_to(&mut self.connection, event).await;
     }

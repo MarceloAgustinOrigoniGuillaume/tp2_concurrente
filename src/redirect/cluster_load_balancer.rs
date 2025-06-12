@@ -1,45 +1,10 @@
 use actix::prelude::*;
 
-use serde_json;
-use crate::common::event::Event;
-
-
-use std::any::type_name;
-
-use serde::Serialize;
-use serde::de::DeserializeOwned;
-
-use crate::net::tcp_sending::MultiTcpSender;
-use crate::net::redirector::Redirector;
 use crate::configs::DistributedNodeSpec;
+use crate::redirect::messages::*;
 
-fn to_json_string<T: Serialize>(val: &T) -> serde_json::Result<String> {
-    serde_json::to_string(val)
-}
+//use crate::deserial::event_sender::EventSender;
 
-#[derive(Message)]
-#[rtype(result = "()")] // Or another type, like Result<_, _>
-// Define a message that can be sent to the actor
-pub struct AnycastMessage {
-    pub kind: String,
-    pub payload: String,
-}
-
-impl AnycastMessage {
-    pub fn from<T: Message + DeserializeOwned + Serialize>(message:&T) -> Self {
-        AnycastMessage {
-            kind: type_name::<T>().to_string(),
-            payload: to_json_string(message).expect("Serializable should serialize without errors."),
-        }
-    }    
-
-    pub fn from_event(event:&Event) -> Self {
-        AnycastMessage {
-            kind: event.event_type.clone(),
-            payload: event.data.clone(),
-        }
-    }    
-}
 
 pub struct ClusterNode {
     pub reachable: bool,
@@ -55,12 +20,6 @@ impl ClusterNode {
     }
 }
 
-
-
-
-
-
-// Define the actor
 pub struct ClusterLoadBalancer {
    cluster_nodes: Vec<ClusterNode>,
 }
@@ -82,14 +41,12 @@ impl ClusterLoadBalancer {
 }
 
 
-// Implement the Actor trait for your actor
 impl Actor for ClusterLoadBalancer {
-    type Context = Context<Self>; // This is the actor’s execution context
+    type Context = Context<Self>;
 }
 
-
 impl Handler<AnycastMessage> for ClusterLoadBalancer {
-    type Result = ResponseActFuture<Self, ()>;
+    type Result = ResponseActFuture<Self, bool>;
 
     fn handle(&mut self, msg: AnycastMessage, _ctx: &mut Self::Context) -> Self::Result {
         
@@ -97,23 +54,17 @@ impl Handler<AnycastMessage> for ClusterLoadBalancer {
                     //.filter(|itm| itm.reachable)
                     .map(|itm| itm.addr.clone()).collect::<Vec<_>>();
 
-        let event = Event::new(&msg.kind, &msg.payload);
+        let event = msg.to_event();
 
         let fut = async move {
             let mut failed_indices = Vec::new();
 
             for (index, addr) in targets.iter().enumerate() {
-                match MultiTcpSender::new(addr.to_string()).await {
-                    Ok(mut connection) =>{
-                        connection.send_event(event.clone()).await;
-                        return failed_indices;
-                    }
-
-                    Err(err)=>{
-                        //println!("[Cluster Load balancer] Failed connection: {}", err);
-                        failed_indices.push(index)
-                    }
-                };
+                if send_event(addr.to_string(), &event).await {
+                    return failed_indices;
+                } else{
+                    failed_indices.push(index)
+                }
             }
 
             failed_indices
@@ -122,10 +73,13 @@ impl Handler<AnycastMessage> for ClusterLoadBalancer {
         Box::pin(fut.into_actor(self).map(|failed_indices, this, _ctx| {
                 failed_indices.iter().for_each(|ind| {
                     if this.cluster_nodes[*ind].reachable {
+                        
                         println!("Send failed for {} , should mark as unreachable, not used yet.", this.cluster_nodes[*ind].addr);
                         this.cluster_nodes[*ind].reachable = false;                        
                     }
                 });
+
+                failed_indices.len() < this.cluster_nodes.len()
             }))
     }
 }

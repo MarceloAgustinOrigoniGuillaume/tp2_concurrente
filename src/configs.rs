@@ -2,9 +2,7 @@ use serde_json;
 use serde_json::Value;
 use std::fs::{self};
 use serde::{Serialize, Deserialize};
-//use serde::de::DeserializeOwned;
 
-//use crate::configs::;
 
 const KEY_DELIVERY_COORDINATORS: &str = "coordinator_delivery";
 const KEY_BACKUPS_COORDINATORS: &str = "backups_nodes";

@@ -1,24 +1,31 @@
 use actix::prelude::*;
 
-use std::collections::HashMap;
-use serde::{Serialize, Deserialize};
-
-
-
-use crate::repartidor::messages::*;
-use crate::repartidor::distributed_messages::*;
-use crate::repartidor::sync_messages::*;
-
-use crate::repartidor::distributed_manager::DistributedManager;
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::Hasher;
 use std::hash::Hash;
 
+use std::collections::HashMap;
+
 use rand::Rng;
 
-use crate::net::tcp_sending::TcpSender;
-use crate::net::redirector::Redirector;
+
+use crate::common::distributed_messages::*;
+use crate::common::distributed_manager::DistributedManager;
+
+use crate::repartidor::messages::*;
+use crate::repartidor::sync_messages::*;
+
+
+use crate::net::tcp_sender::TcpSender;
+use crate::deserial::event_sender::EventSender;
+
+pub fn get_sender_for_addr(adr: &String) -> TcpSender{
+    TcpSender::new(adr.to_string())
+}
+
+
+
 
 
 const DELAY_CLEAN_DELIVERIES:u64 = 1500;
@@ -36,12 +43,6 @@ const TIMEOUT_HEARTBEAT:u64 = DELAY_HEARBEAT+ TIMEOUT_MESSAGE;
 const TIMEOUT_REGISTER:u64 = 2*TIMEOUT_MESSAGE;
 
 const MAX_MISSED_HEARTBEAT:usize = 4;
-
-pub type ResponseHandler = TcpSender;//RedirectSender;
-
-pub fn get_sender_for_addr(adr: &String) -> ResponseHandler{
-    TcpSender::new(adr.to_string())
-}
 
 type TypeID = u64;
 

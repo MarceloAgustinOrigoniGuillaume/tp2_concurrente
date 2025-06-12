@@ -1,7 +1,7 @@
 use actix::prelude::*;
 use tokio::net::TcpListener;
 
-use crate::common::event::Event;
+use crate::deserial::event::Event;
 
 pub trait EventHandler<T: Actor> {
     fn handle_event(event: Event, actor: &Addr<T>);

@@ -2,7 +2,7 @@ use std::env;
 use actix::Actor;
 use pedidos_rust::actors::restaurante::Restaurante;
 use pedidos_rust::common::interfaz_externa::InterfazExterna;
-use pedidos_rust::common::redirect_actor::RedirectActor;
+use pedidos_rust::redirect::redirect_actor::RedirectActor;
 
 // cargo run --bin restaurante -- 127.0.0.1:50010 0 0
 #[actix::main]

@@ -8,10 +8,12 @@ use crate::actors::restaurante::NuevoPedido;
 use crate::actors::restaurante::PedidosDisponibles;
 
 use crate::common::estado_del_pedido::EstadoDelPedido;
-use crate::common::event::Event;
 use crate::common::interfaz_externa::EventHandler;
-use crate::common::redirect_actor::NotifyRemoteMessage;
-use crate::common::redirect_actor::RedirectActor;
+
+use crate::deserial::event::Event;
+
+use crate::redirect::messages::AnycastMessage;
+use crate::redirect::redirect_actor::RedirectActor;
 
 pub struct Comensal {
     address: String,
@@ -42,7 +44,7 @@ impl Actor for Comensal {
         self.registros_restaurantes
             .iter()
             .for_each(|registro_restaurantes| {
-                registro_restaurantes.do_send(NotifyRemoteMessage::new(
+                registro_restaurantes.do_send(AnycastMessage::new(
                     "RestaurantesCercanosA",
                     &RestaurantesCercanosA {
                         comensal: self.address.clone(),
@@ -71,7 +73,7 @@ impl Handler<InformarRestaurantesCercanosA> for Comensal {
         if let Some(restaurante_elegido) = msg.restaurantes_cercanos.choose(&mut thread_rng()) {
             self.restaurante_elegido = Some(restaurante_elegido.clone());
             let restaurante = RedirectActor::new_string(restaurante_elegido).start();
-            restaurante.do_send(NotifyRemoteMessage::new(
+            restaurante.do_send(AnycastMessage::new(
                 "PedidosDisponibles",
                 &PedidosDisponibles {},
             ));
@@ -93,7 +95,7 @@ impl Handler<InformarPedidosDisponibles> for Comensal {
         if let Some(monto) = msg.menu.choose(&mut thread_rng()) {
             if let Some(ref restaurante_elegido) = self.restaurante_elegido {
                 let restaurante = RedirectActor::new_string(restaurante_elegido).start();
-                restaurante.do_send(NotifyRemoteMessage::new(
+                restaurante.do_send(AnycastMessage::new(
                     "NuevoPedido",
                     &NuevoPedido {
                         monto: *monto,

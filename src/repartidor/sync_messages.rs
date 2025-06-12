@@ -9,7 +9,7 @@ pub struct RegisteredDeliveryEntry {
     pub state: DeliveryState,
 }
 #[derive(Message, Deserialize, Serialize)]
-#[rtype(result = "()")] // Or another type, like Result<_, _>
+#[rtype(result = "()")]
 pub struct CoordinatorJoinState {
     pub leader: Option<String>, 
     pub deliveries: Vec<RegisteredDeliveryEntry>,

@@ -4,7 +4,7 @@ use crate::repartidor::coordinator::{DeliveryCoordinator, get_sender_for_addr};
 use crate::repartidor::messages::*;
 use crate::repartidor::sync_messages::*;
 
-use crate::net::redirector::Redirector;
+use crate::deserial::event_sender::EventSender;
 
 
 

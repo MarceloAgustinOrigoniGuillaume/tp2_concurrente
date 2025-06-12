@@ -2,10 +2,10 @@ use std::env;
 use actix::Actor;
 use pedidos_rust::actors::comensal::*;
 use pedidos_rust::common::interfaz_externa::InterfazExterna;
-use pedidos_rust::common::redirect_actor::RedirectActor;
+use pedidos_rust::redirect::redirect_actor::RedirectActor;
 
-use pedidos_rust::common::streams::MessageListener;
-use pedidos_rust::common::streams::ResolverBuilder;
+use pedidos_rust::net::tcp_listener::MessageListener;
+use pedidos_rust::deserial::resolver::ResolverBuilder;
 
 
 async fn start_interfaz(address: String, ubicacion: (i32, i32)){

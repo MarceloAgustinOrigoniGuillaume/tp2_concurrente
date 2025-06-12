@@ -1,11 +1,13 @@
 use actix::prelude::*;
 
 use serde_json;
-use crate::common::event::Event;
 use std::any::type_name;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use async_trait::async_trait;
+
+use crate::deserial::event::Event;
+
 
 pub fn serialize_message<T: Message + DeserializeOwned + Serialize>(message:&T) -> Option<Event> {
     match serde_json::to_string(message) {
@@ -19,7 +21,7 @@ pub fn serialize_message<T: Message + DeserializeOwned + Serialize>(message:&T) 
 
 
 #[async_trait]
-pub trait Redirector {
+pub trait EventSender {
     async fn send_event<'a>(&'a mut self, event: Event);
     fn do_send_event(&mut self, event: Event);
 

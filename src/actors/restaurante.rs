@@ -3,10 +3,10 @@ use serde::{Serialize, Deserialize};
 
 use crate::actors::registro_restaurantes::Registrar;
 
-use crate::common::event::Event;
+use crate::deserial::event::Event;
 use crate::common::interfaz_externa::EventHandler;
-use crate::common::redirect_actor::NotifyRemoteMessage;
-use crate::common::redirect_actor::RedirectActor;
+use crate::redirect::messages::AnycastMessage;
+use crate::redirect::redirect_actor::RedirectActor;
 
 #[derive(Serialize, Deserialize)]
 struct Pedido {
@@ -48,7 +48,7 @@ impl Actor for Restaurante {
     fn started(&mut self, _ctx: &mut Self::Context) {
         // TODO
         let registro_restaurantes = RedirectActor::new("127.0.0.1:50050").start();
-        registro_restaurantes.do_send(NotifyRemoteMessage::new(
+        registro_restaurantes.do_send(AnycastMessage::new(
             "Registrar",
             &Registrar {
                 restaurante: self.address.clone(),

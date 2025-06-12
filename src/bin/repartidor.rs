@@ -8,10 +8,9 @@ use pedidos_rust::net::cluster_sender::ClusterSender;
 use pedidos_rust::repartidor::delivery::DeliveryActor;
 use pedidos_rust::repartidor::messages::*;
 
-use pedidos_rust::common::redirect_actor::RedirectActor;
 
-use pedidos_rust::common::streams::MessageListener;
-use pedidos_rust::common::streams::ResolverBuilder;
+use pedidos_rust::net::tcp_listener::MessageListener;
+use pedidos_rust::deserial::resolver::ResolverBuilder;
 
 async fn start_listeners(address: String, location: (i32, i32), dirs_registros: Vec<DistributedNodeSpec>){
 

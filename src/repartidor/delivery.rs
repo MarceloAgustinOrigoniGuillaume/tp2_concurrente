@@ -1,6 +1,7 @@
 use actix::prelude::*;
 
 use crate::net::cluster_sender::ClusterSender;
+
 use crate::repartidor::messages::*;
 
 use rand::thread_rng;

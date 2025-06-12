@@ -1,7 +1,5 @@
 use actix::prelude::*;
 use serde::{Serialize, Deserialize};
-// Define a message that can be sent to the actor
-
 
 pub type Location = (i32, i32);
 

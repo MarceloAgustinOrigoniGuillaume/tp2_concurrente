@@ -1,20 +1,23 @@
 use std::env;
 use actix::{Actor, Addr};
 
-use pedidos_rust::repartidor::coordinator::{DeliveryCoordinator};
 
 use pedidos_rust::configs::*;
 
+use pedidos_rust::repartidor::coordinator::{DeliveryCoordinator};
 use pedidos_rust::repartidor::messages::*;
 use pedidos_rust::repartidor::sync_messages::*;
-use pedidos_rust::repartidor::distributed_messages::*;
-
-use pedidos_rust::repartidor::distributed_manager::DistributedManager;
 
 
 
-use pedidos_rust::common::streams::MessageListener;
-use pedidos_rust::common::streams::ResolverBuilder;
+use pedidos_rust::net::tcp_listener::MessageListener;
+use pedidos_rust::deserial::resolver::ResolverBuilder;
+
+
+use pedidos_rust::common::distributed_messages::*;
+use pedidos_rust::common::distributed_manager::DistributedManager;
+
+
 
 // cargo run --bin coord_repartidor -- 127.0.0.1:50040
 // cargo run --bin coord_repartidor -- 127.0.0.1:50041
