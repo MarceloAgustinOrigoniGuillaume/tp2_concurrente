@@ -1,8 +1,11 @@
 use actix::prelude::*;
 
 
-use crate::redirect::cluster_redirect_actor::*;
-use crate::redirect::messages::*;
+//use crate::redirect::cluster_redirect_actor::*;
+//use crate::redirect::messages::*;
+
+use crate::net::distributed_cluster_sender::*;
+
 use crate::common::distributed_messages::*;
 
 use serde::Serialize;
@@ -12,10 +15,7 @@ use crate::configs::DistributedNodeSpec;
 
 
 pub struct DistributedManager {
-    // Reference to peers, their address and the redirect managers
-    peers_addresses: Vec<String>,
-    //peers: Vec<PeerNode>,
-    cluster: Addr<ClusterRedirectActor>,
+    sender: DistributedClusterSender,
 
     // My info on the 'Cluster'
     pub address: String,
@@ -29,22 +29,11 @@ pub struct DistributedManager {
 }
 
 impl DistributedManager {
-    pub fn new(address: String, address_peers: Vec<DistributedNodeSpec>) -> Self {
-        let index = address_peers.iter().position(|itm| itm.ip == address)
-                            .expect("Adress is on the valid ips on config");
-
-        let weight = address_peers[index].weight;
-
-        let peers = address_peers.iter()
-                    .filter(|itm| itm.ip != address)
-                    .map(|itm| itm.ip.clone())
-                    .collect::<Vec<_>>();
-
+    pub fn new(node: &DistributedNodeSpec, index:usize, sender: DistributedClusterSender) -> Self {
         DistributedManager {
-            peers_addresses: peers.clone(),
-            cluster: ClusterRedirectActor::new(peers).start(),
-            address,
-            weight,
+            sender: sender,
+            address: node.ip.clone(),
+            weight: node.weight,
             leader: None,
             my_index: index,
             _received_ack: true,
@@ -52,28 +41,17 @@ impl DistributedManager {
         }
     }
 
-
     // Send methods
     pub fn do_send_all<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
-        self.cluster.do_send(BroadCastMessage::from(message));
+        self.sender.do_send_all(message);
     }
 
     pub fn do_send_higher<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
-        let mut msg = BroadCastMessage::from(message);
-        msg.skipped = self.my_index;
-        self.cluster.do_send(msg);
-        /*
-        self.peers
-            .iter_mut()
-            .skip(self.my_index)
-            .for_each(|coordinator| {
-                coordinator.do_send(message);
-            });
-        */
+        self.sender.do_send_higher(self.my_index, message);
     }
 
     fn do_send_to<T: Message + DeserializeOwned + Serialize>(&mut self, index:usize, message:&T){
-        self.cluster.do_send(UnicastMessage::from(index, message));
+        self.sender.do_send_to(index, message);
     }
 
     pub fn do_send_leader<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
@@ -86,16 +64,16 @@ impl DistributedManager {
         }
     }
 
-    pub fn registered_node(&self, address: &String){
-        if let Some(index) = self.peers_addresses.iter().position(|adr| adr == address) {
-            self.cluster.do_send(RecoveredMessage{index});
+    pub fn registered_node(&mut self, address: &String){
+        if let Some(index) = self.sender.get_index_of(address) {
+            self.sender.recovered(index);
         }
     }
 
 
 
     fn get_my_index(&self)->usize{
-        self.peers_addresses.len()
+        self.sender.addr_len()
     }
 
     pub fn handle_heartbeat(&mut self,msg: &LeaderHearbeat){
@@ -119,7 +97,7 @@ impl DistributedManager {
             return;
         }
 
-        if let Some(index) = self.peers_addresses.iter().position(|adr| *adr == msg.address) {
+        if let Some(index) = self.sender.get_index_of(&msg.address) {
             println!("[Distributed Manager] Received ElectionMessage SEND ACK TO {} with {} vs mine {}", msg.address, msg.number, self.weight);
 
 
@@ -158,7 +136,7 @@ impl DistributedManager {
         }
 
 
-        if let Some(index) = self.peers_addresses.iter().position(|adr| *adr == address) {
+        if let Some(index) = self.sender.get_index_of(&address) {
             println!("[Distributed Manager] Received SET NEW Leader {} at {}", address, index); 
             self.leader = Some(index);
             return true;
@@ -194,7 +172,7 @@ impl DistributedManager {
                 return self.address.clone();
             }
 
-            self.peers_addresses[leader_ind].clone()
+            self.sender.get_addr_of(leader_ind)
         })
     }
 

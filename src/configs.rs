@@ -71,3 +71,28 @@ pub fn get_backup_nodes(file: String) -> Result<Vec<DistributedNodeSpec>, String
 }
 
 
+
+
+
+
+
+// Parsing for right IP
+
+pub fn parse_nodes_spec(address: &String, cluster_addresses: &Vec<DistributedNodeSpec>) -> Result<(usize, Vec<String>), String>{
+    match cluster_addresses.iter().position(|itm| itm.ip == *address) {
+        Some(index) => {
+            //let weight = cluster_addresses[index].weight;
+
+            let peers = cluster_addresses.iter()
+                        .filter(|itm| itm.ip != *address)
+                        .map(|itm| itm.ip.clone())
+                        .collect::<Vec<_>>();
+
+            Ok((index, peers))
+        },
+
+        None => {
+            Err("Address was not on the valid ips on config".to_string())            
+        }
+    }
+}

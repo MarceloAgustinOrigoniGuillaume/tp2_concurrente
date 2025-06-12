@@ -10,7 +10,6 @@ use pedidos_rust::repartidor::sync_messages::*;
 
 
 
-use pedidos_rust::net::tcp_listener::MessageListener;
 use pedidos_rust::deserial::resolver::ResolverBuilder;
 
 
@@ -18,21 +17,29 @@ use pedidos_rust::common::distributed_messages::*;
 use pedidos_rust::common::distributed_manager::DistributedManager;
 
 
+use pedidos_rust::net::tcp_listener::MessageListener;
+use pedidos_rust::net::distributed_cluster_sender::DistributedClusterSender;
+
+
 
 // cargo run --bin coord_repartidor -- 127.0.0.1:50040
 // cargo run --bin coord_repartidor -- 127.0.0.1:50041
 // cargo run --bin coord_repartidor -- 127.0.0.1:50042
 
-async fn start_listeners(address: String, dirs_registros: Vec<DistributedNodeSpec>){
+async fn start_listeners(address: String, dirs_registros: &Vec<DistributedNodeSpec>) -> Result<(), String>{
     //let dirs_registros = vec!["127.0.0.1:50040", "127.0.0.1:50041"];
 
+    let (index, addresses) = parse_nodes_spec(&address, dirs_registros)?;
+
     let main_actor = DeliveryCoordinator::new(
-        DistributedManager::new(address.clone(), dirs_registros)
+        DistributedManager::new(
+            &dirs_registros[index], index,
+            DistributedClusterSender::new(addresses)
+        )
     ).start();
 
     // Set up some logic!
     //mock_data(main_actor.clone()).await;
-
     let mut resolver = ResolverBuilder::new();
 
     // Initialize
@@ -74,7 +81,7 @@ async fn start_listeners(address: String, dirs_registros: Vec<DistributedNodeSpe
 
     listener.listen_tcp().await;
 
-
+    return Ok(())
 }
 
 
@@ -102,9 +109,18 @@ async fn main() {
     match get_delivery_coordinators(DEF_CONFIG_FILE.to_string()) {
 
         Ok(coordinators)=>{
-            println!("COORDINATORS AT INIT {:?}", coordinators);
             
-            start_listeners(address, coordinators).await;
+            match start_listeners(address, &coordinators).await {
+                Ok(_) => {
+                    println!("Gracefully finished coordinator");
+                }, 
+                Err(err)=>{
+                    eprintln!("Error at run coordinator {}", err);
+                    
+                    let valid_ips = coordinators.iter().map(|itm| itm.ip.clone()).collect::<Vec<_>>();
+                    println!("Valid IPS {:?}", valid_ips);
+                }
+            }
         },
 
         Err(err)=>{
