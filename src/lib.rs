@@ -23,7 +23,6 @@ pub mod wrappers {
 }
 
 // On tests you wrap the test modules on the same fake module, to have same imports.
-
 #[cfg(feature = "test-utils")]
 pub mod testing;
 
