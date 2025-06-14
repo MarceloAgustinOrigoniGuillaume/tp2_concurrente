@@ -38,30 +38,28 @@ async fn start_listeners(address: String, backup_nodes: &Vec<DistributedNodeSpec
 
     let mut resolver = ResolverBuilder::new();
 
-    // Initialize
-    // Cuando un nuevo nodo backup, este seria uno general de distributed. No se usa en backup
-    //resolver.add_message::<RegisterDistributedNode>(); 
-
-    resolver.add_message::<RegisterBackupNode>(); // Cuando un nuevo nodo backup
+    // Inicializacion de nodos
+    resolver.add_message::<RegistrarNodoBackup>();
+    resolver.add_message::<RecibirEstadoBackup>();
     
-    resolver.add_message::<BackupJoinState>(); // Mensaje para recibir el estado base cuando se une el nodo.
-    // Leader election
+    // Eleccion de lider
     resolver.add_message::<ElectionMessage>();
     resolver.add_message::<AckMessage>();
     resolver.add_message::<NewLeaderMessage>();
     resolver.add_message::<LeaderHearbeat>();
+    resolver.add_message::<RestartLeaderElectionBackup>();
+    resolver.add_message::<NotifyAliveBackup>();
+    resolver.add_message::<VerifyLeaderIsAliveBackup>();
 
-    // Forwarding, para el gossip!
-
+    // Replicacion de mensajes para gossip
     resolver.add_message::<ReplicarPedido>();
     resolver.add_message::<ReplicarEliminacionDePedido>();
     resolver.add_message::<InicializarRestauranteBackup>();
 
-    //resolver.add_message::<NotifyRestauranteRemovido>(); // El lide notificaria cuando se muera! o alguna otra forma.
-    // Check alive restaurants /notify 
-    //resolver.add_message::<RestauranteAliveResponse>(); // Para lo del heartbeat por parte de restaurantes?
+    // Manejar estado de restaurantes
+    resolver.add_message::<CleanDeadRestaurants>();
 
-    // Backup specific specific
+    // Mensajes especificos del actor
     resolver.add_message::<RestaurarOInicializarEstado>();
     resolver.add_message::<Guardar>();
     resolver.add_message::<Eliminar>();
