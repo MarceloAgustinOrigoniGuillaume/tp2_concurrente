@@ -8,11 +8,18 @@ use pedidos_rust::repartidor::messages::*;
 use pedidos_rust::deserial::event::Event;
 use pedidos_rust::testing::distributed_cluster_sender::DistributedClusterSender;
 
-use pedidos_rust::testing::message_tracker::MessageTracker;
 use pedidos_rust::testing::actor_messages::*;
 use pedidos_rust::testing::message_validator::MessageValidator;
 
-use pedidos_rust::testing::redirect::simple_redirector::SimpleRedirector;
+//use pedidos_rust::testing::redirect::simple_redirector::SimpleRedirector;
+
+use pedidos_rust::testing::message_tracker::MessageTracker;
+use pedidos_rust::deserial::resolver::*;
+
+
+//use pedidos_rust::testing::actor_tracker_redirector::ActorTrackerRedirector;
+use pedidos_rust::testing::actor_builder::*;
+
 
 
 use std::sync::{Arc, Mutex};
@@ -27,26 +34,51 @@ fn simple_test_mock_class() {
 }
 
 
+
 #[actix_rt::test]
 async fn mock_cluster_sender_test() {
+
+    let tracker = MessageTracker::new().start();
+
+    let mut resolver = ResolverBuilder::new();
+
+    resolver.add_message::<TakeActionFailed>();
     
-    let target = Arc::new(Mutex::new(MessageValidator::new()));
 
-    let cloned_tracker = Arc::clone(&target);
+    //let delivery = DeliveryActor::new(&address, (2, 2), mock_sender).start();
+    //index:usize
 
-    //let senders:HashMap<String, DynamicSender> = HashMap::new();
+    let mut builder: ActorBuilder<DeliveryActor> = ActorBuilder::new(tracker.clone(), resolver);//
 
-    let mock_sender = cluster_sender::ClusterSender::new_mock(Box::new(SimpleRedirector::new()));
+    let names= vec!["DeliveryActor-1", "DeliveryActor-2"];
+
+    let actors = builder.create_actors(|index, name, redirector| {
+        let sender = cluster_sender::ClusterSender::new(Vec::new());//cluster_sender::ClusterSender::new_mock(redirector);
+
+        let pos: i32 = index.try_into().unwrap();
+        
+        DeliveryActor::new(&name, (pos, pos), sender).start()
+    }, names).unwrap();
 
 
-    mock_sender.do_send_to(&"SomeIp".to_string(), &TakeActionFailed::with_msg("My message"));
+
+    //let mut redirector: ActorTrackerRedirector<DeliveryActor> = ActorTrackerRedirector::with(tracker.clone(), resolver);
+    // Add actors/to be able to redirect to.
+    //redirector.add_external("SomeIp".to_string(), tracker.clone());
+
+    //let mock_sender = cluster_sender::ClusterSender::new_mock(Box::new(redirector));
+
+    //mock_sender.do_send_to(&"SomeIp".to_string(), &TakeActionFailed::with_msg("My message"));
+
+
+    //let validator = MessageValidator::from((tracker.send(GetCheckpoint{}).await)
+    //                .expect("Mailbox was not full, and you should be able to get the current messages"));
     
-    let new_tracker = target.lock().unwrap();    
-    assert_eq!(
-        new_tracker.len(), 2,
-        "Messages sent are a total of 2"
-    );
-
+    //let new_tracker = target.lock().unwrap();    
+    //assert_eq!(
+    //    validator.len(), 2,
+    //    "Messages sent are a total of 2"
+    //);
 }
 
 

@@ -82,4 +82,8 @@ impl<A> ResolverBuilder<A> where
     pub fn build_handlers(&self) -> EventMapper<A>{
         self.handlers.clone()
     }
+
+    pub fn resolve(&self, event_type: String) -> Option<HandlerCallback<A>> {
+        self.handlers.get(&event_type).copied()
+    }
 }

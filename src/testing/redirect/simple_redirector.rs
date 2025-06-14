@@ -1,5 +1,3 @@
-use actix::prelude::*;
-
 use crate::deserial::event::Event;
 
 use serde::Serialize;

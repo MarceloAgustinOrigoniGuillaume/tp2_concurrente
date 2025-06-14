@@ -3,6 +3,7 @@ use actix::prelude::*;
 use crate::wrappers::cluster_sender::ClusterSender;
 
 use crate::repartidor::messages::*;
+use crate::common::signal_messages::*;
 
 use rand::thread_rng;
 use rand::prelude::SliceRandom;
@@ -63,6 +64,17 @@ impl Actor for DeliveryActor {
 
     }
 }
+
+
+impl Handler<StartActor> for DeliveryActor {
+    type Result = ();//ResponseActFuture<Self, ()>;
+    fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {        
+
+    }
+}
+
+
+
 
 #[derive(Message)]
 #[rtype(result = "()")] 

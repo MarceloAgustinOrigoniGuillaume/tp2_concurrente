@@ -1,0 +1,125 @@
+use actix::prelude::{Actor, Addr, Handler};
+use crate::deserial::resolver::*;
+
+use serde::Serialize;
+
+use crate::deserial::event::Event;
+use serde::de::DeserializeOwned;
+use std::any::type_name;
+
+
+use crate::testing::message_tracker::MessageTracker;
+use crate::testing::actor_tracker_redirector::ActorTrackerRedirector;
+
+
+use std::sync::{Arc
+        ,RwLock
+};
+
+use crate::common::signal_messages::*;
+
+//use tokio::sync::{RwLock};
+
+pub struct NamedActor<T: Actor+ Handler<StartActor> >{
+    pub name: String,
+    pub addr:Addr<T>
+}
+
+
+pub type RedirectorType<T> = Arc<RwLock<ActorTrackerRedirector<T>>>;
+
+//#[derive(Debug)]
+pub struct ActorBuilder<T: Actor + Handler<StartActor>> {
+    redirector: RedirectorType<T>,
+}
+
+
+
+
+impl<T> ActorBuilder<T>
+where T: Actor+ Handler<StartActor>
+{
+    pub fn new(target: Addr<MessageTracker>, resolver: ResolverBuilder<T>)->Self{
+        ActorBuilder {
+            redirector: Arc::new(RwLock::new(ActorTrackerRedirector::with(target, resolver))),
+        }
+    }
+
+    pub fn clone_redirector(&self) -> RedirectorType<T> {
+        self.redirector.clone()
+    }
+    
+    pub fn register_actors(&self, actors: Vec<NamedActor<T>>) -> bool {
+
+        match self.redirector.write() {
+            Ok(mut register)=>{
+                for actor in actors {
+                    register.add_external(actor.name.clone(), actor.addr.clone());
+                }
+                true
+            },
+
+            Err(err)=>{
+                println!("Failed acquire lock {:?}",err);
+                false
+            }
+        }
+    }
+
+
+    pub fn create_named_actors(&self, creator: fn(usize, RedirectorType<T>)->NamedActor<T>, count: usize) -> Result<Vec<NamedActor<T>>, bool>{
+        match self.redirector.write() {
+            Ok(mut register)=>{
+
+                let mut res:Vec<NamedActor<T>> = Vec::new();
+
+                for ind in 0..count {
+                    let actor = (creator)(ind, self.redirector.clone());
+
+                    register.add_external(actor.name.clone(), actor.addr.clone());
+                    res.push(actor);
+                }
+
+                Ok(res)
+            },
+
+            Err(err)=>{
+                println!("Failed acquire lock {:?}",err);
+                Err(false)
+            }
+        }
+    }
+
+    pub fn create_actors(&self, creator: fn(usize, String, RedirectorType<T>)->Addr<T>, names: Vec<&str>) -> Result<Vec<NamedActor<T>>, bool>{
+        match self.redirector.write() {
+            Ok(mut register)=>{
+
+                let mut res:Vec<NamedActor<T>> = Vec::new();
+
+                for ind in 0..names.len() {
+                    let name = names[ind].to_string();
+
+
+
+                    let actor = NamedActor {
+                        name: name.clone(),
+                        addr: (creator)(ind, name.clone(), self.redirector.clone())
+                    };
+
+                    register.add_external(name, actor.addr.clone());
+                    
+                    res.push(actor);
+                }
+
+                Ok(res)
+            },
+
+            Err(err)=>{
+                println!("Failed acquire lock {:?}",err);
+                Err(false)
+            }
+        }
+    }
+
+
+}
