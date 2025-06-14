@@ -134,8 +134,49 @@ where T: Actor+ Handler<StartActor>
     }
 
 
+
+
+    pub fn gen_actors<F: Fn(usize, String, RedirectorType<T>)->Addr<T> >
+        (&self, creator: F, names: Vec<&str>) -> Result<Vec<NamedActor<T>>, bool>{
+        match self.redirector.write() {
+            Ok(mut register)=>{
+
+                let mut res:Vec<NamedActor<T>> = Vec::new();
+
+                for ind in 0..names.len() {
+                    let name = names[ind].to_string();
+
+
+
+                    let actor = NamedActor {
+                        name: name.clone(),
+                        addr: (creator)(ind, name.clone(), self.redirector.clone())
+                    };
+
+                    register.add_external(name, actor.addr.clone());
+
+                    res.push(actor);
+                }
+
+                Ok(res)
+            },
+
+            Err(err)=>{
+                println!("Failed acquire lock {:?}",err);
+                Err(false)
+            }
+        }
+    }
+
     pub async fn get_messages(&self) -> MessageValidator {
         MessageValidator::from((self.tracker.send(GetCheckpoint{}).await)
                     .expect("Mailbox was not full, and you should be able to get the current messages"))
+    }
+
+
+    pub fn start_actors<K: Actor + Handler<StartActor>>(actors: &Vec<NamedActor<K>>){
+        for actor in actors {
+            println!("Send Start message to actor '{}' ", actor.name);
+        }
     }
 }

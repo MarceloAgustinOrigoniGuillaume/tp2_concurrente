@@ -9,9 +9,11 @@ use serde::de::DeserializeOwned;
 use crate::testing::redirect::event_redirector::EventRedirector;
 use crate::testing::redirect::cluster_event_redirector::ClusterEventRedirector;
 
-use crate::testing::message_tracker::MessageTracker;
 use crate::deserial::resolver::*;
 
+
+
+use crate::testing::message_tracker::MessageTracker;
 use crate::testing::actor_messages::*;
 
 pub struct ActorTrackerRedirector<T: Actor>{
@@ -72,6 +74,10 @@ where T: Actor {
     }
     fn do_send_any(&self, event: Event){
         println!("[Message Tracker Redirect] GOT DO SEND ANY Event Type:: {}", event.event_type);
+        self.target.do_send( EventMessage {
+            transmission_type: "ANY".to_string(),
+            event:event
+        });
     }
 
 }

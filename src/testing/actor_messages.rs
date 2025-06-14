@@ -10,6 +10,7 @@ pub struct EventMessage {
     pub event: Event
 }
 
+
 #[derive(Message, Debug)]
 #[rtype(result = "()")]
 pub struct TargetEventMessage {
