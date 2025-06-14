@@ -169,19 +169,6 @@ async fn test_simple_mock_send_message_to_actor() {
         "Messages sent were 2, since both deliveries inited"
     );
 
-
-    let first_delivery = delivery_actors[0].addr.clone();
-
-    let state = DeliveryState::new(None);
-    first_delivery.send(PreviousDeliveryState::new(state.clone())).await;
-
-    validator = delivery_builder.get_messages().await;
-    
-    assert_eq!(
-        validator.len(), 3,
-        "Messages sent were 3, since a new message was added, the ask for dispatch orders"
-    );
-
     validator.assert(0, |entry|{ // First message is Register!?
         entry.type_is::<RegisterDelivery>();
         
@@ -201,7 +188,19 @@ async fn test_simple_mock_send_message_to_actor() {
     });
 
 
-    validator.assert(2, |entry|{ // 2 == last message, is check for active orders?
+    let first_delivery = delivery_actors[0].addr.clone();
+
+    let state = DeliveryState::new(None);
+    first_delivery.send(PreviousDeliveryState::new(state.clone())).await;
+
+    validator = delivery_builder.get_messages().await;
+    
+    assert_eq!(
+        validator.len(), 1,
+        "Messages sent is 1, since only 1 new message was added, the ask for dispatch orders"
+    );
+
+    validator.assert(0, |entry|{ // 2 == last message, is check for active orders?
         entry.type_is::<AskCurrentOrders>();
     });
 

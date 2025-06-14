@@ -51,7 +51,9 @@ impl Handler<GetCheckpoint> for MessageTracker {
     type Result = Vec<EventValidator>;
 
     fn handle(&mut self, msg: GetCheckpoint, _ctx: &mut Self::Context) -> Self::Result {
-        return self.messages.clone();
+        let res = self.messages.clone();
+        self.messages.clear();
+        return res;
     }
 }
 
