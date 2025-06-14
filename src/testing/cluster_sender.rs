@@ -15,6 +15,9 @@ use crate::testing::redirect::simple_redirector::SimpleRedirector;
 //use crate::deserial::message_sender::MessageSender;
 use crate::deserial::message_sender::*;
 
+use crate::testing::actor_tracker_redirector::ActorTrackerRedirector;
+use crate::testing::actor_builder::{DelegateRedirectorType, DEF_REDIRECTOR};
+
 
 
 use std::any::type_name;
@@ -31,15 +34,11 @@ fn to_json_string<T: Serialize>(val: &T) -> serde_json::Result<String> {
 pub type ExternalSenderType = DirectSender;
 
 pub struct ClusterSender {
-    redirector: DelegateEventRedirector
-}
-
-fn DEF_HANDLER() -> DelegateEventRedirector {
-    Box::new(SimpleRedirector::new())
+    redirector: DelegateRedirectorType
 }
 
 impl ClusterSender {
-    pub fn new_mock( redirector: DelegateEventRedirector)->Self{
+    pub fn new_mock( redirector: DelegateRedirectorType)->Self{
         ClusterSender {
             redirector: redirector
             //cluster_balancer : ClusterLoadBalancer::new(cluster_addresses).start()
@@ -50,7 +49,7 @@ impl ClusterSender {
             cluster_addresses: Vec<DistributedNodeSpec>
         )->Self{
         ClusterSender {
-            redirector: DEF_HANDLER()
+            redirector: DEF_REDIRECTOR()
             //cluster_balancer : ClusterLoadBalancer::new(cluster_addresses).start()
         }
     }
@@ -60,7 +59,13 @@ impl ClusterSender {
 
         match serialize_message(&message) {
             Some(event)=>{
-                self.redirector.do_send_any(event);
+                match self.redirector.read() {
+                    Ok(redirector) =>redirector.do_send_any(event),
+                    _=>{
+                        println!("[Mock Cluster Sender] Failed acquire Read lock at DO SEND ANY");
+                    }
+                }
+                //self.redirector.do_send_any(event);
             },
             None=>{
             }
@@ -72,7 +77,12 @@ impl ClusterSender {
         
         match serialize_message(message) {
             Some(event)=>{
-                self.redirector.do_send_to_external(addr, event);
+                match self.redirector.read() {
+                    Ok(redirector) =>redirector.do_send_to_external(addr, event),
+                    _=>{
+                        println!("[Mock Cluster Sender] Failed acquire Read lock at DO SEND TO");
+                    }
+                }
             },
             None=>{
             }

@@ -10,13 +10,16 @@ use std::any::type_name;
 
 use crate::testing::message_tracker::MessageTracker;
 use crate::testing::actor_tracker_redirector::ActorTrackerRedirector;
-
+use crate::testing::redirect::event_redirector::EventRedirector;
+use crate::testing::redirect::simple_redirector::SimpleRedirector;
 
 use std::sync::{Arc
         ,RwLock
 };
 
 use crate::common::signal_messages::*;
+use crate::testing::message_validator::MessageValidator;
+use crate::testing::actor_messages::*;
 
 //use tokio::sync::{RwLock};
 
@@ -27,9 +30,17 @@ pub struct NamedActor<T: Actor+ Handler<StartActor> >{
 
 
 pub type RedirectorType<T> = Arc<RwLock<ActorTrackerRedirector<T>>>;
+pub type DelegateRedirectorType = Arc<RwLock<dyn EventRedirector + Send>>;
+
+pub fn DEF_REDIRECTOR() -> DelegateRedirectorType {
+    Arc::new(RwLock::new(SimpleRedirector::new()))
+}
+
+
 
 //#[derive(Debug)]
 pub struct ActorBuilder<T: Actor + Handler<StartActor>> {
+    tracker: Addr<MessageTracker>,
     redirector: RedirectorType<T>,
 }
 
@@ -41,6 +52,7 @@ where T: Actor+ Handler<StartActor>
 {
     pub fn new(target: Addr<MessageTracker>, resolver: ResolverBuilder<T>)->Self{
         ActorBuilder {
+            tracker: target.clone(),
             redirector: Arc::new(RwLock::new(ActorTrackerRedirector::with(target, resolver))),
         }
     }
@@ -107,7 +119,7 @@ where T: Actor+ Handler<StartActor>
                     };
 
                     register.add_external(name, actor.addr.clone());
-                    
+
                     res.push(actor);
                 }
 
@@ -122,4 +134,8 @@ where T: Actor+ Handler<StartActor>
     }
 
 
+    pub async fn get_messages(&self) -> MessageValidator {
+        MessageValidator::from((self.tracker.send(GetCheckpoint{}).await)
+                    .expect("Mailbox was not full, and you should be able to get the current messages"))
+    }
 }

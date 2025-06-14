@@ -36,7 +36,7 @@ fn simple_test_mock_class() {
 
 
 #[actix_rt::test]
-async fn mock_cluster_sender_test() {
+async fn test_builder_creation_single_actor_type() {
 
     let tracker = MessageTracker::new().start();
 
@@ -44,42 +44,68 @@ async fn mock_cluster_sender_test() {
 
     resolver.add_message::<TakeActionFailed>();
     
-
-    //let delivery = DeliveryActor::new(&address, (2, 2), mock_sender).start();
-    //index:usize
-
     let mut builder: ActorBuilder<DeliveryActor> = ActorBuilder::new(tracker.clone(), resolver);//
 
     let names= vec!["DeliveryActor-1", "DeliveryActor-2"];
 
     let actors = builder.create_actors(|index, name, redirector| {
-        let sender = cluster_sender::ClusterSender::new(Vec::new());//cluster_sender::ClusterSender::new_mock(redirector);
+        let sender = cluster_sender::ClusterSender::new_mock(redirector);//cluster_sender::ClusterSender::new_mock(redirector);
 
         let pos: i32 = index.try_into().unwrap();
-        
+
         DeliveryActor::new(&name, (pos, pos), sender).start()
     }, names).unwrap();
 
+    assert_eq!(
+        actors.len(), 2,
+        "Actors created were 2"
+    );
 
+    let validator = builder.get_messages().await;
 
-    //let mut redirector: ActorTrackerRedirector<DeliveryActor> = ActorTrackerRedirector::with(tracker.clone(), resolver);
-    // Add actors/to be able to redirect to.
-    //redirector.add_external("SomeIp".to_string(), tracker.clone());
+    assert_eq!(
+        validator.len(), 0,
+        "Messages sent were 0"
+    );
 
-    //let mock_sender = cluster_sender::ClusterSender::new_mock(Box::new(redirector));
-
-    //mock_sender.do_send_to(&"SomeIp".to_string(), &TakeActionFailed::with_msg("My message"));
-
-
-    //let validator = MessageValidator::from((tracker.send(GetCheckpoint{}).await)
-    //                .expect("Mailbox was not full, and you should be able to get the current messages"));
-    
-    //let new_tracker = target.lock().unwrap();    
-    //assert_eq!(
-    //    validator.len(), 2,
-    //    "Messages sent are a total of 2"
-    //);
 }
+
+
+#[actix_rt::test]
+async fn test_builder_creation_two_actor_types() {
+
+    let tracker = MessageTracker::new().start();
+
+    let mut resolver = ResolverBuilder::new();
+
+    resolver.add_message::<TakeActionFailed>();
+    
+    let mut builder: ActorBuilder<DeliveryActor> = ActorBuilder::new(tracker.clone(), resolver);//
+
+    let names= vec!["DeliveryActor-1", "DeliveryActor-2"];
+
+    let actors = builder.create_actors(|index, name, redirector| {
+        let sender = cluster_sender::ClusterSender::new_mock(redirector);//cluster_sender::ClusterSender::new_mock(redirector);
+
+        let pos: i32 = index.try_into().unwrap();
+
+        DeliveryActor::new(&name, (pos, pos), sender).start()
+    }, names).unwrap();
+
+    assert_eq!(
+        actors.len(), 2,
+        "Actors created were 2"
+    );
+
+    let validator = builder.get_messages().await;
+
+    assert_eq!(
+        validator.len(), 0,
+        "Messages sent were 0"
+    );
+
+}
+
 
 
 
