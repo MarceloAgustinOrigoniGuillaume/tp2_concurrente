@@ -1,14 +1,16 @@
 use actix::prelude::*;
 
-//use actix::{ Actor, Addr, Context, Handler, Message, WrapFuture, AsyncContext, ActorFutureExt, ResponseActFuture };
-
-use crate::wrappers::cluster_sender::ClusterSender;
+use crate::{wrappers::cluster_sender::ClusterSender};
 
 use crate::common::distributed_manager::DistributedManager;
 use crate::common::distributed_messages::*;
 
+use crate::actors::registro_restaurantes::Eliminar as EliminarRestaurante;
+use crate::actors::comensal::Notificar as NotificarComensal;
+use crate::common::estado_del_pedido::EstadoDelPedido;
+use crate::actors::restaurante::RestaurarEstado as RestaurarEstadoRestaurante;
 
-
+use crate::redirect::{messages::AnycastMessage, redirect_actor::RedirectActor};
 
 use serde::{Serialize, Deserialize};
 use std::collections::HashMap;
@@ -16,24 +18,16 @@ use std::collections::HashMap;
 // ACTOR: Mantener una copia del estado de los pedidos de los Restaurantes
 //        Asegurar que los pedidos tomados sean preparados dentro de un 
 //        tiempo establecido o notificar al cliente en caso contrario.
-
-//nodos_backup: Vec<Addr<NodoBackup>>,
-// Vec<Addr<RegistroRestaurantes>>
-//nodos_registro_restaurantes: Vec<Addr<RedirectActor>>,
-// HashMap<Addr<Restaurante>, Vec<(Addr<Comensal>, monto, ubicacion), timestamp>>
-
 pub struct NodoBackup {
     manager: DistributedManager,
     nodos_registro_restaurantes: ClusterSender,
     backup: HashMap<String, Vec<(String, i32, (i32, i32))>>,
-
-    // Nuevo campo para manejo distribuido
-    // Indica si debe hacer la elección inicial
     should_do_initial_selection: bool,
+    estado_restaurantes: HashMap<String, i32>
 }
 
 /*
-Para mandarle a los nodos registro restaurantes fijarse en delivery.rs ... la idea es la misma
+Para mandarle a los nodos registro restaurantes fijarse en delivery.rs (DeliveryAliveCheck) la idea es la misma
 'any' es el unico metodo por ahora almenos, basicamente le envia de a uno hasta que uno le llega..
 
     self.nodos_registro_restaurantes.do_send_any(RestaurantDied::new(restaurant_address));
@@ -46,8 +40,7 @@ impl NodoBackup {
             manager: manager,
             backup: HashMap::new(),
             should_do_initial_selection: true,
-            //nodos_backup: Vec::new(),
-            //nodos_registro_restaurantes: Vec::new(),
+            estado_restaurantes: HashMap::new(),
         }
     }
 }
@@ -56,6 +49,7 @@ impl Actor for NodoBackup {
     type Context = Context<Self>;
 
     fn started(&mut self, ctx: &mut Self::Context) {
+        // Eleccion de lider
         println!("[NodoBackup] Iniciado, esperando heartbeat o elección de líder...");
         ctx.spawn(
             async {
@@ -67,7 +61,7 @@ impl Actor for NodoBackup {
                 // Si no se recibe un heartbeat, se asume que no hay líder y se inicia una elección.
                 if  this.should_do_initial_selection {
                     println!("[NodoBackup] No hubo heartbeat del lider, timeout de {} antes de iniciar una eleccion ms", 600);
-                    this.manager.do_send_all(&RegisterBackupNode::new(this.manager.address.clone()));
+                    this.manager.do_send_all(&RegistrarNodoBackup::new(this.manager.address.clone()));
                     return true;
                 }
                 return false;
@@ -82,8 +76,7 @@ impl Actor for NodoBackup {
                     println!("[NodoBackup] Asumimos que aun no hay lider, comienza la eleccion");
                     this.should_do_initial_selection = false;
                     
-                    // TODO Implementar Handler para RestartLeaderElection! Si queres toma de ref el coordinator.rs
-                    //_ctx.address().do_send(RestartLeaderElection::new());
+                    _ctx.address().do_send(RestartLeaderElectionBackup::new());
                 }
             }),
         );
@@ -103,16 +96,22 @@ impl Handler<RestaurarOInicializarEstado> for NodoBackup {
     type Result = ();
 
     fn handle(&mut self, msg: RestaurarOInicializarEstado, _ctx: &mut Context<Self>) {
-        if let Some(pedidos) = self.backup.get(&msg.restaurante) {
-            println!("[NodoBackup] Estado restaurado para restaurante '{}': {:?}", msg.restaurante, pedidos);
-        } else {
-            println!("[NodoBackup] No había estado previo para '{}', inicializando...", msg.restaurante);
-            self.backup.insert(msg.restaurante.clone(), Vec::new());
-            println!("[NodoBackup] Restaurante '{}' inicializado y almacenado en backup.", msg.restaurante);
-            // Propagar inicialización a los demás nodos backup
-            let replica = InicializarRestauranteBackup { restaurante: msg.restaurante };
+        // Inicializar backup y estado_restaurantes si no existen
+        let estado_restaurante = self.backup.entry(msg.restaurante.clone()).or_insert_with(Vec::new);
+        self.estado_restaurantes.entry(msg.restaurante.clone()).or_insert(0);
+
+        println!("[NodoBackup] Estado restaurado/inicializado para restaurante '{}': {:?}", msg.restaurante, estado_restaurante);
+
+        // Propagar inicialización a los demás nodos backup si era nuevo
+        if estado_restaurante.is_empty() {
+            let replica = InicializarRestauranteBackup { restaurante: msg.restaurante.clone() };
             self.manager.do_send_all(&replica);
         }
+
+        // Enviar el estado al restaurante
+        let restaurar_estado_msg = RestaurarEstadoRestaurante { pedidos: estado_restaurante.clone() };
+        let restaurante_addr = RedirectActor::new_string(&msg.restaurante).start();
+        restaurante_addr.do_send(AnycastMessage::new("RestaurarEstado", &restaurar_estado_msg));
     }
 }
 
@@ -135,12 +134,15 @@ impl Handler<Guardar> for NodoBackup {
         pedido.push((msg.comensal.clone(), msg.monto, msg.ubicacion));
         // Replicar a otros nodos backup
         let replica = ReplicarPedido {
-            restaurante: msg.restaurante,
+            restaurante: msg.restaurante.clone(),
             comensal: msg.comensal,
             monto: msg.monto,
             ubicacion: msg.ubicacion,
         };
         self.manager.do_send_all(&replica);
+
+        // Resetear el estado del restaurante
+        self.estado_restaurantes.insert(msg.restaurante, 0);
     }
 }
 
@@ -160,7 +162,14 @@ impl Handler<Eliminar> for NodoBackup {
             println!("[NodoBackup] No se encontró el restaurante: {}", msg.restaurante);
             return;
         }
-        if let Some(pedidos) = self.backup.get_mut(&msg.restaurante) {
+
+        if msg.comensal.is_empty() {
+            // Eliminar todos los pedidos del restaurante
+            self.backup.remove(&msg.restaurante);
+            println!("[NodoBackup] Todos los pedidos del restaurante {} eliminados.", msg.restaurante);
+            return;
+        } else if let Some(pedidos) = self.backup.get_mut(&msg.restaurante) {
+            // Eliminar un pedido específico del comensal
             let tamanio_antes_de_eliminar = pedidos.len();
             pedidos.retain(|(comensal, _, _)| comensal != &msg.comensal);
             if pedidos.len() < tamanio_antes_de_eliminar {
@@ -239,21 +248,21 @@ impl Handler<InicializarRestauranteBackup> for NodoBackup {
 
 // MENSAJES PARA LOGICA DISTRIBUIDA:
 
-#[derive(Message)]
+#[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")] 
 pub struct RestartLeaderElectionBackup;
 impl RestartLeaderElectionBackup {
     pub fn new() -> Self { Self {} }
 }
 
-#[derive(Message)]
+#[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")] 
 pub struct NotifyAliveBackup;
 impl NotifyAliveBackup {
     pub fn new() -> Self { Self {} }
 }
 
-#[derive(Message)]
+#[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")] 
 pub struct VerifyLeaderIsAliveBackup;
 impl VerifyLeaderIsAliveBackup {
@@ -262,35 +271,35 @@ impl VerifyLeaderIsAliveBackup {
 
 #[derive(Message, Serialize, Deserialize, Clone)]
 #[rtype(result = "()")]
-pub struct BackupJoinState {
+pub struct RecibirEstadoBackup {
     pub leader: Option<String>,
     pub backup: HashMap<String, Vec<(String, i32, (i32, i32))>>,
 }
 
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
-pub struct RegisterBackupNode {
+pub struct RegistrarNodoBackup {
     pub address: String,
 }
-impl RegisterBackupNode {
+impl RegistrarNodoBackup {
     pub fn new(address: String) -> Self {
-        RegisterBackupNode { address }
+        RegistrarNodoBackup { address }
     }
 }
 
-impl Handler<RegisterBackupNode> for NodoBackup {
+impl Handler<RegistrarNodoBackup> for NodoBackup {
     type Result = ();
-    fn handle(&mut self, msg: RegisterBackupNode, _ctx: &mut Context<Self>) -> Self::Result {
+    fn handle(&mut self, msg: RegistrarNodoBackup, _ctx: &mut Context<Self>) -> Self::Result {
         self.manager.registered_node(&msg.address);
         
         if !self.manager.is_leader() {
             return;
         }
 
-        println!("[NodoBackup] Recibido RegisterBackupNode de {}", msg.address);
+        println!("[NodoBackup] Recibido RegistrarNodoBackup de {}", msg.address);
 
         // Envía el estado actual al nodo que se está uniendo
-        let join_state = BackupJoinState {
+        let join_state = RecibirEstadoBackup {
             leader: self.manager.leader_str(),
             backup: self.backup.clone(),
         };
@@ -299,10 +308,10 @@ impl Handler<RegisterBackupNode> for NodoBackup {
     }
 }
 
-impl Handler<BackupJoinState> for NodoBackup {
+impl Handler<RecibirEstadoBackup> for NodoBackup {
     type Result = ();
 
-    fn handle(&mut self, msg: BackupJoinState, _ctx: &mut Context<Self>) -> Self::Result {
+    fn handle(&mut self, msg: RecibirEstadoBackup, _ctx: &mut Context<Self>) -> Self::Result {
         self.backup = msg.backup;
         // Actualiza el líder y el flag de inicialización
         match msg.leader {
@@ -349,7 +358,7 @@ impl Handler<LeaderHearbeat> for NodoBackup {
         } else if self.should_do_initial_selection {
             self.should_do_initial_selection = false;
             // Si el nodo backup está recuperándose, puede anunciarse
-            self.manager.do_send_all(&RegisterBackupNode::new(self.manager.address.clone()));
+            self.manager.do_send_all(&RegistrarNodoBackup::new(self.manager.address.clone()));
         }
     }
 }
@@ -371,9 +380,7 @@ impl Handler<RestartLeaderElectionBackup> for NodoBackup {
                 println!("[NodoBackup] Seteandome como lider");
                 actor.manager.set_self_leader();
                 _ctx.address().do_send(NotifyAliveBackup::new());
-                
-                //TODO: IMPLEMENTAR
-                //_ctx.address().do_send(CleanDeadRestaurants::new());
+                _ctx.address().do_send(CleanDeadRestaurants::new());
             }))
     }
 }
@@ -406,17 +413,69 @@ impl Handler<VerifyLeaderIsAliveBackup> for NodoBackup {
     }
 }
 
-/*
-        // OPCION 1 MALA!!
-        let comensal = RedirectActor::new_string(&msg.comensal).start();
-        comensal.do_send(NotifyRemoteMessage::from(
-            &InformarRestaurantesCercanosA {
-                restaurantes_cercanos,
-            },
-        ));
+// MENSAJES PARA MANEJAR ESTADO DE RESTAURANTES:
 
-        // OPCION 2 MALA!!
-        let mut comensal = TcpSender::new(msg.comensal.clone())
-        comensal.do_send(&InformarRestaurantesCercanosA {restaurantes_cercanos,});
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")]
+pub struct CleanDeadRestaurants;
+impl CleanDeadRestaurants {
+    pub fn new() -> Self {
+        CleanDeadRestaurants {}
+    }
+}
+impl Handler<CleanDeadRestaurants> for NodoBackup {
+    type Result = ResponseActFuture<Self, ()>;
 
-*/
+    fn handle(&mut self, _msg: CleanDeadRestaurants, _ctx: &mut Context<Self>) -> Self::Result {
+        let mut restaurantes_caidos = Vec::new();
+        let restaurantes: Vec<String> = self.estado_restaurantes.keys().cloned().collect();
+        
+        for restaurante in restaurantes {
+            let status = self.estado_restaurantes.entry(restaurante.clone()).or_insert(0);
+            *status += 1;
+
+            if *status > 4 {
+                restaurantes_caidos.push(restaurante.clone());
+            }
+        }
+
+        for restaurante in restaurantes_caidos {
+            if let Some(pedidos) = self.backup.get(&restaurante) {
+                for (comensal, _, _) in pedidos {
+                    
+                    // Notificar a comensales
+                    let notificar_msg = NotificarComensal {
+                        nuevo_estado_del_pedido: EstadoDelPedido::Cancelado,
+                    };
+                    let comensal_addr = RedirectActor::new_string(comensal).start();
+                    comensal_addr.do_send(AnycastMessage::new("Notificar", &notificar_msg));
+                }
+            }
+
+            // Notificar a nodos de registro restaurantes
+            let eliminar_msg = EliminarRestaurante { restaurante: restaurante.clone() };
+            self.nodos_registro_restaurantes.do_send_any(eliminar_msg);
+
+            // Eliminar del backup
+            let eliminar_pedidos_msg = Eliminar {
+                restaurante: restaurante.clone(),
+                comensal: String::new(),
+            };
+            self.manager.do_send_all(&eliminar_pedidos_msg);
+            
+            // Eliminar del controlador de estados
+            self.estado_restaurantes.remove(&restaurante);
+        }
+
+        // Limpieza periodica
+        Box::pin(
+            async move {
+                tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+            }
+            .into_actor(self)
+            .map(|_, _, ctx| {
+                ctx.address().do_send(CleanDeadRestaurants::new());
+            })
+        )
+    }
+}
