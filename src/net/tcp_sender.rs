@@ -6,7 +6,7 @@ use std::io::Error;
 
 use async_trait::async_trait;
 use crate::deserial::event::Event;
-use crate::deserial::event_sender::*;
+use crate::deserial::message_sender::*;
 
 // Send methods...
 pub async fn send_event_to(conn: &mut TcpStream, event: Event){
@@ -55,7 +55,7 @@ impl TcpSender {
 
 
 #[async_trait]
-impl EventSender for TcpSender {
+impl MessageSender for TcpSender {
     async fn send_event<'a>(&'a mut self, event: Event){
         send_event_new_conn(self.target.clone(), event).await;
     }
@@ -82,7 +82,7 @@ impl MultiTcpSender {
 
 
 #[async_trait]
-impl EventSender for MultiTcpSender {
+impl MessageSender for MultiTcpSender {
     async fn send_event<'a>(&'a mut self, event: Event){
         send_event_to(&mut self.connection, event).await;
     }

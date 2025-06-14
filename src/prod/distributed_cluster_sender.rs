@@ -8,7 +8,7 @@ use crate::redirect::cluster_redirect_actor::*;
 use crate::redirect::messages::*;
 
 use crate::net::tcp_sender::TcpSender;
-use crate::deserial::event_sender::EventSender;
+use crate::deserial::message_sender::MessageSender;
 
 pub type ExternalSenderType = TcpSender;
 

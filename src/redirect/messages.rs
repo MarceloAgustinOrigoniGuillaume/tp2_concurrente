@@ -9,7 +9,7 @@ use serde::de::DeserializeOwned;
 use crate::deserial::event::Event;
 
 use crate::net::tcp_sender::MultiTcpSender;
-use crate::deserial::event_sender::EventSender;
+use crate::deserial::message_sender::MessageSender;
 
 pub async fn send_event(addr: String, event :&Event) -> bool{
     match MultiTcpSender::new(addr).await {

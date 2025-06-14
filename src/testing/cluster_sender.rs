@@ -8,7 +8,7 @@ use crate::redirect::messages::*;
 use crate::deserial::event::Event;
 
 use crate::testing::direct_sender::DirectSender;
-use crate::deserial::event_sender::EventSender;
+use crate::deserial::message_sender::MessageSender;
 
 use std::any::type_name;
 

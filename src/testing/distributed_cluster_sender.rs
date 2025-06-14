@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use crate::redirect::messages::*;
 
 use crate::testing::direct_sender::DirectSender;
-use crate::deserial::event_sender::EventSender;
+use crate::deserial::message_sender::MessageSender;
 
 pub type ExternalSenderType = DirectSender;
 

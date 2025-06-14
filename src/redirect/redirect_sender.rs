@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 
-use crate::deserial::event_sender::EventSender;
+use crate::deserial::message_sender::MessageSender;
 use async_trait::async_trait;
 
 use crate::redirect::redirect_actor::RedirectActor;
@@ -29,7 +29,7 @@ impl RedirectSender {
 
 
 #[async_trait]
-impl EventSender for RedirectSender {
+impl MessageSender for RedirectSender {
     async fn send_event<'a>(&'a mut self, event: Event){
         let _ = self.target.send(AnycastMessage::from_event(&event)).await;
     }
