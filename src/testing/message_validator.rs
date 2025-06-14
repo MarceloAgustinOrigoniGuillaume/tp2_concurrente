@@ -10,13 +10,36 @@ use std::any::type_name;
 
 #[derive(Clone, Debug)]
 pub struct EventValidator {
-    pub event: Event
+    pub event: Event,
+    pub transmission_type: String
 }
+
+impl EventValidator {
+    pub fn new(event:Event, transmission_type: String)->Self{
+        EventValidator {
+            event: event,
+            transmission_type: transmission_type
+        }
+    }
+
+    pub fn from<T>(event:Event)->Self{
+        EventValidator {
+            event: event,
+            transmission_type: type_name::<T>().to_string()
+        }
+    }
+
+}
+
 
 impl EventValidator {
 
     pub fn type_is<T>(&self){
         assert_eq!(self.event.event_type, type_name::<T>().to_string(), "Event type is not right");
+    }
+
+    pub fn transmission_type_is<T>(&self){
+        assert_eq!(self.transmission_type, type_name::<T>().to_string(), "Transmission type is not right");
     }
 
     pub fn data_is(&self, data: String){
@@ -49,9 +72,14 @@ impl MessageValidator {
         Self { messages: messages }
     }
 
-    pub fn push(&mut self, event: Event){
-        self.messages.push(EventValidator{event:event});
+    pub fn push(&mut self, validator: EventValidator){
+        self.messages.push(validator);
     }
+
+    pub fn push_event(&mut self, event: Event){
+        self.messages.push(EventValidator::new(event, "".to_string()));
+    }
+
 
     pub fn len(&self)->usize{
         self.messages.len()
@@ -60,4 +88,9 @@ impl MessageValidator {
     pub fn get(&self, index: usize) -> EventValidator{
         self.messages[index].clone()
     }
+
+    //pub fn iter(&self) -> EventValidator{
+    //}
+
+
 }

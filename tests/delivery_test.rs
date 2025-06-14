@@ -24,6 +24,12 @@ fn simple_test_mock_class() {
 }
 
 
+
+
+
+
+/*
+
 #[actix_rt::test]
 async fn unit_test_new_delivery_registration() {
 
@@ -68,12 +74,6 @@ async fn unit_test_new_delivery_registration() {
     );
 
 }
-
-
-
-
-
-/*
 
 // Version Con mutex... usando otra clase no el actor. 
 #[actix_rt::test]

@@ -28,7 +28,7 @@ impl Handler<EventMessage> for MessageTracker {
     fn handle(&mut self, msg: EventMessage, _ctx: &mut Self::Context) -> Self::Result {
         println!("[MESSAGE TRACKING] New message of type {} :: data {}", msg.event.event_type , msg.event.data);
         
-        self.messages.push(EventValidator{event: msg.event});
+        self.messages.push(EventValidator::new(msg.event, msg.transmission_type));
     }
 }
 impl Handler<GetCheckpoint> for MessageTracker {
