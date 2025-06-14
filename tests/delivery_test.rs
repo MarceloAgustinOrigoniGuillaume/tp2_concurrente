@@ -20,6 +20,8 @@ use pedidos_rust::deserial::resolver::*;
 //use pedidos_rust::testing::actor_tracker_redirector::ActorTrackerRedirector;
 use pedidos_rust::testing::actor_builder::*;
 
+use pedidos_rust::testing::shortcuts::*;
+
 
 
 use std::sync::{Arc, Mutex};
@@ -54,7 +56,7 @@ async fn test_builder_creation_single_actor_type() {
         let pos: i32 = index.try_into().unwrap();
 
         DeliveryActor::new(&name, (pos, pos), sender).start()
-    }, names).unwrap();
+    }, &names).unwrap();
 
     assert_eq!(
         actors.len(), 2,
@@ -72,34 +74,26 @@ async fn test_builder_creation_single_actor_type() {
 
 
 #[actix_rt::test]
-async fn test_builder_creation_two_actor_types() {
-
+async fn test_builder_creation_with_closure_extensible_to_many_types() {
     let tracker = MessageTracker::new().start();
 
     let mut resolver = ResolverBuilder::new();
     resolver.add_message::<TakeActionFailed>();
-    
-    let mut resolver2 = ResolverBuilder::new();
-    resolver2.add_message::<TakeActionFailed>();
 
-    
     let mut builder: ActorBuilder<DeliveryActor> = ActorBuilder::new(tracker.clone(), resolver);//
-    let mut builder2: ActorBuilder<DeliveryActor> = ActorBuilder::new(tracker.clone(), resolver2);//
 
     let names= vec!["DeliveryActor-1", "DeliveryActor-2"];
-    let names2= vec!["SecondActorRed-1", "SecondActorRed-2"];
 
 
-    let copied_redirector:RedirectorType<DeliveryActor> = builder.clone_redirector();
+    let second_redirector:RedirectorType<DeliveryActor> = builder.clone_redirector();
 
-
-    let actors = builder.gen_actors(|index, name, redirector| {
-        let sender = cluster_sender::ClusterSender::new_mock(copied_redirector.clone());//cluster_sender::ClusterSender::new_mock(redirector);
+    let actors = builder.gen_actors(|index, name| {
+        let sender = cluster_sender::ClusterSender::new_mock(second_redirector.clone());//cluster_sender::ClusterSender::new_mock(redirector);
 
         let pos: i32 = index.try_into().unwrap();
 
         DeliveryActor::new(&name, (pos, pos), sender).start()
-    }, names).unwrap();
+    }, &names).unwrap();
 
     assert_eq!(
         actors.len(), 2,
@@ -117,41 +111,117 @@ async fn test_builder_creation_two_actor_types() {
 
 
 #[actix_rt::test]
-async fn test_simple_delivery_initialization() {
+async fn test_simple_delivery_initialization_tracks_messages() {
 
     let tracker = MessageTracker::new().start();
 
-    let mut resolver = ResolverBuilder::new();
+    let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
+    let deliveries= vec!["DeliveryActor-1", "DeliveryActor-2"];
+    let delivery_redirector = delivery_builder.clone_redirector();
 
-    resolver.add_message::<TakeActionFailed>();
-    
-    let mut builder: ActorBuilder<DeliveryActor> = ActorBuilder::new(tracker.clone(), resolver);//
-
-    let names= vec!["DeliveryActor-1", "DeliveryActor-2"];
-
-    let actors = builder.create_actors(|index, name, redirector| {
-        let sender = cluster_sender::ClusterSender::new_mock(redirector);//cluster_sender::ClusterSender::new_mock(redirector);
-
+    let delivery_actors = delivery_builder.gen_actors(|index, name| {
+        let sender = cluster_sender::ClusterSender::new_mock(delivery_redirector.clone());
         let pos: i32 = index.try_into().unwrap();
-
         DeliveryActor::new(&name, (pos, pos), sender).start()
-    }, names).unwrap();
+    }, &deliveries).unwrap();
 
+    ActorBuilder::<DeliveryActor>::start_actors(&delivery_actors);
 
-
-    ActorBuilder::<DeliveryActor>::start_actors(&actors);
-
-    //actors[0].addr.send().await;
     // No es ideal.. se deberia hacer algun wait por alguna variable? con timeout
     tokio::time::sleep(std::time::Duration::from_millis(100)).await; 
 
-    let validator = builder.get_messages().await;
+    let validator = delivery_builder.get_messages().await;
+    
     assert_eq!(
         validator.len(), 2,
-        "Messages sent were 0"
+        "Messages sent were 2, since both deliveries inited"
     );
 
+    //delivery_actors[0].addr.send(PreviousState{}).await;
+    
 }
+
+#[actix_rt::test]
+async fn test_simple_mock_send_message_to_actor() {
+
+    let tracker = MessageTracker::new().start();
+
+    let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
+    let deliveries= vec!["DeliveryActor-1", "DeliveryActor-2"];
+    let delivery_redirector = delivery_builder.clone_redirector();
+
+    let delivery_actors = delivery_builder.gen_actors(|index, name| {
+        let sender = cluster_sender::ClusterSender::new_mock(delivery_redirector.clone());
+        let pos: i32 = index.try_into().unwrap();
+        DeliveryActor::new(&name, (pos, pos), sender).start()
+    }, &deliveries).unwrap();
+
+    ActorBuilder::<DeliveryActor>::start_actor(&delivery_actors[0]);
+    ActorBuilder::<DeliveryActor>::start_actor(&delivery_actors[1]);
+
+    // No es ideal.. se deberia hacer algun wait por alguna variable? con timeout
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await; 
+
+    let mut validator = delivery_builder.get_messages().await;
+    
+    assert_eq!(
+        validator.len(), 2,
+        "Messages sent were 2, since both deliveries inited"
+    );
+
+
+    let first_delivery = delivery_actors[0].addr.clone();
+
+    let state = DeliveryState::new(None);
+    first_delivery.send(PreviousDeliveryState::new(state.clone())).await;
+
+    validator = delivery_builder.get_messages().await;
+    
+    assert_eq!(
+        validator.len(), 3,
+        "Messages sent were 3, since a new message was added, the ask for dispatch orders"
+    );
+
+    validator.assert(0, |entry|{ // First message is Register!?
+        entry.type_is::<RegisterDelivery>();
+        
+        if let Some(msg) = entry.deserial::<RegisterDelivery>() {
+            assert_eq!(msg.address, deliveries[0], "address/name is not right");
+            assert_eq!(msg.location, (0,0), "location is not right");
+        }
+    });
+
+    validator.assert(1, |entry|{ // Second message is also Register!?
+        entry.type_is::<RegisterDelivery>();
+        
+        if let Some(msg) = entry.deserial::<RegisterDelivery>() {
+            assert_eq!(msg.address, deliveries[1], "address/name is not right");
+            assert_eq!(msg.location, (1,1), "location is not right");
+        }
+    });
+
+
+    validator.assert(2, |entry|{ // 2 == last message, is check for active orders?
+        entry.type_is::<AskCurrentOrders>();
+    });
+
+
+
+}
+
+
+#[actix_rt::test]
+async fn test_simple_delivery_initialization_is_redirected() {
+
+    //let tracker = MessageTracker::new().start();
+
+    
+    //let mut coordination_builder = get_simple_delivery_builder(tracker.clone());
+    //let coordinators= vec!["CoordDeliveries-1", "CoordDeliveries-2"];
+    
+}
+
+
 
 
 

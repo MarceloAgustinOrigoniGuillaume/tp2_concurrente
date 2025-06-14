@@ -11,3 +11,4 @@ pub mod redirect;
 
 pub mod actor_tracker_redirector;
 pub mod actor_builder;
+pub mod shortcuts;

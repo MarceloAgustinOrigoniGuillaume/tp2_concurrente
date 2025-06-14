@@ -102,7 +102,7 @@ where T: Actor+ Handler<StartActor>
         }
     }
 
-    pub fn create_actors(&self, creator: fn(usize, String, RedirectorType<T>)->Addr<T>, names: Vec<&str>) -> Result<Vec<NamedActor<T>>, bool>{
+    pub fn create_actors(&self, creator: fn(usize, String, RedirectorType<T>)->Addr<T>, names: &Vec<&str>) -> Result<Vec<NamedActor<T>>, bool>{
         match self.redirector.write() {
             Ok(mut register)=>{
 
@@ -134,10 +134,8 @@ where T: Actor+ Handler<StartActor>
     }
 
 
-
-
-    pub fn gen_actors<F: Fn(usize, String, RedirectorType<T>)->Addr<T> >
-        (&self, creator: F, names: Vec<&str>) -> Result<Vec<NamedActor<T>>, bool>{
+    pub fn gen_actors<F: Fn(usize, String)->Addr<T> >
+        (&self, creator: F, names: &Vec<&str>) -> Result<Vec<NamedActor<T>>, bool>{
         match self.redirector.write() {
             Ok(mut register)=>{
 
@@ -150,7 +148,7 @@ where T: Actor+ Handler<StartActor>
 
                     let actor = NamedActor {
                         name: name.clone(),
-                        addr: (creator)(ind, name.clone(), self.redirector.clone())
+                        addr: (creator)(ind, name.clone())
                     };
 
                     register.add_external(name, actor.addr.clone());
@@ -179,4 +177,9 @@ where T: Actor+ Handler<StartActor>
             println!("Send Start message to actor '{}' ", actor.name);
         }
     }
+
+    pub fn start_actor<K: Actor + Handler<StartActor>>(actor: &NamedActor<K>){
+        println!("Send Start message to actor '{}' ", actor.name);
+    }
+
 }

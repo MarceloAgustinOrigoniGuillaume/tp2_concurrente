@@ -89,8 +89,10 @@ impl MessageValidator {
         self.messages[index].clone()
     }
 
-    //pub fn iter(&self) -> EventValidator{
-    //}
+
+    pub fn assert<K: Fn(&EventValidator)>(&self, index: usize,validator: K){
+        (validator)(&self.messages[index])
+    }
 
 
 }
