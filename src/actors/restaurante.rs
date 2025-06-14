@@ -60,7 +60,7 @@ impl Actor for Restaurante {
 
 #[derive(Serialize, Deserialize)]
 pub struct RestaurarEstado {
-    pedidos: Vec<Pedido>
+    pub pedidos: Vec<(String, i32, (i32, i32))>
 }
 impl Message for RestaurarEstado {
     type Result = ();
