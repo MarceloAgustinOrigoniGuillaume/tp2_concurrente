@@ -8,5 +8,4 @@ pub mod message_validator;
 pub mod message_tracker;
 
 
-pub mod delegate_sender;
-pub mod direct_sender;
+pub mod redirect;

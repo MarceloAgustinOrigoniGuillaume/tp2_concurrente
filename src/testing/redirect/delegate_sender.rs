@@ -16,14 +16,15 @@ use crate::testing::message_tracker::MessageTracker;
 
 //use std::sync::{Arc, Mutex};
 
+use crate::testing::redirect::event_redirector::EventRedirector;
 
-pub type EventRedirector = Box<dyn Fn(&String, Event) + Send>;
+pub type DelegateEventRedirector = Box<dyn EventRedirector + Send>;
 pub struct DynamicSender {
-    pub redirector: EventRedirector,
+    pub redirector: DelegateEventRedirector,
     pub tracker: Addr<MessageTracker>,
 }
 impl DynamicSender {
-    pub fn new(redirector: EventRedirector,tracker: Addr<MessageTracker>) -> Self{
+    pub fn new(redirector: DelegateEventRedirector,tracker: Addr<MessageTracker>) -> Self{
         Self {
             redirector: redirector,
             tracker: tracker
@@ -49,7 +50,7 @@ impl DelegateSender {
 #[async_trait]
 impl MessageSender for DelegateSender {
     async fn send_event<'a>(&'a mut self, event: Event){
-        (self.sender.redirector)(&self.target, event.clone());
+        self.sender.redirector.do_send_to_external(&self.target, event.clone());
         (self.sender.tracker).send(TargetEventMessage {
                 target: self.target.clone(),
                 event: event.clone()
@@ -57,7 +58,7 @@ impl MessageSender for DelegateSender {
     }
 
     fn do_send_event(&mut self, event: Event){
-        (self.sender.redirector)(&self.target, event.clone());
+        self.sender.redirector.do_send_to_external(&self.target, event.clone());
         (self.sender.tracker).do_send(TargetEventMessage {
                 target: self.target.clone(),
                 event: event.clone()

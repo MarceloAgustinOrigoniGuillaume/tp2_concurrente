@@ -12,7 +12,10 @@ use pedidos_rust::testing::message_tracker::MessageTracker;
 use pedidos_rust::testing::actor_messages::*;
 use pedidos_rust::testing::message_validator::MessageValidator;
 
-//use std::sync::{Arc, Mutex};
+use pedidos_rust::testing::redirect::simple_redirector::SimpleRedirector;
+
+
+use std::sync::{Arc, Mutex};
 
 #[test]
 fn simple_test_mock_class() {
@@ -24,7 +27,27 @@ fn simple_test_mock_class() {
 }
 
 
+#[actix_rt::test]
+async fn mock_cluster_sender_test() {
+    
+    let target = Arc::new(Mutex::new(MessageValidator::new()));
 
+    let cloned_tracker = Arc::clone(&target);
+
+    //let senders:HashMap<String, DynamicSender> = HashMap::new();
+
+    let mock_sender = cluster_sender::ClusterSender::new_mock(Box::new(SimpleRedirector::new()));
+
+
+    mock_sender.do_send_to(&"SomeIp".to_string(), &TakeActionFailed::with_msg("My message"));
+    
+    let new_tracker = target.lock().unwrap();    
+    assert_eq!(
+        new_tracker.len(), 2,
+        "Messages sent are a total of 2"
+    );
+
+}
 
 
 
