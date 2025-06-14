@@ -1,13 +1,20 @@
 use actix::{Actor, Addr, Context, Handler, Message};
 use serde::{Serialize, Deserialize};
-
+use actix::AsyncContext;
 use crate::actors::registro_restaurantes::Registrar;
-
+use crate::actors::comensal::Comensal;
 use crate::deserial::event::Event;
 use crate::common::interfaz_externa::EventHandler;
 use crate::redirect::messages::AnycastMessage;
 use crate::redirect::redirect_actor::RedirectActor;
+use crate::wrappers::cluster_sender::ClusterSender;
+use crate::actors::comensal::InformarPedidosDisponibles;
+use crate::actors::comensal::Notificar;
+use crate::common::estado_del_pedido::EstadoDelPedido::EnPreparacion;
+use crate::common::estado_del_pedido::EstadoDelPedido::PagoRechazado;
+const MESSAGE_TIMEOUT:u64 = 1000;
 
+#[derive(Debug)]
 #[derive(Serialize, Deserialize)]
 struct Pedido {
     comensal: String,
@@ -19,25 +26,21 @@ pub struct Restaurante {
     address: String,
     ubicacion: (i32, i32),
     menu: Vec<i32>,
-    nodos_coordinadores: Vec<Addr<RedirectActor>>,
-    nodos_backup: Vec<Addr<RedirectActor>>,
-
-    pedidos: Vec<Pedido>
+    pedidos: Vec<Pedido>,
+    sender: ClusterSender
 }
 impl Restaurante {
     pub fn new(
         address: String,
         ubicacion: (i32, i32),
         menu: Vec<i32>,
-        nodos_coordinadores: Vec<Addr<RedirectActor>>,
-        nodos_backup: Vec<Addr<RedirectActor>>,
+        sender: ClusterSender
     ) -> Self {
         Self {
             address,
             ubicacion,
             menu,
-            nodos_coordinadores,
-            nodos_backup,
+            sender,
             pedidos: Vec::new()
         }
     }
@@ -67,25 +70,58 @@ impl Message for RestaurarEstado {
 }
 impl Handler<RestaurarEstado> for Restaurante {
     type Result = ();
-    fn handle(&mut self, _msg: RestaurarEstado, _ctx: &mut Context<Self>) {
-        // TODO
+    fn handle(&mut self, msg: RestaurarEstado, _ctx: &mut Context<Self>) {
+        if msg.pedidos.len() > 0{
+            println!("[Restaurante] Restaurando estado anterior...");
+            self.pedidos = msg.pedidos;
+        } else {
+            println!("[Restaurante] No hay estado para restaurar");
+        }
     }
 }
 
 #[derive(Serialize, Deserialize)]
-pub struct PedidosDisponibles {}
+pub struct PedidosDisponibles {
+    pub addr_comensal: String,
+}
 impl Message for PedidosDisponibles {
     type Result = ();
 }
 impl Handler<PedidosDisponibles> for Restaurante {
     type Result = ();
-    fn handle(&mut self, _msg: PedidosDisponibles, _ctx: &mut Context<Self>) {
-        // TODO
+    fn handle(&mut self, msg: PedidosDisponibles, _ctx: &mut Context<Self>) {
+        println!("[Restaurante] Informando pedidos disponibles");
+        self.sender.do_send_to(&msg.addr_comensal, &InformarPedidosDisponibles{menu: self.menu.clone()})
     }
 }
 
+
+#[derive(Serialize, Deserialize)]
+pub struct ProcesarPedido { }
+impl Message for ProcesarPedido {
+    type Result = ();
+}
+impl Handler<ProcesarPedido> for Restaurante {
+    type Result = ();
+    fn handle(&mut self, msg: ProcesarPedido, ctx: &mut Context<Self>) {
+        if !self.pedidos.is_empty() {
+            let pedido = self.pedidos.remove(0);
+            println!(
+                "[Restaurante] Procesando pedido: {:?}",
+                pedido
+            );
+
+            self.sender.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: EnPreparacion});
+
+            ctx.address().try_send(ProcesarPedido{}).unwrap();
+        }
+    }
+}
+
+
 #[derive(Serialize, Deserialize)]
 pub struct NuevoPedido {
+    pub comensal: String,
     pub monto: i32,
     pub ubicacion_comensal: (i32, i32),
 }
@@ -94,13 +130,26 @@ impl Message for NuevoPedido {
 }
 impl Handler<NuevoPedido> for Restaurante {
     type Result = ();
-    fn handle(&mut self, _msg: NuevoPedido, _ctx: &mut Context<Self>) {
-        // TODO
+    fn handle(&mut self, msg: NuevoPedido, ctx: &mut Context<Self>) {
+        let pedido = Pedido {
+            comensal: self.pedidos.len().to_string(),
+            monto: msg.monto,
+            ubicacion_comensal: msg.ubicacion_comensal,
+        };
+        println!("[Restaurante] Agregando nuevo pedido");
+        self.pedidos.push(pedido);
+        if self.pedidos.len() == 1 {
+            ctx.address().try_send(ProcesarPedido{}).unwrap();
+        }
     }
 }
 
 #[derive(Serialize, Deserialize)]
-pub struct AceptarPago {}
+pub struct AceptarPago {
+    comensal: String,
+    monto: i32,
+    ubicacion_comensal: (i32, i32),
+}
 impl Message for AceptarPago {
     type Result = ();
 }
@@ -112,14 +161,20 @@ impl Handler<AceptarPago> for Restaurante {
 }
 
 #[derive(Serialize, Deserialize)]
-pub struct RechazarPago {}
+pub struct RechazarPago {
+    comensal: String,
+    monto: i32,
+    ubicacion_comensal: (i32, i32),
+}
 impl Message for RechazarPago {
     type Result = ();
 }
 impl Handler<RechazarPago> for Restaurante {
     type Result = ();
-    fn handle(&mut self, _msg: RechazarPago, _ctx: &mut Context<Self>) {
-        // TODO
+    fn handle(&mut self, msg: RechazarPago, _ctx: &mut Context<Self>) {
+
+        //self.sender.do_send_to(&msg.comensal, &Notificar{nuevo_estado_del_pedido: PagoRechazado});
+    
     }
 }
 
