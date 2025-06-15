@@ -6,15 +6,24 @@ use serde::de::DeserializeOwned;
 
 use crate::redirect::messages::*;
 
-use crate::testing::direct_sender::DirectSender;
-use crate::deserial::event_sender::EventSender;
+use crate::testing::actor_tracker_redirector::ActorTrackerRedirector;
+use crate::testing::actor_builder::{DelegateRedirectorType, SyncDelegateRedirectorType, DEF_REDIRECTOR};
+
+
+use crate::testing::redirect::direct_sender::DirectSender;
+use crate::deserial::message_sender::*;
+use crate::deserial::event::Event;
+
+
+use std::any::type_name;
+
 
 pub type ExternalSenderType = DirectSender;
 
 
 pub struct DistributedClusterSender {
-    //addresses: Vec<String>,
-    //cluster: Addr<ClusterRedirectActor>,
+    internal_redirector: DelegateRedirectorType,
+    external_redirector: DelegateRedirectorType,
 }
 
 
@@ -24,51 +33,73 @@ impl DistributedClusterSender {
     pub fn from_spec(
             cluster_addresses: Vec<DistributedNodeSpec>
         )->Self{
-        DistributedClusterSender {}
+        DistributedClusterSender {
+            internal_redirector: DEF_REDIRECTOR(),
+            external_redirector: DEF_REDIRECTOR()
+        }
     }
     pub fn new(
             cluster_addresses: Vec<String>
         )->Self{
-        DistributedClusterSender {}
+        DistributedClusterSender {
+            internal_redirector: DEF_REDIRECTOR(),
+            external_redirector: DEF_REDIRECTOR()            
+        }
+    }
+
+    // Used on tests..
+    pub fn new_mock(internal_redirector: DelegateRedirectorType, external_redirector: DelegateRedirectorType)->Self{
+        DistributedClusterSender {
+            internal_redirector: internal_redirector,
+            external_redirector: external_redirector
+        }
     }
 
 
-    // Used on tests..
-    pub fn new_mock(
-        )->Self{
-        DistributedClusterSender {
-            //cluster : ClusterRedirectActor::new(cluster_addresses.clone()).start(),
-            //addresses: cluster_addresses
+    fn send_internal<T: Message + DeserializeOwned + Serialize,
+    K: Fn(SyncDelegateRedirectorType<'_>, Event)
+    >(&mut self, message:&T, action: K){
+        match serialize_message(message) {
+            Some(event)=>{
+                match self.internal_redirector.read() {
+                    Ok(redirector) =>(action)(redirector, event),
+                    _=>{
+                        println!("[Mock Cluster Sender] Failed acquire Internal Read lock");
+                    }
+                }
+            },
+            None=>{
+            }
+        }
+    }
+
+    fn track_message<K: Fn(SyncDelegateRedirectorType<'_>)>(&mut self, action: K){
+        match self.internal_redirector.read() {
+            Ok(redirector) =>(action)(redirector),
+            _=>{
+                println!("[Mock Cluster Sender] Failed acquire Internal Read lock");
+            }
         }
     }
 
 
 
-    pub fn do_send_all<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
 
-        let msg = AnycastMessage::from(message);
-        println!("MOCK DO SEND ALL {:?}", msg);
-        //self.cluster.do_send(BroadCastMessage::from(message));
+    pub fn do_send_all<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
+        self.send_internal(message, |redirector, event| redirector.do_send_all(event));
     }
 
     pub fn do_send_higher<T: Message + DeserializeOwned + Serialize>(&mut self, index: usize, message:&T){
-        //let mut msg = BroadCastMessage::from(message);
-        //msg.skipped = index;
-        let msg = AnycastMessage::from(message);
-        println!("MOCK DO SEND HIGHER {}, {:?}",index, msg);
-        //self.cluster.do_send(msg);
+        self.send_internal(message, |redirector, event| redirector.do_send_higher(index, event));
     }
 
     pub fn do_send_to<T: Message + DeserializeOwned + Serialize>(&mut self, index:usize, message:&T){
-        let msg = AnycastMessage::from(message);
-        println!("MOCK DO SEND TO {}, {:?}",index, msg);
-        //self.cluster.do_send(UnicastMessage::from(index, message));
+        self.send_internal(message, |redirector, event| redirector.do_send_to(index, event));
     }
 
 
     pub fn recovered(&mut self, index:usize){
-        println!("MOCK NOTIFIED RECOVER {}",index);
-        //self.cluster.do_send(RecoveredMessage{index});
+        self.track_message(|redirector| redirector.recovered(index));
     }
 
     pub fn get_index_of(&self, address: &String) -> Option<usize> {

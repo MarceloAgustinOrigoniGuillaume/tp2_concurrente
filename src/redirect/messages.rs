@@ -9,7 +9,7 @@ use serde::de::DeserializeOwned;
 use crate::deserial::event::Event;
 
 use crate::net::tcp_sender::MultiTcpSender;
-use crate::deserial::event_sender::EventSender;
+use crate::deserial::message_sender::MessageSender;
 
 pub async fn send_event(addr: String, event :&Event) -> bool{
     match MultiTcpSender::new(addr).await {
@@ -70,6 +70,10 @@ impl BroadCastMessage {
     pub fn to_event(&self) -> Event {
         Event::new(&self.kind, &self.payload)
     }
+
+    pub fn name_type() -> String {
+        type_name::<Self>().to_string()
+    }
 }
 
 #[derive(Message)]
@@ -99,6 +103,9 @@ impl UnicastMessage {
 
     pub fn to_event(&self) -> Event {
         Event::new(&self.kind, &self.payload)
+    }
+    pub fn name_type() -> String {
+        type_name::<Self>().to_string()
     }
 
 }
@@ -156,4 +163,7 @@ impl AnycastMessage {
         }
     }    
 
+    pub fn name_type() -> String {
+        type_name::<Self>().to_string()
+    }
 }

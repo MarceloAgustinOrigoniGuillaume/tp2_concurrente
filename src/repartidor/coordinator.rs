@@ -15,6 +15,7 @@ use crate::common::distributed_manager::DistributedManager;
 
 use crate::repartidor::messages::*;
 use crate::repartidor::sync_messages::*;
+use crate::common::signal_messages::*;
 
 
 
@@ -28,7 +29,7 @@ const TIMEOUT_MESSAGE:u64 = 300;
 
 const TIMEOUT_ELECTION:u64 = TIMEOUT_MESSAGE;
 
-const TIMEOUT_HEARTBEAT:u64 = DELAY_HEARBEAT+ TIMEOUT_MESSAGE;
+pub const TIMEOUT_HEARTBEAT:u64 = DELAY_HEARBEAT+ TIMEOUT_MESSAGE;
 
 const TIMEOUT_REGISTER:u64 = 2*TIMEOUT_MESSAGE;
 
@@ -312,6 +313,12 @@ impl Actor for DeliveryCoordinator {
     }
 }
 
+impl Handler<StartActor> for DeliveryCoordinator {
+    type Result = ();//ResponseActFuture<Self, ()>;
+    fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {        
+
+    }
+}
 
 
 

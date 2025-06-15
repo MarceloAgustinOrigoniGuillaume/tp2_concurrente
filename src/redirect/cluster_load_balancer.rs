@@ -3,7 +3,7 @@ use actix::prelude::*;
 use crate::configs::DistributedNodeSpec;
 use crate::redirect::messages::*;
 
-//use crate::deserial::event_sender::EventSender;
+//use crate::deserial::message_sender::MessageSender;
 
 
 pub struct ClusterNode {

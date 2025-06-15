@@ -5,7 +5,7 @@ use crate::deserial::event::Event;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::deserial::event_sender::EventSender;
+use crate::deserial::message_sender::MessageSender;
 
 use async_trait::async_trait;
 use crate::redirect::messages::AnycastMessage;
@@ -27,7 +27,7 @@ impl DirectSender {
 
 
 #[async_trait]
-impl EventSender for DirectSender {
+impl MessageSender for DirectSender {
     async fn send_event<'a>(&'a mut self, event: Event){
         let msg = AnycastMessage::from_event(&event);
         println!("ASYNC SEND EV GOT MSG ANY CAST? {:?}", msg);

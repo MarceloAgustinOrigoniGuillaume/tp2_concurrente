@@ -1,186 +1,325 @@
 //use pedidos_rust::json_compare;
 use actix::prelude::*;
+//use pedidos_rust::deserial::event::Event;
+
+
 
 use pedidos_rust::wrappers::cluster_sender;
-use pedidos_rust::repartidor::delivery::DeliveryActor;
-use pedidos_rust::repartidor::messages::*;
-
-use pedidos_rust::deserial::event::Event;
 use pedidos_rust::testing::distributed_cluster_sender::DistributedClusterSender;
+
+use pedidos_rust::configs::DistributedNodeSpec;
+use pedidos_rust::deserial::resolver::*;
+
 
 use pedidos_rust::testing::message_tracker::MessageTracker;
 use pedidos_rust::testing::actor_messages::*;
-use pedidos_rust::testing::message_validator::MessageValidator;
+use pedidos_rust::testing::actor_builder::*;
+use pedidos_rust::testing::shortcuts::*;
+//use pedidos_rust::testing::message_validator::MessageValidator;
 
-//use std::sync::{Arc, Mutex};
 
-#[test]
-fn simple_test_mock_class() {
-    let dist_sender = DistributedClusterSender::new_mock();
-    assert!(
-        dist_sender.addr_len() == 1,
-        "ADDR LEN == 3"
-    );
-}
+use pedidos_rust::repartidor::delivery::DeliveryActor;
+use pedidos_rust::repartidor::messages::*;
+use pedidos_rust::repartidor::coordinator::DeliveryCoordinator;
+use pedidos_rust::common::distributed_manager::DistributedManager;
+
+
+use std::sync::{Arc, Mutex};
 
 
 #[actix_rt::test]
-async fn unit_test_new_delivery_registration() {
+async fn test_builder_creation_single_actor_type() {
 
     let tracker = MessageTracker::new().start();
-    let cloned_tracker = tracker.clone();
 
-    let mock_sender = cluster_sender::ClusterSender::new_mock(
-            Box::new(
-                    move |event: Event| {
-                        cloned_tracker.do_send(EventMessage{event: event});
-                    }
-            )
-        );
+    let mut resolver = ResolverBuilder::new();
 
-    let address = "Paseo Colon".to_string();
-
-    let delivery = DeliveryActor::new(&address, (2, 2), mock_sender).start();
-
-    let state = DeliveryState::new(None);
+    resolver.add_message::<TakeActionFailed>();
     
+    let mut builder: ActorBuilder<DeliveryActor> = ActorBuilder::new(tracker.clone(), resolver);//
+
+    let names= vec!["DeliveryActor-1", "DeliveryActor-2"];
+
+    let actors = builder.create_actors(|index, name, redirector| {
+        let sender = cluster_sender::ClusterSender::new_mock(redirector);//cluster_sender::ClusterSender::new_mock(redirector);
+
+        let pos: i32 = index.try_into().unwrap();
+
+        DeliveryActor::new(&name, (pos, pos), sender).start()
+    }, &names).unwrap();
+
+    assert_eq!(
+        actors.len(), 2,
+        "Actors created were 2"
+    );
+
+    let validator = builder.get_messages().await;
+
+    assert_eq!(
+        validator.len(), 0,
+        "Messages sent were 0"
+    );
+
+}
+
+
+#[actix_rt::test]
+async fn test_builder_creation_with_closure_extensible_to_many_types() {
+    let tracker = MessageTracker::new().start();
+
+    let mut resolver = ResolverBuilder::new();
+    resolver.add_message::<TakeActionFailed>();
+
+    let mut builder: ActorBuilder<DeliveryActor> = ActorBuilder::new(tracker.clone(), resolver);//
+
+    let names= vec!["DeliveryActor-1", "DeliveryActor-2"];
+
+
+    let second_redirector:RedirectorType<DeliveryActor> = builder.clone_redirector();
+
+    let actors = builder.gen_actors(|index, name| {
+        let sender = cluster_sender::ClusterSender::new_mock(second_redirector.clone());//cluster_sender::ClusterSender::new_mock(redirector);
+
+        let pos: i32 = index.try_into().unwrap();
+
+        DeliveryActor::new(&name, (pos, pos), sender).start()
+    }, &names).unwrap();
+
+    assert_eq!(
+        actors.len(), 2,
+        "Actors created were 2"
+    );
+
+    let validator = builder.get_messages().await;
+
+    assert_eq!(
+        validator.len(), 0,
+        "Messages sent were 0"
+    );
+
+}
+
+
+#[actix_rt::test]
+async fn test_simple_delivery_initialization_tracks_messages() {
+
+    let tracker = MessageTracker::new().start();
+
+    let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
+    let deliveries= vec!["DeliveryActor-1", "DeliveryActor-2"];
+    let delivery_redirector = delivery_builder.clone_redirector();
+
+    let delivery_actors = delivery_builder.gen_actors(|index, name| {
+        let sender = cluster_sender::ClusterSender::new_mock(delivery_redirector.clone());
+        let pos: i32 = index.try_into().unwrap();
+        DeliveryActor::new(&name, (pos, pos), sender).start()
+    }, &deliveries).unwrap();
+
+    ActorBuilder::<DeliveryActor>::start_actors(&delivery_actors);
+
     // No es ideal.. se deberia hacer algun wait por alguna variable? con timeout
     tokio::time::sleep(std::time::Duration::from_millis(100)).await; 
-    delivery.send(PreviousDeliveryState::new(state.clone())).await;
 
-
-    let messages = MessageValidator::from((tracker.send(GetCheckpoint{}).await)
-                    .expect("Mailbox was not full, and you should be able to get the current messages"));
+    let validator = delivery_builder.get_messages().await;
     
-    let req = messages.get(0);
-    req.type_is::<RegisterDelivery>();
-    
-    if let Some(msg) = req.deserial::<RegisterDelivery>() {
-        assert_eq!(msg.address, address, "address is not right");
-        assert_eq!(msg.location, (2,2), "location is not right");
-    }
-
-    messages.get(1).type_is::<AskCurrentOrders>();
-
-    assert!(
-        messages.len() == 2,
-        "Messages sent are a total of 2"
+    assert_eq!(
+        validator.len(), 2,
+        "Messages sent were 2, since both deliveries inited"
     );
 
+    //delivery_actors[0].addr.send(PreviousState{}).await;
+    
 }
 
-
-
-
-
-/*
-
-// Version Con mutex... usando otra clase no el actor. 
 #[actix_rt::test]
-async fn unit_test_delivery_sends_register() {
+async fn test_simple_mock_send_message_to_actor() {
 
-    let tracker = Arc::new(Mutex::new(MessageTracker::new()));
+    let tracker = MessageTracker::new().start();
+
+    let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
+    let deliveries= vec!["DeliveryActor-1", "DeliveryActor-2"];
+    let delivery_redirector = delivery_builder.clone_redirector();
+
+    let delivery_actors = delivery_builder.gen_actors(|index, name| {
+        let sender = cluster_sender::ClusterSender::new_mock(delivery_redirector.clone());
+        let pos: i32 = index.try_into().unwrap();
+        DeliveryActor::new(&name, (pos, pos), sender).start()
+    }, &deliveries).unwrap();
+
+    ActorBuilder::<DeliveryActor>::start_actor(&delivery_actors[0]);
+    ActorBuilder::<DeliveryActor>::start_actor(&delivery_actors[1]);
+
+    // No es ideal.. se deberia hacer algun wait por alguna variable? con timeout
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await; 
+
+    let mut validator = delivery_builder.get_messages().await;
+    
+    assert_eq!(
+        validator.len(), 2,
+        "Messages sent were 2, since both deliveries inited"
+    );
+
+    validator.assert(0, |entry|{ // First message is Register!?
+        entry.type_is::<RegisterDelivery>();
+        
+        if let Some(msg) = entry.deserial::<RegisterDelivery>() {
+            assert_eq!(msg.address, deliveries[0], "address/name is not right");
+            assert_eq!(msg.location, (0,0), "location is not right");
+        }
+    });
+
+    validator.assert(1, |entry|{ // Second message is also Register!?
+        entry.type_is::<RegisterDelivery>();
+        
+        if let Some(msg) = entry.deserial::<RegisterDelivery>() {
+            assert_eq!(msg.address, deliveries[1], "address/name is not right");
+            assert_eq!(msg.location, (1,1), "location is not right");
+        }
+    });
 
 
-    let cloned_tracker = Arc::clone(&tracker);
-
-
-    let mock_sender = cluster_sender::ClusterSender::new_mock(
-            Box::new(
-                    move |event: Event| {
-                        println!("[MESSAGE TRACKING] New message of type {} :: data {}", event.event_type , event.data);
-                        let mut data = cloned_tracker.lock().unwrap();    
-                        data.push(event);
-                    }
-
-            )
-        );
-
-
-    let address = "Paseo Colon".to_string();
-
-    let delivery = DeliveryActor::new(&address, (2, 2), mock_sender).start();
+    let first_delivery = delivery_actors[0].addr.clone();
 
     let state = DeliveryState::new(None);
-    delivery.send(PreviousDeliveryState::new(state.clone())).await;
-    let new_tracker = tracker.lock().unwrap();    
-    assert!(
-        new_tracker.len() == 2,
-        "Messages sent are a total of 2"
+    first_delivery.send(PreviousDeliveryState::new(state.clone())).await;
+
+    validator = delivery_builder.get_messages().await;
+    
+    assert_eq!(
+        validator.len(), 1,
+        "Messages sent is 1, since only 1 new message was added, the ask for dispatch orders"
     );
 
-    assert!(
-        new_tracker.len() == 5,
-        "Messages sent are a total of 5"
+    validator.assert(0, |entry|{ // 2 == last message, is check for active orders?
+        entry.type_is::<AskCurrentOrders>();
+    });
+}
+
+
+
+
+#[actix_rt::test]
+async fn test_simple_coordinator_delivery_initialization() {
+
+    let tracker_deliveries = MessageTracker::new().start();
+    let tracker = MessageTracker::new().start();
+
+    let mut delivery_builder = get_simple_delivery_builder(tracker_deliveries.clone());    
+    let delivery_names= vec!["DeliveryActor-1"];
+    let delivery_redirector = delivery_builder.clone_redirector();
+
+    let mut coordinator_builder = get_simple_coordinator_builder(tracker.clone()); // Podria ser otro para separar mensajes.
+    let coordinator_names= vec!["CoordinatorDelivery-1"];
+    let coordinator_redirector = coordinator_builder.clone_redirector();
+
+
+    let deliveries = delivery_builder.gen_actors(|index, name| {
+        let sender = cluster_sender::ClusterSender::new_mock(delivery_redirector.clone());
+        let pos: i32 = index.try_into().unwrap();
+        DeliveryActor::new(&name, (pos, pos), sender).start()
+    }, &delivery_names).unwrap();
+
+    let coordinators = coordinator_builder.gen_actors(|index, name| {
+
+        // internal redirector for leader first, then a target for answering. 
+        let sender = DistributedClusterSender::new_mock(coordinator_redirector.clone(), delivery_redirector.clone());
+        let pos: i32 = index.try_into().unwrap();
+
+        DeliveryCoordinator::new(
+            DistributedManager::new(
+                &DistributedNodeSpec {
+                    ip: name.clone(),
+                    weight: index
+                }
+                , 
+                index,
+                sender
+            )
+        ).start()
+    }, &coordinator_names).unwrap();
+
+    ActorBuilder::<DeliveryActor>::start_actor(&deliveries[0]);
+    ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]);
+
+    // No es ideal.. se deberia hacer algun wait por alguna variable? con timeout
+    // Sleep de 1500 para tomar en cuenta el sleep inicial del coordinator
+    tokio::time::sleep(std::time::Duration::from_millis(2000)).await; 
+
+    let mut validator = coordinator_builder.get_messages().await;
+    
+    validator.show();
+    assert_eq!(
+        validator.len(), 2,
+        "Messages sent were 1, only Coordinator message should be tracked by this builder"
+    );
+}
+
+
+#[actix_rt::test]
+async fn test_simple_delivery_integration_with_coordinator_initialization() {
+
+    let tracker = MessageTracker::new().start();
+    let coord_tracker = MessageTracker::new().start();
+
+    let mut delivery_builder = get_simple_delivery_builder(tracker.clone());    
+    let delivery_names= vec!["DeliveryActor-1"];
+    let delivery_redirector = delivery_builder.clone_redirector();
+
+    let mut coordinator_builder = get_simple_coordinator_builder(coord_tracker.clone()); // Podria ser otro para separar mensajes.
+    let coordinator_names= vec!["CoordinatorDelivery-1"];
+    let coordinator_redirector = coordinator_builder.clone_redirector();
+
+
+    let deliveries = delivery_builder.gen_actors(|index, name| {
+        let sender = cluster_sender::ClusterSender::new_mock(delivery_redirector.clone());
+        let pos: i32 = index.try_into().unwrap();
+        DeliveryActor::new(&name, (pos, pos), sender).start()
+    }, &delivery_names).unwrap();
+
+
+    let coordinators = coordinator_builder.gen_actors(|index, name| {
+
+        // internal redirector for leader first, then a target for answering. 
+        let sender = DistributedClusterSender::new_mock(coordinator_redirector.clone(), delivery_redirector.clone());
+        let pos: i32 = index.try_into().unwrap();
+
+        DeliveryCoordinator::new(
+            DistributedManager::new(
+                &DistributedNodeSpec {
+                    ip: name.clone(),
+                    weight: index
+                }
+                , 
+                index,
+                sender
+            )
+        ).start()
+    }, &coordinator_names).unwrap();
+
+    ActorBuilder::<DeliveryActor>::start_actor(&deliveries[0]);
+    ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]);
+
+    // No es ideal.. se deberia hacer algun wait por alguna variable? con timeout
+    // Sleep de 1500 para tomar en cuenta el sleep inicial del coordinator
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await; 
+
+    let mut validator = delivery_builder.get_messages().await;
+    validator.show();
+    
+    assert_eq!(
+        validator.len(), 2,
+        "Messages sent were 2, since both deliveries inited"
     );
 
+    let first_delivery = deliveries[0].addr.clone();
 
-}
+    let state = DeliveryState::new(None);
+    first_delivery.send(PreviousDeliveryState::new(state.clone())).await;
 
-*/
-
-
-
-/*
-#[test]
-fn integration_simple_processing_few_games() {
-    let (res_languages, res_games) =
-        processing::process_files(&"./test_inputs/simple_output".to_string(), 1);
-    let out = processing::create_json_obj(&res_languages, &res_games);
-
-    let res =
-        json_compare::compare_json_to_files(&out, &"./test_outputs/simple_output.json".to_string());
-    assert!(
-        res.is_none(),
-        "Expected no differences between given and expected jsons, but differences were found."
+    validator = delivery_builder.get_messages().await;
+    
+    assert_eq!(
+        validator.len(), 1,
+        "Messages sent is 1, since only 1 new message was added, the ask for dispatch orders"
     );
 }
-
-#[test]
-fn integration_time_comparison() {
-    let (res_languages, res_games) =
-        processing::process_files(&"./test_inputs/small_run".to_string(), 2);
-    let out = processing::create_json_obj(&res_languages, &res_games);
-
-    let res =
-        json_compare::compare_json_to_files(&out, &"./test_outputs/small_run.json".to_string());
-    assert!(
-        res.is_none(),
-        "Expected no differences between given and expected jsons, but differences were found."
-    );
-}
-
-#[test]
-fn simple_integrity_comparison() {
-    let path_input = &"./test_inputs/simple_output".to_string();
-    let (res_languages, res_games) = processing::process_files(path_input, 1);
-    let (res_languages2, res_games2) = processing::process_files(path_input, 2);
-    let out = processing::create_json_obj(&res_languages, &res_games);
-    let out2 = processing::create_json_obj(&res_languages2, &res_games2);
-
-    let res = json_compare::compare_json_objs(&out, &out2);
-    assert!(
-        res.is_none(),
-        "Expected no differences between results given by 1/2 threads, but differences were found."
-    );
-}
-
-#[test]
-fn simple_lexicoordering_20_times() {
-    let path_input = &"./test_inputs/lexico_output".to_string();
-    let (res_languages, res_games) = processing::process_files(path_input, 1);
-    let out = processing::create_json_obj(&res_languages, &res_games);
-
-    for i in 0..20 {
-        let (res_languages2, res_games2) = processing::process_files(path_input, 2);
-        let out2 = processing::create_json_obj(&res_languages2, &res_games2);
-
-        let res = json_compare::compare_json_objs(&out, &out2);
-        assert!(
-            res.is_none(),
-            "Expected no differences between results given by 1/2 threads, but differences were found. at iter {}",
-            i + 1
-        );
-    }
-}
-*/
