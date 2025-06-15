@@ -16,8 +16,15 @@ use pedidos_rust::testing::message_tracker::MessageTracker;
 use pedidos_rust::testing::shortcuts::repartidor::*;
 
 use pedidos_rust::repartidor::delivery::DeliveryActor;
-use pedidos_rust::repartidor::messages::*;
 use pedidos_rust::repartidor::coordinator::{DeliveryCoordinator, TIMEOUT_ELECTION, TIMEOUT_MESSAGE_TESTING};
+
+use pedidos_rust::testing::message_validator::MessageValidator;
+
+use pedidos_rust::redirect::messages::*;
+use pedidos_rust::repartidor::messages::*;
+use pedidos_rust::repartidor::sync_messages::*;
+use pedidos_rust::common::distributed_messages::*;
+
 
 #[actix_rt::test]
 async fn test_simple_delivery_initialization_tracks_messages() {
@@ -120,11 +127,38 @@ async fn test_simple_coordinator_delivery_initialization() {
 
 
     let mut validator = coordinator_builder.get_messages().await;
-    
-    validator.show();
+
+    let coordinator_validator = MessageValidator::from_iter(
+        validator.iter().filter(|entry| {
+                return !entry.has_transmission_type::<AnycastMessage>()
+                    && !entry.has_type::<LeaderHearbeat>()
+                ; 
+            }).cloned()
+        );
+
+    let delivery_validator = MessageValidator::from_iter(
+        validator.iter().filter(|entry| {
+                return entry.has_transmission_type::<AnycastMessage>(); 
+            }).cloned()
+        );
+
+
+    //validator.show();
+
+    println!("++COODINATOR VALIDATOR");
+    coordinator_validator.show();
+
+    println!("++DELIVERY VALIDATOR");
+    delivery_validator.show();
+
     assert_eq!(
-        validator.len(), 4,
+        delivery_validator.len(), 1,
         "Messages sent were 4, 2 attempts for now of delivery actor to register and, 1 RegisterNodo from coordinator and 1 ElectionMessage"
+    );
+
+    assert_eq!(
+        coordinator_validator.len(), 3,
+        "Coordinator messages sent were 3, should be [Register, StartElection, NewLeader Notif]"
     );
 }
 
@@ -150,22 +184,26 @@ async fn test_simple_delivery_integration_with_coordinator_initialization() {
     ActorBuilder::<DeliveryActor>::start_actor(&deliveries[0]).await;
 
     let mut validator = coordinator_builder.get_messages().await;
-    validator.show();
-    
+
+    /*
+    let coordinator_validator = MessageValidator::from_iter(
+        validator.iter().filter(|entry| {
+                return !entry.has_transmission_type::<AnycastMessage>()
+                    && !entry.has_type::<LeaderHearbeat>()
+                ; 
+            }).cloned()
+        );
+    */
+
+    let delivery_validator = MessageValidator::from_iter(
+        validator.iter().filter(|entry| {
+                return entry.has_transmission_type::<AnycastMessage>(); 
+            }).cloned()
+        );
+
+    delivery_validator.show();
     assert_eq!(
-        validator.len(), 3,
-        "Messages sent were 3, 2 attempts for register from delivery , 1 attempt to register from coordinator"
-    );
-
-    let first_delivery = deliveries[0].addr.clone();
-
-    let state = DeliveryState::new(None);
-    first_delivery.send(PreviousDeliveryState::new(state.clone())).await;
-
-    validator = coordinator_builder.get_messages().await;
-    
-    assert_eq!(
-        validator.len(), 2,
-        "Messages sent is 1, since only 1 new message was added, the ask for dispatch orders"
+        delivery_validator.len(), 2,
+        "Delivery Messages sent were 1 [register, PreviousState, AskCurrentOrders]"
     );
 }

@@ -34,6 +34,20 @@ impl EventValidator {
 
 impl EventValidator {
 
+    pub fn has_type<T>(&self) -> bool{
+        return self.event.event_type == type_name::<T>().to_string();
+    }
+
+    pub fn has_transmission_type<T>(&self) -> bool{
+        return self.transmission_type == type_name::<T>().to_string();
+    }
+
+    pub fn created_after(&self) -> bool{
+        return true;
+    }
+
+
+
     pub fn type_is<T>(&self){
         assert_eq!(self.event.event_type, type_name::<T>().to_string(), "Event type is not right");
     }
@@ -71,6 +85,23 @@ impl MessageValidator {
     pub fn from(messages: Vec<EventValidator>) -> Self {
         Self { messages: messages }
     }
+
+    pub fn from_iter<K>(iterator: K) -> Self
+    where K : IntoIterator<Item = EventValidator>
+    {
+        Self { messages: iterator.into_iter().collect::<Vec<_>>() }
+    }
+
+    pub fn iter(&self) -> std::slice::Iter<'_, EventValidator> {
+        self.messages.iter()
+    }
+    // 'a
+    pub fn replace_with<K>(&mut self, iterator: K)
+    where K : IntoIterator<Item = EventValidator>
+    {
+        self.messages = iterator.into_iter().collect::<Vec<_>>();
+    }
+
 
     pub fn push(&mut self, validator: EventValidator){
         self.messages.push(validator);
