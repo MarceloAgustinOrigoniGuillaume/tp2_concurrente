@@ -22,18 +22,19 @@ impl Actor for MessageTracker {
     type Context = Context<Self>;
 }
 
-impl Handler<EventMessage> for MessageTracker {
+impl Handler<EventValidator> for MessageTracker {
     type Result = ();
 
-    fn handle(&mut self, msg: EventMessage, _ctx: &mut Self::Context) -> Self::Result {
-        println!("[MESSAGE TRACKING] New message of type {} :: data {}", msg.event.event_type , msg.event.data);
+    fn handle(&mut self, msg: EventValidator, _ctx: &mut Self::Context) -> Self::Result {
+        println!("[MESSAGE TRACKING] New message of type {:?}", msg);
         
-        self.messages.push(EventValidator::new(msg.event, msg.transmission_type));
+        self.messages.push(msg);
     }
 }
 
 
 
+/*
 impl Handler<TargetEventMessage> for MessageTracker {
     type Result = ();
 
@@ -43,6 +44,7 @@ impl Handler<TargetEventMessage> for MessageTracker {
         self.messages.push(EventValidator::new(msg.event, msg.target));
     }
 }
+*/
 
 
 

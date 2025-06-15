@@ -11,7 +11,7 @@ use crate::deserial::message_sender::*;
 use async_trait::async_trait;
 
 //use crate::testing::log_sender::LogSender;
-use crate::testing::actor_messages::TargetEventMessage;
+use crate::testing::actor_messages::EventValidator;
 use crate::testing::message_tracker::MessageTracker;
 
 //use std::sync::{Arc, Mutex};
@@ -34,13 +34,15 @@ impl DynamicSender {
 // For generic sending, without having AnycastMessage dependency.
 pub struct DelegateSender {
     target: String,
+    src: String,
     sender: DynamicSender,
 }
 
 impl DelegateSender {
-    pub fn new(target: String, sender: DynamicSender) -> Self {
+    pub fn new(sender: DynamicSender, src: String,target: String) -> Self {
         DelegateSender { 
             target: target,
+            src: src,
             sender: sender
         }                
     }
@@ -51,17 +53,18 @@ impl DelegateSender {
 impl MessageSender for DelegateSender {
     async fn send_event<'a>(&'a mut self, event: Event){
         self.sender.redirector.do_send_to_external(&self.target, event.clone());
-        (self.sender.tracker).send(TargetEventMessage {
-                target: self.target.clone(),
-                event: event.clone()
-            }).await;
+
+        (self.sender.tracker).send(EventValidator::new(
+                                        event, self.src.clone(),
+                                        EventValidator::name_target(&self.target)
+                                    )).await;
     }
 
     fn do_send_event(&mut self, event: Event){
         self.sender.redirector.do_send_to_external(&self.target, event.clone());
-        (self.sender.tracker).do_send(TargetEventMessage {
-                target: self.target.clone(),
-                event: event.clone()
-            });
+        (self.sender.tracker).do_send(EventValidator::new(
+                                        event, self.src.clone(),
+                                        EventValidator::name_target(&self.target)
+                                    ));
     }
 }

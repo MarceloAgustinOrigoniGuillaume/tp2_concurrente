@@ -79,9 +79,7 @@ impl<T> EventRedirector for ActorTrackerRedirector<T>
 where T: Actor {
     fn do_send_to_external(&self, target: &String, event: Event){
         println!("[Message Tracker Redirect] GOT DO SEND EXTERNAL {} Event Type:: {}", target, event.event_type);
-
-        //
-
+        
         match self.external_actors.get(target) {
             Some(redirector) => {
                 println!("[Message Tracker Redirect] GOT A REDIRECTOR");
@@ -95,10 +93,9 @@ where T: Actor {
     }
     fn do_send_any(&self, event: Event){
         println!("[Message Tracker Redirect] GOT DO SEND ANY Event Type:: {}", event.event_type);
-        self.target.do_send( EventMessage {
-            transmission_type: AnycastMessage::name_type(),
-            event:event
-        });
+        self.target.do_send( 
+            EventValidator::from::<AnycastMessage>(event, "src".to_string())
+        );
     }
 
 }
@@ -110,28 +107,26 @@ where T: Actor {
         println!("[Message Tracker Redirect] GOT DO SEND TO {} Event Type:: {}", index, event.event_type);
         //BroadCastMessage::name_type()
         
-        self.target.do_send( EventMessage {
-            transmission_type: UnicastMessage::name_type(),
-            event:event
-        });
+        self.target.do_send(
+            EventValidator::new(event, "src".to_string(), UnicastMessage::name_type(index))
+        );
     }
 
 
     fn do_send_all(&self, event: Event){
         println!("[Message Tracker Redirect] GOT DO SEND ALL Event Type:: {}", event.event_type);
-        self.target.do_send( EventMessage {
-            transmission_type: BroadCastMessage::name_type(),
-            event:event
-        });
+        self.target.do_send( 
+            EventValidator::from::<BroadCastMessage>(event, "src".to_string())
+        );
 
     }
 
     fn do_send_higher(&self, index: usize, event:Event){
         println!("[Message Tracker Redirect] GOT DO SEND HIGHER {} Event Type:: {}",index, event.event_type);
-        self.target.do_send( EventMessage {
-            transmission_type: BroadCastMessage::name_type(),
-            event:event
-        });
+
+        self.target.do_send(
+            EventValidator::new(event, "src".to_string(), BroadCastMessage::name_type(index))
+            );
     }
 
     

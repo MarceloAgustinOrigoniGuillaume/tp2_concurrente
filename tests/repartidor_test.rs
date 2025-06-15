@@ -130,7 +130,7 @@ async fn test_simple_coordinator_delivery_initialization() {
 
     let coordinator_validator = MessageValidator::from_iter(
         validator.iter().filter(|entry| {
-                return !entry.has_transmission_type::<AnycastMessage>()
+                return !entry.has_target::<AnycastMessage>()
                     && !entry.has_type::<LeaderHearbeat>()
                 ; 
             }).cloned()
@@ -138,7 +138,7 @@ async fn test_simple_coordinator_delivery_initialization() {
 
     let delivery_validator = MessageValidator::from_iter(
         validator.iter().filter(|entry| {
-                return entry.has_transmission_type::<AnycastMessage>(); 
+                return entry.has_target::<AnycastMessage>(); 
             }).cloned()
         );
 
@@ -188,7 +188,7 @@ async fn test_simple_delivery_integration_with_coordinator_initialization() {
     /*
     let coordinator_validator = MessageValidator::from_iter(
         validator.iter().filter(|entry| {
-                return !entry.has_transmission_type::<AnycastMessage>()
+                return !entry.has_target::<AnycastMessage>()
                     && !entry.has_type::<LeaderHearbeat>()
                 ; 
             }).cloned()
@@ -197,7 +197,7 @@ async fn test_simple_delivery_integration_with_coordinator_initialization() {
 
     let delivery_validator = MessageValidator::from_iter(
         validator.iter().filter(|entry| {
-                return entry.has_transmission_type::<AnycastMessage>(); 
+                return entry.has_target::<AnycastMessage>(); 
             }).cloned()
         );
 

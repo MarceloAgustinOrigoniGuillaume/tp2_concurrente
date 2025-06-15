@@ -42,6 +42,12 @@ pub struct RecoveredMessage {
     pub index: usize,
 }
 
+impl RecoveredMessage{
+    pub fn name_type(index: usize) -> String {
+        return format!("{}({})",type_name::<Self>(), index);
+    }    
+}
+
 #[derive(Message)]
 #[rtype(result = "()")]
 pub struct BroadCastMessage {
@@ -71,8 +77,8 @@ impl BroadCastMessage {
         Event::new(&self.kind, &self.payload)
     }
 
-    pub fn name_type() -> String {
-        type_name::<Self>().to_string()
+    pub fn name_type(index: usize) -> String {
+        return format!("{}({})",type_name::<Self>(), index);
     }
 }
 
@@ -104,8 +110,8 @@ impl UnicastMessage {
     pub fn to_event(&self) -> Event {
         Event::new(&self.kind, &self.payload)
     }
-    pub fn name_type() -> String {
-        type_name::<Self>().to_string()
+    pub fn name_type(index: usize) -> String {
+        return format!("{}({})",type_name::<Self>(), index);
     }
 
 }
@@ -162,8 +168,4 @@ impl AnycastMessage {
             payload: to_json_string(data).expect("Serializable should serialize without errors."),
         }
     }    
-
-    pub fn name_type() -> String {
-        type_name::<Self>().to_string()
-    }
 }
