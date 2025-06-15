@@ -14,6 +14,7 @@ use crate::redirect::{messages::AnycastMessage, redirect_actor::RedirectActor};
 
 use serde::{Serialize, Deserialize};
 use std::collections::HashMap;
+use crate::common::pedido::Pedido;
 
 // ACTOR: Mantener una copia del estado de los pedidos de los Restaurantes
 //        Asegurar que los pedidos tomados sean preparados dentro de un 
@@ -21,7 +22,7 @@ use std::collections::HashMap;
 pub struct NodoBackup {
     manager: DistributedManager,
     nodos_registro_restaurantes: ClusterSender,
-    backup: HashMap<String, Vec<(String, i32, (i32, i32))>>,
+    backup: HashMap<String, Vec<Pedido>>, // (String, i32, (i32, i32))
     should_do_initial_selection: bool,
     estado_restaurantes: HashMap<String, i32>
 }
@@ -98,6 +99,7 @@ impl Handler<RestaurarOInicializarEstado> for NodoBackup {
     fn handle(&mut self, msg: RestaurarOInicializarEstado, _ctx: &mut Context<Self>) {
         // Inicializar backup y estado_restaurantes si no existen
         let estado_restaurante = self.backup.entry(msg.restaurante.clone()).or_insert_with(Vec::new);
+
         self.estado_restaurantes.entry(msg.restaurante.clone()).or_insert(0);
 
         println!("[NodoBackup] Estado restaurado/inicializado para restaurante '{}': {:?}", msg.restaurante, estado_restaurante);
@@ -109,9 +111,12 @@ impl Handler<RestaurarOInicializarEstado> for NodoBackup {
         }
 
         // Enviar el estado al restaurante
-        let restaurar_estado_msg = RestaurarEstadoRestaurante { pedidos: estado_restaurante.clone() };
-        let restaurante_addr = RedirectActor::new_string(&msg.restaurante).start();
-        restaurante_addr.do_send(AnycastMessage::new("RestaurarEstado", &restaurar_estado_msg));
+        
+        let restaurar_estado_msg = RestaurarEstadoRestaurante { 
+                        pedidos: estado_restaurante.clone()//.into_iter().map(|itm| Pedido::new(itm)).collect::<Vec<_>>()
+                    };
+
+        self.manager.do_send_to_external(&msg.restaurante, &restaurar_estado_msg);
     }
 }
 
@@ -131,7 +136,7 @@ impl Handler<Guardar> for NodoBackup {
     fn handle(&mut self, msg: Guardar, _ctx: &mut Context<Self>) {
         println!("[NodoBackup] Guardado el pedido de {:?} por monto {} en ubicación {:?}", msg.comensal, msg.monto, msg.ubicacion);
         let pedido = self.backup.entry(msg.restaurante.clone()).or_insert_with(Vec::new);
-        pedido.push((msg.comensal.clone(), msg.monto, msg.ubicacion));
+        pedido.push(Pedido::new(msg.comensal.clone(), msg.monto, msg.ubicacion));
         // Replicar a otros nodos backup
         let replica = ReplicarPedido {
             restaurante: msg.restaurante.clone(),
@@ -171,7 +176,7 @@ impl Handler<Eliminar> for NodoBackup {
         } else if let Some(pedidos) = self.backup.get_mut(&msg.restaurante) {
             // Eliminar un pedido específico del comensal
             let tamanio_antes_de_eliminar = pedidos.len();
-            pedidos.retain(|(comensal, _, _)| comensal != &msg.comensal);
+            pedidos.retain(|pedido| pedido.comensal != msg.comensal);
             if pedidos.len() < tamanio_antes_de_eliminar {
                 println!("[NodoBackup] Pedido de {} eliminado del restaurante {}.", msg.comensal, msg.restaurante);
             } else {
@@ -215,9 +220,9 @@ impl Handler<ReplicarPedido> for NodoBackup {
     type Result = ();
     fn handle(&mut self, msg: ReplicarPedido, _ctx: &mut Context<Self>) {
         let pedido = self.backup.entry(msg.restaurante.clone()).or_insert_with(Vec::new);
-        if !pedido.iter().any(|(c, _, _)| c == &msg.comensal) {
+        if !pedido.iter().any(|pedido| pedido.comensal == msg.comensal) {
             let comensal = msg.comensal.clone();
-            pedido.push((msg.comensal, msg.monto, msg.ubicacion));
+            pedido.push(Pedido::new(msg.comensal, msg.monto, msg.ubicacion));
             println!("[NodoBackup] [Replica] Guardado el pedido de {} en {}", comensal, msg.restaurante);
         }
     }
@@ -228,7 +233,7 @@ impl Handler<ReplicarEliminacionDePedido> for NodoBackup {
     fn handle(&mut self, msg: ReplicarEliminacionDePedido, _ctx: &mut Context<Self>) {
         if let Some(pedidos) = self.backup.get_mut(&msg.restaurante) {
             let antes = pedidos.len();
-            pedidos.retain(|(comensal, _, _)| comensal != &msg.comensal);
+            pedidos.retain(|pedido| pedido.comensal != msg.comensal);
             if pedidos.len() < antes {
                 println!("[NodoBackup] [Replica] Pedido de {} eliminado en {}", msg.comensal, msg.restaurante);
             }
@@ -273,7 +278,7 @@ impl VerifyLeaderIsAliveBackup {
 #[rtype(result = "()")]
 pub struct RecibirEstadoBackup {
     pub leader: Option<String>,
-    pub backup: HashMap<String, Vec<(String, i32, (i32, i32))>>,
+    pub backup: HashMap<String, Vec<Pedido>>,
 }
 
 #[derive(Message, Serialize, Deserialize)]
@@ -441,14 +446,12 @@ impl Handler<CleanDeadRestaurants> for NodoBackup {
 
         for restaurante in restaurantes_caidos {
             if let Some(pedidos) = self.backup.get(&restaurante) {
-                for (comensal, _, _) in pedidos {
-                    
-                    // Notificar a comensales
+                for pedido in pedidos {
                     let notificar_msg = NotificarComensal {
                         nuevo_estado_del_pedido: EstadoDelPedido::Cancelado,
                     };
-                    let comensal_addr = RedirectActor::new_string(comensal).start();
-                    comensal_addr.do_send(AnycastMessage::new("Notificar", &notificar_msg));
+
+                    self.manager.do_send_to_external(&pedido.comensal, &notificar_msg);
                 }
             }
 

@@ -12,15 +12,12 @@ use crate::actors::comensal::InformarPedidosDisponibles;
 use crate::actors::comensal::Notificar;
 use crate::common::estado_del_pedido::EstadoDelPedido::EnPreparacion;
 use crate::common::estado_del_pedido::EstadoDelPedido::PagoRechazado;
+
+use crate::common::pedido::Pedido;
+
 const MESSAGE_TIMEOUT:u64 = 1000;
 
-#[derive(Debug)]
-#[derive(Serialize, Deserialize)]
-struct Pedido {
-    comensal: String,
-    monto: i32,
-    ubicacion_comensal: (i32, i32),
-}
+
 
 pub struct Restaurante {
     address: String,
@@ -63,8 +60,9 @@ impl Actor for Restaurante {
 
 #[derive(Serialize, Deserialize)]
 pub struct RestaurarEstado {
-    pub pedidos: Vec<(String, i32, (i32, i32))>
+    pub pedidos: Vec<Pedido>
 }
+
 impl Message for RestaurarEstado {
     type Result = ();
 }
