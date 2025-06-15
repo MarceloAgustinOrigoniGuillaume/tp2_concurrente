@@ -141,18 +141,24 @@ where T: Actor+ Handler<StartActor>
         }
     }
 
-
     pub fn gen_actors<F: Fn(usize, String)->Addr<T> >
         (&self, creator: F, names: &Vec<&str>) -> Result<Vec<NamedActor<T>>, bool>{
+            self.gen_actors_str(creator, 
+                &(names
+                .iter().map(|itm| itm.to_string())
+                .collect::<Vec<_>>())
+                )
+    }
+
+    pub fn gen_actors_str<F: Fn(usize, String)->Addr<T> >
+        (&self, creator: F, names: &Vec<String>) -> Result<Vec<NamedActor<T>>, bool>{
         match self.redirector.write() {
             Ok(mut register)=>{
 
                 let mut res:Vec<NamedActor<T>> = Vec::new();
 
                 for ind in 0..names.len() {
-                    let name = names[ind].to_string();
-
-
+                    let name = names[ind].clone();
 
                     let actor = NamedActor {
                         name: name.clone(),

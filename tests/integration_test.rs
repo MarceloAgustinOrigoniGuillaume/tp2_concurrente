@@ -14,7 +14,7 @@ use pedidos_rust::deserial::resolver::*;
 use pedidos_rust::testing::message_tracker::MessageTracker;
 use pedidos_rust::testing::actor_messages::*;
 use pedidos_rust::testing::actor_builder::*;
-use pedidos_rust::testing::shortcuts::*;
+use pedidos_rust::testing::shortcuts::repartidor::*;
 //use pedidos_rust::testing::message_validator::MessageValidator;
 
 
