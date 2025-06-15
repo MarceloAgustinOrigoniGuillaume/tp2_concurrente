@@ -24,6 +24,7 @@ async fn start_listeners(
     backups: Vec<DistributedNodeSpec>,
     registros_restaurantes: Vec<DistributedNodeSpec>,
     coordinators_delivery: Vec<DistributedNodeSpec>,
+    gateway: Vec<DistributedNodeSpec>,
 ) {
     println!("Backups AT INIT {:?}", backups);
     println!("Registros de restaurantes AT INIT {:?}", registros_restaurantes);
@@ -36,6 +37,7 @@ async fn start_listeners(
         ClusterSender::new(registros_restaurantes.clone()),
         ClusterSender::new(backups.clone()),
         ClusterSender::new(coordinators_delivery.clone()),
+        ClusterSender::new(gateway.clone()),
         ClusterSender::new(Vec::new())
     )
     .start();
@@ -71,7 +73,7 @@ async fn main() {
 
     match get_all_nodes(DEF_CONFIG_FILE.to_string()) {
         Ok(res) => {
-            start_listeners(address, location, res.0, res.1, res.2).await;
+            start_listeners(address, location, res.0, res.1, res.2, res.3).await;
         }
         Err(err) => {
             eprintln!("Error loading configs {}", err);

@@ -7,6 +7,7 @@ use serde::{Serialize, Deserialize};
 const KEY_DELIVERY_COORDINATORS: &str = "coordinator_delivery";
 const KEY_BACKUPS_COORDINATORS: &str = "backups_nodes";
 const KEY_REG_RESTUARANTES: &str = "registros_restaurantes";
+const KEY_GATEWAY_PAGO: &str = "gateway_pago";
 
 pub const DEF_CONFIG_FILE: &str = "./config.json";
 
@@ -81,15 +82,17 @@ pub fn get_register_restaurants_nodes(file: String) -> Result<Vec<DistributedNod
 
 
 
-pub fn get_all_nodes(file: String) -> Result<(Vec<DistributedNodeSpec>, Vec<DistributedNodeSpec>, Vec<DistributedNodeSpec>), String>{
+pub fn get_all_nodes(file: String) -> Result<(Vec<DistributedNodeSpec>, Vec<DistributedNodeSpec>, Vec<DistributedNodeSpec>, Vec<DistributedNodeSpec>), String>{
     get_configs(file, |config| {
         let backups = parse_delivery_coordinators(config.get(KEY_BACKUPS_COORDINATORS))?;
         let restaurantes = parse_delivery_coordinators(config.get(KEY_REG_RESTUARANTES))?;
         let deliveries = parse_delivery_coordinators(config.get(KEY_DELIVERY_COORDINATORS))?;
+        let gateway_pago = parse_delivery_coordinators(config.get(KEY_GATEWAY_PAGO))?;
 
         Ok(( backups 
         ,restaurantes
         ,deliveries
+        ,gateway_pago
         ))
     })
 }
