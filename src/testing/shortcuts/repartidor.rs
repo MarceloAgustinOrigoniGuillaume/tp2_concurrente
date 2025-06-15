@@ -61,7 +61,7 @@ pub fn generate_delivery_actors(
     let coordinator_redirector = builder_coordinators.clone_redirector();
 
     builder.gen_actors_str(|index, name| {
-        let sender = cluster_sender::ClusterSender::new_mock(coordinator_redirector.clone());
+        let sender = cluster_sender::ClusterSender::new_mock(&name, coordinator_redirector.clone());
         let pos: i32 = index.try_into().unwrap();
         DeliveryActor::new(&name, (pos, pos), sender).start()
     }, delivery_names)
@@ -154,7 +154,9 @@ pub fn generate_coordinator_delivery_actors(
 
     builder.gen_actors_str(|index, name| {
         // internal redirector for leader first, then a target for answering. 
-        let sender = DistributedClusterSender::new_mock(coordinator_redirector.clone(), delivery_redirector.clone());
+        let sender = DistributedClusterSender::new_mock(&name,
+                     coordinator_redirector.clone(), delivery_redirector.clone());
+        
         let pos: i32 = index.try_into().unwrap();
 
         DeliveryCoordinator::new(

@@ -41,7 +41,7 @@ async fn test_builder_creation_single_actor_type() {
     let names= vec!["DeliveryActor-1", "DeliveryActor-2"];
 
     let actors = builder.create_actors(|index, name, redirector| {
-        let sender = cluster_sender::ClusterSender::new_mock(redirector);//cluster_sender::ClusterSender::new_mock(redirector);
+        let sender = cluster_sender::ClusterSender::new_mock(&name,redirector);//cluster_sender::ClusterSender::new_mock(&name,redirector);
 
         let pos: i32 = index.try_into().unwrap();
 
@@ -78,7 +78,7 @@ async fn test_builder_creation_with_closure_extensible_to_many_types() {
     let second_redirector:RedirectorType<DeliveryActor> = builder.clone_redirector();
 
     let actors = builder.gen_actors(|index, name| {
-        let sender = cluster_sender::ClusterSender::new_mock(second_redirector.clone());//cluster_sender::ClusterSender::new_mock(redirector);
+        let sender = cluster_sender::ClusterSender::new_mock(&name,second_redirector.clone());//cluster_sender::ClusterSender::new_mock(&name,redirector);
 
         let pos: i32 = index.try_into().unwrap();
 
@@ -110,7 +110,7 @@ async fn test_simple_delivery_initialization_tracks_messages() {
     let delivery_redirector = delivery_builder.clone_redirector();
 
     let delivery_actors = delivery_builder.gen_actors(|index, name| {
-        let sender = cluster_sender::ClusterSender::new_mock(delivery_redirector.clone());
+        let sender = cluster_sender::ClusterSender::new_mock(&name,delivery_redirector.clone());
         let pos: i32 = index.try_into().unwrap();
         DeliveryActor::new(&name, (pos, pos), sender).start()
     }, &deliveries).unwrap();
@@ -138,7 +138,7 @@ async fn test_simple_mock_send_message_to_actor() {
     let delivery_redirector = delivery_builder.clone_redirector();
 
     let delivery_actors = delivery_builder.gen_actors(|index, name| {
-        let sender = cluster_sender::ClusterSender::new_mock(delivery_redirector.clone());
+        let sender = cluster_sender::ClusterSender::new_mock(&name,delivery_redirector.clone());
         let pos: i32 = index.try_into().unwrap();
         DeliveryActor::new(&name, (pos, pos), sender).start()
     }, &deliveries).unwrap();

@@ -34,13 +34,15 @@ fn to_json_string<T: Serialize>(val: &T) -> serde_json::Result<String> {
 pub type ExternalSenderType = DirectSender;
 
 pub struct ClusterSender {
+    name: String,
     redirector: DelegateRedirectorType
 }
 
 impl ClusterSender {
-    pub fn new_mock( redirector: DelegateRedirectorType)->Self{
+    pub fn new_mock(name: &String,redirector: DelegateRedirectorType)->Self{
         ClusterSender {
-            redirector: redirector
+            redirector: redirector,
+            name: name.clone()
             //cluster_balancer : ClusterLoadBalancer::new(cluster_addresses).start()
         }
     }
@@ -49,8 +51,8 @@ impl ClusterSender {
             cluster_addresses: Vec<DistributedNodeSpec>
         )->Self{
         ClusterSender {
-            redirector: DEF_REDIRECTOR()
-            //cluster_balancer : ClusterLoadBalancer::new(cluster_addresses).start()
+            redirector: DEF_REDIRECTOR(),
+            name: "".to_string()
         }
     }
 
@@ -95,5 +97,7 @@ impl ClusterSender {
         DirectSender::new()
     }
 
-
+    pub fn on_stop(&self, addr:&String){
+        println!("[CLUSTER SENDER] ACTOR WAS GRACEFULLY STOPPED? {}", addr);
+    }
 }

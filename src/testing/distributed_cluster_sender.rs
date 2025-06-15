@@ -22,6 +22,7 @@ pub type ExternalSenderType = DirectSender;
 
 
 pub struct DistributedClusterSender {
+    name: String,
     internal_redirector: DelegateRedirectorType,
     external_redirector: DelegateRedirectorType,
 }
@@ -35,7 +36,8 @@ impl DistributedClusterSender {
         )->Self{
         DistributedClusterSender {
             internal_redirector: DEF_REDIRECTOR(),
-            external_redirector: DEF_REDIRECTOR()
+            external_redirector: DEF_REDIRECTOR(),
+            name: "".to_string()
         }
     }
     pub fn new(
@@ -43,15 +45,17 @@ impl DistributedClusterSender {
         )->Self{
         DistributedClusterSender {
             internal_redirector: DEF_REDIRECTOR(),
-            external_redirector: DEF_REDIRECTOR()            
+            external_redirector: DEF_REDIRECTOR(),
+            name: "".to_string()
         }
     }
 
     // Used on tests..
-    pub fn new_mock(internal_redirector: DelegateRedirectorType, external_redirector: DelegateRedirectorType)->Self{
+    pub fn new_mock(name: &String, internal_redirector: DelegateRedirectorType, external_redirector: DelegateRedirectorType)->Self{
         DistributedClusterSender {
             internal_redirector: internal_redirector,
-            external_redirector: external_redirector
+            external_redirector: external_redirector,
+            name: name.clone()
         }
     }
 
@@ -123,7 +127,18 @@ impl DistributedClusterSender {
 
 
     pub fn do_send_to_external<T: Message + DeserializeOwned + Serialize>(&self, addr:&String, message:&T){
-        self.get_sender_for_addr(addr).do_send(message);
+        match serialize_message(message) {
+            Some(event)=>{
+                match self.external_redirector.read() {
+                    Ok(redirector) =>redirector.do_send_to_external(addr, event),
+                    _=>{
+                        println!("[Mock Cluster Sender] Failed acquire Read lock at DO SEND TO");
+                    }
+                }
+            },
+            None=>{
+            }
+        }
     }
 
 
@@ -132,4 +147,10 @@ impl DistributedClusterSender {
         DirectSender::new()//(addr.to_string())
         //TcpSender::new(addr.to_string())
     }
+
+
+    pub fn on_stop(&self, addr:&String){
+        println!("[DISTIRBUTED CLUSTER SENDER ] ACTOR WAS GRACEFULLY STOPPED? {}", addr);
+    }
+
 }

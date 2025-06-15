@@ -41,4 +41,9 @@ impl ClusterSender {
     }
 
 
+    pub fn on_stop(&self, addr:&String){
+        println!("ACTOR WAS GRACEFULLY STOPPED {}", addr);
+    }
+
+
 }
