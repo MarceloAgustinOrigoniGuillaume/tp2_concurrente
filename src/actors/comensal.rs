@@ -1,18 +1,12 @@
-use actix::{Actor, Addr, Context, Handler, Message};
+use actix::{Actor, Context, Handler, Message};
 use serde::{Serialize, Deserialize};
 use rand::seq::SliceRandom;
 use rand::thread_rng;
-
-use crate::actors::registro_restaurantes::RestaurantesCercanosA;
-use crate::actors::restaurante::NuevoPedido;
-use crate::actors::restaurante::PedidosDisponibles;
-
-use crate::common::estado_del_pedido::EstadoDelPedido;
-
-use crate::deserial::event::Event;
-
-use crate::redirect::messages::AnycastMessage;
+use crate::common::signal_messages::StartActor;
 use crate::wrappers::cluster_sender::ClusterSender;
+use crate::actors::registro_restaurantes::RestaurantesCercanosA;
+use crate::actors::restaurante::{NuevoPedido, PedidosDisponibles};
+use crate::common::estado_del_pedido::EstadoDelPedido;
 
 pub struct Comensal {
     address: String,
@@ -41,8 +35,10 @@ impl Comensal {
 }
 impl Actor for Comensal {
     type Context = Context<Self>;
-
-    fn started(&mut self, _ctx: &mut Self::Context) {
+}
+impl Handler<StartActor> for Comensal {
+    type Result = ();
+    fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {        
         self.registros_restaurantes.do_send_any(
                     RestaurantesCercanosA {
                         comensal: self.address.clone(),
@@ -52,42 +48,35 @@ impl Actor for Comensal {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")]
 pub struct InformarRestaurantesCercanosA {
     pub restaurantes_cercanos: Vec<String>,
-}
-impl Message for InformarRestaurantesCercanosA {
-    type Result = ();
 }
 impl Handler<InformarRestaurantesCercanosA> for Comensal {
     type Result = ();
     fn handle(&mut self, msg: InformarRestaurantesCercanosA, _ctx: &mut Context<Self>) {
-        println!(
-            "[Comensal] Los restaurantes cercanos son: {:?}",
-            msg.restaurantes_cercanos
-        );
-
         if let Some(restaurante_elegido) = msg.restaurantes_cercanos.choose(&mut thread_rng()) {
+            println!("[Comensal] Los restaurantes cercanos son: {:?}, el comensal eligio: {:?}", msg.restaurantes_cercanos, restaurante_elegido);
             self.restaurante_elegido = Some(restaurante_elegido.clone());
-
             self.sender_by_ip.do_send_to(&restaurante_elegido, 
                         &PedidosDisponibles {addr_comensal: self.address.clone()});
+        } else {
+            println!("[Comensal] No hay restaurantes");
         }
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")]
 pub struct InformarPedidosDisponibles {
     pub menu: Vec<i32>,
-}
-impl Message for InformarPedidosDisponibles {
-    type Result = ();
 }
 impl Handler<InformarPedidosDisponibles> for Comensal {
     type Result = ();
     fn handle(&mut self, msg: InformarPedidosDisponibles, _ctx: &mut Context<Self>) {
-        println!("[Comensal] El menu disponible es: {:?}", msg.menu);
         if let Some(monto) = msg.menu.choose(&mut thread_rng()) {
+            println!("[Comensal] El menu disponible es: {:?}, el comensal eligio: {:?}", msg.menu, monto);
             if let Some(ref restaurante_elegido) = self.restaurante_elegido {
 
                 self.sender_by_ip.do_send_to(&restaurante_elegido,
@@ -97,17 +86,19 @@ impl Handler<InformarPedidosDisponibles> for Comensal {
                         ubicacion_comensal: self.ubicacion,
                     }
                     );                
+            } else {
+                panic!("[Error:Unreachable] Si el comensal eligio algo del menu tendria que haber elegido un restaurante");
             }
+        } else {
+            println!("[Comensal] El menu del restaurante elegido esta vacio");
         }
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")]
 pub struct Notificar {
     pub nuevo_estado_del_pedido: EstadoDelPedido,
-}
-impl Message for Notificar {
-    type Result = ();
 }
 impl Handler<Notificar> for Comensal {
     type Result = ();

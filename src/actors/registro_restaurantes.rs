@@ -1,24 +1,25 @@
-use actix::{Actor, Addr, Context, Handler, Message};
+use actix::{Actor, Context, Handler, Message};
 use serde::{Serialize, Deserialize};
 use std::collections::HashMap;
-
-use crate::actors::comensal::InformarRestaurantesCercanosA;
-
-
-use crate::deserial::event::Event;
-
-use crate::redirect::messages::AnycastMessage;
+use crate::common::signal_messages::StartActor;
 use crate::wrappers::distributed_cluster_sender::DistributedClusterSender;
 use crate::wrappers::cluster_sender::ClusterSender;
+use crate::actors::comensal::InformarRestaurantesCercanosA;
 
 pub struct RegistroRestaurantes {
+    address: String,
     nodos_registros: DistributedClusterSender,
     sender_by_ip: ClusterSender,
     restaurantes: HashMap<String, (i32, i32)>,
 }
 impl RegistroRestaurantes {
-    pub fn new(nodos_registros: DistributedClusterSender, sender_by_ip: ClusterSender) -> Self {
+    pub fn new(
+        address: String,
+        nodos_registros: DistributedClusterSender,
+        sender_by_ip: ClusterSender
+    ) -> Self {
         Self {
+            address,
             nodos_registros,
             restaurantes: HashMap::new(),
             sender_by_ip: sender_by_ip
@@ -29,13 +30,61 @@ impl Actor for RegistroRestaurantes {
     type Context = Context<Self>;
 }
 
-#[derive(Message,Serialize, Deserialize)]
+impl Handler<StartActor> for RegistroRestaurantes {
+    type Result = ();
+    fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {
+        self.nodos_registros.do_send_all(
+                    &RestaurarOInicializarEstado {
+                        nodo_registro: self.address.clone()
+                    }
+            );
+    }
+}
+
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")]
+pub struct RestaurarOInicializarEstado {
+    pub nodo_registro: String
+}
+impl Handler<RestaurarOInicializarEstado> for RegistroRestaurantes {
+    type Result = ();
+    fn handle(&mut self, msg: RestaurarOInicializarEstado, _ctx: &mut Context<Self>) {
+        self.sender_by_ip.do_send_to(&msg.nodo_registro, 
+            &RestaurarEstado {
+                restaurantes: self.restaurantes.clone().into_iter().collect()
+            });
+    }
+}
+
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")]
+pub struct RestaurarEstado {
+    pub restaurantes: Vec<(String, (i32, i32))>
+}
+impl Handler<RestaurarEstado> for RegistroRestaurantes {
+    type Result = ();
+    fn handle(&mut self, msg: RestaurarEstado, _ctx: &mut Context<Self>) {
+        let n_registros = self.restaurantes.len();
+        for (restaurante, ubicacion) in msg.restaurantes {
+            self.restaurantes.entry(restaurante).or_insert(ubicacion);
+        }
+        if (self.restaurantes.len() > n_registros) {
+            println!(
+                "[RegistroRestaurantes] Se restauro el registro de restaurantes a: {:?}",
+                self.restaurantes
+            );
+        } else {
+            println!("[RegistroRestaurantes] No hay registros de restaurantes para recuperar.");
+        }
+    }
+}
+
+#[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct Registrar {
     pub restaurante: String,
     pub ubicacion: (i32, i32),
 }
-
 impl Handler<Registrar> for RegistroRestaurantes {
     type Result = ();
 
@@ -60,12 +109,10 @@ impl Handler<Registrar> for RegistroRestaurantes {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")]
 pub struct Eliminar {
     pub restaurante: String,
-}
-impl Message for Eliminar {
-    type Result = ();
 }
 impl Handler<Eliminar> for RegistroRestaurantes {
     type Result = ();
@@ -90,13 +137,11 @@ impl Handler<Eliminar> for RegistroRestaurantes {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Message, Serialize, Deserialize)]
+#[rtype(result = "()")]
 pub struct RestaurantesCercanosA {
     pub comensal: String,
     pub ubicacion: (i32, i32),
-}
-impl Message for RestaurantesCercanosA {
-    type Result = ();
 }
 impl Handler<RestaurantesCercanosA> for RegistroRestaurantes {
     type Result = ();
@@ -107,7 +152,6 @@ impl Handler<RestaurantesCercanosA> for RegistroRestaurantes {
             msg.comensal
         );
         let restaurantes_cercanos: Vec<String> = self.restaurantes.keys().cloned().collect();
-
 
         self.sender_by_ip.do_send_to(&msg.comensal, 
             &InformarRestaurantesCercanosA {

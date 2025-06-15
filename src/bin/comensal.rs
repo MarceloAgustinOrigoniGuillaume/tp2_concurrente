@@ -1,43 +1,11 @@
 use std::env;
 use actix::Actor;
-use pedidos_rust::actors::comensal::*;
-use pedidos_rust::actors::restaurante::*;
-use pedidos_rust::redirect::redirect_actor::RedirectActor;
-
-use pedidos_rust::configs::*;
-
+use pedidos_rust::actors::comensal::{Comensal, InformarRestaurantesCercanosA, InformarPedidosDisponibles, Notificar};
+use pedidos_rust::common::signal_messages::StartActor;
+use pedidos_rust::configs::{DEF_CONFIG_FILE, get_register_restaurants_nodes, DistributedNodeSpec};
 use pedidos_rust::net::tcp_listener::MessageListener;
 use pedidos_rust::deserial::resolver::ResolverBuilder;
 use pedidos_rust::wrappers::cluster_sender::ClusterSender;
-
-
-async fn start_listeners(address: String, ubicacion: (i32, i32),
-    registros_restaurantes: Vec<DistributedNodeSpec>,
-    ){
-
-    let main_actor = Comensal::new(address.clone(), ubicacion, 
-        ClusterSender::new(registros_restaurantes),
-        ClusterSender::new(Vec::new())
-        ).start();
-
-    let mut resolver = ResolverBuilder::new();
-
-    resolver.add_message::<InformarRestaurantesCercanosA>();
-    resolver.add_message::<InformarPedidosDisponibles>();
-    resolver.add_message::<Notificar>();
-
-
-
-    let listener = MessageListener::with_string(main_actor, &resolver, address);
-
-
-    listener.listen_tcp().await;
-}
-
-
-
-
-
 
 // cargo run --bin comensal -- 127.0.0.1:50000 0 0
 #[actix::main]
@@ -52,20 +20,36 @@ async fn main() {
     let y = args[3].parse::<i32>().expect("y should be a number");
     let ubicacion = (x, y);
 
-
     match get_register_restaurants_nodes(DEF_CONFIG_FILE.to_string()) {
-
         Ok(nodes)=>{
             start_listeners(address,ubicacion, nodes).await;
         },
-
         Err(err)=>{
             eprintln!("Error loading configs {}", err);
             std::process::exit(1);
         }
-
     }
-    //start_interfaz(address, ubicacion).await;
+}
+
+async fn start_listeners(address: String, ubicacion: (i32, i32),
+    registros_restaurantes: Vec<DistributedNodeSpec>,
+    ){
+
+    let main_actor = Comensal::new(address.clone(), ubicacion, 
+        ClusterSender::new(registros_restaurantes),
+        ClusterSender::new(Vec::new())
+        ).start();
+    main_actor.do_send(StartActor);
+
+    let mut resolver = ResolverBuilder::new();
+
+    resolver.add_message::<InformarRestaurantesCercanosA>();
+    resolver.add_message::<InformarPedidosDisponibles>();
+    resolver.add_message::<Notificar>();
+
+    let listener = MessageListener::with_string(main_actor, &resolver, address);
+
+    listener.listen_tcp().await;
 }
 
 /*
