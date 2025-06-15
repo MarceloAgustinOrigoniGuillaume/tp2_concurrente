@@ -39,7 +39,7 @@ async fn start_listeners(address: String, ubicacion: (i32, i32),
         ClusterSender::new(registros_restaurantes),
         ClusterSender::new(Vec::new())
         ).start();
-    main_actor.do_send(StartActor);
+    main_actor.do_send(StartActor { testing: true });
 
     let mut resolver = ResolverBuilder::new();
 
