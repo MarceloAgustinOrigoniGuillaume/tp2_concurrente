@@ -36,22 +36,21 @@ async fn start_listeners(
         ClusterSender::new(registros_restaurantes.clone()),
         ClusterSender::new(backups.clone()),
         ClusterSender::new(coordinators_delivery.clone()),
+        ClusterSender::new(Vec::new())
     )
     .start();
 
     let mut resolver = ResolverBuilder::new();
 
     resolver.add_message::<RestaurarEstado>();
-    resolver.add_message::<Guardar>();
-    resolver.add_message::<EliminarNodoBackup>();
+    //resolver.add_message::<Guardar>();
+    //resolver.add_message::<EliminarNodoBackup>();
 
     resolver.add_message::<PedidosDisponibles>();
     resolver.add_message::<NuevoPedido>();
     resolver.add_message::<ProcesarPedido>();
     resolver.add_message::<AceptarPago>();
     resolver.add_message::<RechazarPago>();
-
-    resolver.add_message::<DeliveryAliveCheck>();
 
     let listener = MessageListener::with_string(main_actor, &resolver, address);
 

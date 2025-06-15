@@ -24,20 +24,29 @@ pub struct Restaurante {
     ubicacion: (i32, i32),
     menu: Vec<i32>,
     pedidos: Vec<Pedido>,
-    sender: ClusterSender
+    sender_registros_restaurantes: ClusterSender,
+    sender_backups: ClusterSender,
+    sender_coordinators_delivery: ClusterSender,
+    sender_by_ip: ClusterSender,
 }
 impl Restaurante {
     pub fn new(
         address: String,
         ubicacion: (i32, i32),
         menu: Vec<i32>,
-        sender: ClusterSender
+        sender_registros_restaurantes: ClusterSender,
+        sender_backups: ClusterSender,
+        sender_coordinators_delivery: ClusterSender,
+        sender_by_ip: ClusterSender,
     ) -> Self {
         Self {
             address,
             ubicacion,
             menu,
-            sender,
+            sender_registros_restaurantes: sender_registros_restaurantes,
+            sender_backups: sender_backups,
+            sender_coordinators_delivery: sender_coordinators_delivery,
+            sender_by_ip: sender_by_ip,
             pedidos: Vec::new()
         }
     }
@@ -89,7 +98,7 @@ impl Handler<PedidosDisponibles> for Restaurante {
     type Result = ();
     fn handle(&mut self, msg: PedidosDisponibles, _ctx: &mut Context<Self>) {
         println!("[Restaurante] Informando pedidos disponibles");
-        self.sender.do_send_to(&msg.addr_comensal, &InformarPedidosDisponibles{menu: self.menu.clone()})
+        self.sender_by_ip.do_send_to(&msg.addr_comensal, &InformarPedidosDisponibles{menu: self.menu.clone()})
     }
 }
 
@@ -109,7 +118,7 @@ impl Handler<ProcesarPedido> for Restaurante {
                 pedido
             );
 
-            self.sender.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: EnPreparacion});
+            self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: EnPreparacion});
 
             ctx.address().try_send(ProcesarPedido{}).unwrap();
         }
