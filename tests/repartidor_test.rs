@@ -153,12 +153,12 @@ async fn test_simple_coordinator_delivery_initialization() {
 
     assert_eq!(
         delivery_validator.len(), 1,
-        "Messages sent were 4, 2 attempts for now of delivery actor to register and, 1 RegisterNodo from coordinator and 1 ElectionMessage"
+        "Messages sent were 1 , [Register]"
     );
 
     assert_eq!(
-        coordinator_validator.len(), 3,
-        "Coordinator messages sent were 3, should be [Register, StartElection, NewLeader Notif]"
+        coordinator_validator.len(), 4,
+        "Coordinator messages sent were 4, should be [Register, StartElection, NewLeader Notif, NewDelivery]"
     );
 }
 

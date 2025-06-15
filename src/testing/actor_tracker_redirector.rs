@@ -14,6 +14,9 @@ use crate::redirect::messages::*;
 
 use crate::deserial::resolver::*;
 
+use rand::thread_rng;
+use rand::prelude::SliceRandom;
+
 
 
 use crate::testing::message_tracker::MessageTracker;
@@ -27,7 +30,8 @@ use crate::testing::actor_messages::*;
 
 pub struct ActorTrackerRedirector<T: Actor>{
     target: Addr<MessageTracker>,
-    external_actors: HashMap<String, Addr<T>>,
+    targets: HashMap<String, Addr<T>>,
+    addresses: Vec<String>,
     resolver: ResolverBuilder<T>,
 }
 
@@ -38,33 +42,85 @@ where T: Actor
     pub fn new(target: Addr<MessageTracker>) -> Self {
         ActorTrackerRedirector { 
             target: target,
-            external_actors: HashMap::new(),
-            resolver: ResolverBuilder::new()
+            targets: HashMap::new(),
+            resolver: ResolverBuilder::new(),
+            addresses: Vec::new(),
         }                
     }
 
     pub fn with(target: Addr<MessageTracker>, resolver: ResolverBuilder<T>) -> Self {
         ActorTrackerRedirector { 
             target: target,
-            external_actors: HashMap::new(),
-            resolver: resolver
+            targets: HashMap::new(),
+            resolver: resolver,
+            addresses: Vec::new(),
         }                
     }
 
 
     pub fn add_external(&mut self, key: String, target: Addr<T>){
-        self.external_actors.insert(key, target);
+        if self.targets.insert(key.clone(), target).is_none() {
+            self.addresses.push(key);            
+        }
     }
 
-    fn send_to_target(&self, target: &Addr<T>, event: Event){
+    fn send_to_target(&self, target: &Addr<T>, event: &Event){
         match self.resolver.resolve(event.event_type.clone()) {
 
             Some(handler)=>{
-                handler(target.clone(), event.data);
+                handler(target.clone(), event.data.clone());
             },
             None => println!("[Message Tracker Redirect] Received not supported event {:?}", event.event_type)
         }        
     }
+
+    fn with_target_from<K: Fn(&Addr<T>)>(&self,target: &String, action: K) {
+        match self.targets.get(target) {
+            Some(redirector) => {
+                action(redirector);
+            },
+            None => {
+                println!("[Message Tracker Redirect] Undefined redirector for {} ", target);
+            }
+        }
+    }
+
+    fn send_to_any(&self, event: &Event){
+        if let Some(target) = self.addresses.choose(&mut thread_rng()) {
+
+            self.with_target_from(&target, |redirector| {
+                    println!("[Message Tracker Redirect] SEND TO ANY {}", target);
+                    self.send_to_target(redirector, event)
+            });
+        }
+    }
+
+    fn send_to_index(&self,index:usize, event: &Event){
+
+        if (index < self.addresses.len()) {
+            println!("[MessageTracker Redirect] Invalid index for redirect {}", index);
+            return;
+        }
+
+        self.with_target_from(&self.addresses[index], |redirector| {
+                println!("[Message Tracker Redirect] SEND TO INDEX {}", index);
+                self.send_to_target(redirector, event)
+        });
+    }
+
+
+    fn send_to_all(&self,index:usize, event: &Event){
+
+        for target in self.addresses.iter().skip(index) {
+            self.with_target_from(target, |redirector| {
+                    println!("[Message Tracker Redirect] SEND TO INDEX {}", target);
+                    self.send_to_target(redirector, event)
+            });
+
+        }
+    }
+
+
 
 }
 
@@ -79,20 +135,14 @@ impl<T> EventRedirector for ActorTrackerRedirector<T>
 where T: Actor {
     fn do_send_to_external(&self, target: &String, event: Event){
         println!("[Message Tracker Redirect] GOT DO SEND EXTERNAL {} Event Type:: {}", target, event.event_type);
-        
-        match self.external_actors.get(target) {
-            Some(redirector) => {
-                println!("[Message Tracker Redirect] GOT A REDIRECTOR");
-                self.send_to_target(redirector, event);
-            },
-            None => {
-                println!("[Message Tracker Redirect] Undefined redirector for {} ", target);
-            }
-        }
-
+        self.with_target_from(target, |redirector| {
+                println!("[Message Tracker Redirect] SEND TO EXTERNAL {}", target);
+                self.send_to_target(redirector, &event);            
+        });
     }
     fn do_send_any(&self, event: Event){
         println!("[Message Tracker Redirect] GOT DO SEND ANY Event Type:: {}", event.event_type);
+        self.send_to_any(&event);
         self.target.do_send( 
             EventValidator::from::<AnycastMessage>(event, "src".to_string())
         );
@@ -106,6 +156,7 @@ where T: Actor {
     fn do_send_to(&self, index:usize, event:Event){
         println!("[Message Tracker Redirect] GOT DO SEND TO {} Event Type:: {}", index, event.event_type);
         //BroadCastMessage::name_type()
+        self.send_to_index(index, &event);
         
         self.target.do_send(
             EventValidator::new(event, "src".to_string(), UnicastMessage::name_type(index))
@@ -115,6 +166,8 @@ where T: Actor {
 
     fn do_send_all(&self, event: Event){
         println!("[Message Tracker Redirect] GOT DO SEND ALL Event Type:: {}", event.event_type);
+        self.send_to_all(0, &event);
+
         self.target.do_send( 
             EventValidator::from::<BroadCastMessage>(event, "src".to_string())
         );
@@ -123,7 +176,7 @@ where T: Actor {
 
     fn do_send_higher(&self, index: usize, event:Event){
         println!("[Message Tracker Redirect] GOT DO SEND HIGHER {} Event Type:: {}",index, event.event_type);
-
+        self.send_to_all(index, &event);
         self.target.do_send(
             EventValidator::new(event, "src".to_string(), BroadCastMessage::name_type(index))
             );
@@ -136,16 +189,16 @@ where T: Actor {
 
     fn get_index_of(&self, address: &String) -> Option<usize>{
         println!("[Message Tracker Redirect] GET INDEX OF {}", address);        
-        None
+        self.addresses.iter().position(|adr| adr == address)
     }
 
     fn get_addr_of(&self, index: usize) -> String {
         println!("[Message Tracker Redirect] GET ADDR OF {}", index);        
-        "".to_string()
+        self.addresses[index].clone()
     }
 
     fn addr_len(&self) -> usize {
         println!("[Message Tracker Redirect] GET ADDR LEN");        
-        0
+        self.addresses.len()
     }
 }
