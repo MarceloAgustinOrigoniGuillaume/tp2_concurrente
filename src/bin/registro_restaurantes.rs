@@ -6,7 +6,6 @@ use pedidos_rust::actors::registro_restaurantes::*;
 use pedidos_rust::common::interfaz_externa::InterfazExterna;
 use pedidos_rust::redirect::redirect_actor::RedirectActor;
 
-
 use pedidos_rust::net::tcp_listener::MessageListener;
 use pedidos_rust::deserial::resolver::ResolverBuilder;
 

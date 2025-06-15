@@ -75,7 +75,7 @@ impl Handler<InformarRestaurantesCercanosA> for Comensal {
             let restaurante = RedirectActor::new_string(restaurante_elegido).start();
             restaurante.do_send(AnycastMessage::new(
                 "PedidosDisponibles",
-                &PedidosDisponibles {},
+                &PedidosDisponibles {addr_comensal: self.address.clone()},
             ));
         }
     }
@@ -98,6 +98,7 @@ impl Handler<InformarPedidosDisponibles> for Comensal {
                 restaurante.do_send(AnycastMessage::new(
                     "NuevoPedido",
                     &NuevoPedido {
+                        comensal: self.address.clone(),
                         monto: *monto,
                         ubicacion_comensal: self.ubicacion,
                     },
