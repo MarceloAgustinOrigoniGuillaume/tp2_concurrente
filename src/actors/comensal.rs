@@ -12,7 +12,7 @@ pub struct Comensal {
     address: String,
     ubicacion: (i32, i32),
     registros_restaurantes: ClusterSender,
-    sender_by_ip: ClusterSender,
+    restaurante: ClusterSender,
     estado_del_pedido: Option<EstadoDelPedido>,
     restaurante_elegido: Option<String>,
 }
@@ -21,13 +21,13 @@ impl Comensal {
         address: String,
         ubicacion: (i32, i32),
         registros_restaurantes: ClusterSender,
-        sender_by_ip: ClusterSender,
+        restaurante: ClusterSender,
     ) -> Self {
         Self {
             address,
             ubicacion,
             registros_restaurantes,
-            sender_by_ip,
+            restaurante,
             estado_del_pedido: None,
             restaurante_elegido: None,
         }
@@ -59,7 +59,7 @@ impl Handler<InformarRestaurantesCercanosA> for Comensal {
         if let Some(restaurante_elegido) = msg.restaurantes_cercanos.choose(&mut thread_rng()) {
             println!("[Comensal] Los restaurantes cercanos son: {:?}, el comensal eligio: {:?}", msg.restaurantes_cercanos, restaurante_elegido);
             self.restaurante_elegido = Some(restaurante_elegido.clone());
-            self.sender_by_ip.do_send_to(&restaurante_elegido, 
+            self.restaurante.do_send_to(&restaurante_elegido, 
                         &PedidosDisponibles {addr_comensal: self.address.clone()});
         } else {
             println!("[Comensal] No hay restaurantes");
@@ -79,7 +79,7 @@ impl Handler<InformarPedidosDisponibles> for Comensal {
             println!("[Comensal] El menu disponible es: {:?}, el comensal eligio: {:?}", msg.menu, monto);
             if let Some(ref restaurante_elegido) = self.restaurante_elegido {
 
-                self.sender_by_ip.do_send_to(&restaurante_elegido,
+                self.restaurante.do_send_to(&restaurante_elegido,
                     &NuevoPedido {
                         comensal: self.address.clone(),
                         monto: *monto,

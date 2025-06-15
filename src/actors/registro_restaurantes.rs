@@ -9,20 +9,20 @@ use crate::actors::comensal::InformarRestaurantesCercanosA;
 pub struct RegistroRestaurantes {
     address: String,
     nodos_registros: DistributedClusterSender,
-    sender_by_ip: ClusterSender,
+    comensal: ClusterSender,
     restaurantes: HashMap<String, (i32, i32)>,
 }
 impl RegistroRestaurantes {
     pub fn new(
         address: String,
         nodos_registros: DistributedClusterSender,
-        sender_by_ip: ClusterSender
+        comensal: ClusterSender
     ) -> Self {
         Self {
             address,
             nodos_registros,
             restaurantes: HashMap::new(),
-            sender_by_ip: sender_by_ip
+            comensal: comensal
         }
     }
 }
@@ -49,10 +49,16 @@ pub struct RestaurarOInicializarEstado {
 impl Handler<RestaurarOInicializarEstado> for RegistroRestaurantes {
     type Result = ();
     fn handle(&mut self, msg: RestaurarOInicializarEstado, _ctx: &mut Context<Self>) {
-        self.sender_by_ip.do_send_to(&msg.nodo_registro, 
-            &RestaurarEstado {
-                restaurantes: self.restaurantes.clone().into_iter().collect()
-            });
+        let registro = self.nodos_registros.get_index_of(&msg.nodo_registro);
+        match registro {
+            Some(index) => {
+                self.nodos_registros.do_send_to(index,
+                &RestaurarEstado {
+                    restaurantes: self.restaurantes.clone().into_iter().collect()
+                });
+            },
+            None => {}
+        }
     }
 }
 
@@ -68,7 +74,7 @@ impl Handler<RestaurarEstado> for RegistroRestaurantes {
         for (restaurante, ubicacion) in msg.restaurantes {
             self.restaurantes.entry(restaurante).or_insert(ubicacion);
         }
-        if (self.restaurantes.len() > n_registros) {
+        if self.restaurantes.len() > n_registros {
             println!(
                 "[RegistroRestaurantes] Se restauro el registro de restaurantes a: {:?}",
                 self.restaurantes
@@ -153,7 +159,7 @@ impl Handler<RestaurantesCercanosA> for RegistroRestaurantes {
         );
         let restaurantes_cercanos: Vec<String> = self.restaurantes.keys().cloned().collect();
 
-        self.sender_by_ip.do_send_to(&msg.comensal, 
+        self.comensal.do_send_to(&msg.comensal, 
             &InformarRestaurantesCercanosA {
                 restaurantes_cercanos,
             });
