@@ -4,22 +4,24 @@ use std::collections::HashMap;
 
 use crate::actors::comensal::InformarRestaurantesCercanosA;
 
-use crate::common::interfaz_externa::EventHandler;
 
 use crate::deserial::event::Event;
 
 use crate::redirect::messages::AnycastMessage;
-use crate::redirect::redirect_actor::RedirectActor;
+use crate::wrappers::distributed_cluster_sender::DistributedClusterSender;
+use crate::wrappers::cluster_sender::ClusterSender;
 
 pub struct RegistroRestaurantes {
-    nodos_registros: Vec<Addr<RedirectActor>>,
+    nodos_registros: DistributedClusterSender,
+    sender_by_ip: ClusterSender,
     restaurantes: HashMap<String, (i32, i32)>,
 }
 impl RegistroRestaurantes {
-    pub fn new(nodos_registros: Vec<Addr<RedirectActor>>) -> Self {
+    pub fn new(nodos_registros: DistributedClusterSender, sender_by_ip: ClusterSender) -> Self {
         Self {
             nodos_registros,
             restaurantes: HashMap::new(),
+            sender_by_ip: sender_by_ip
         }
     }
 }
@@ -27,14 +29,13 @@ impl Actor for RegistroRestaurantes {
     type Context = Context<Self>;
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Message,Serialize, Deserialize)]
+#[rtype(result = "()")]
 pub struct Registrar {
     pub restaurante: String,
     pub ubicacion: (i32, i32),
 }
-impl Message for Registrar {
-    type Result = ();
-}
+
 impl Handler<Registrar> for RegistroRestaurantes {
     type Result = ();
 
@@ -49,15 +50,13 @@ impl Handler<Registrar> for RegistroRestaurantes {
             "[RegistroRestaurantes] Se registró el restaurante: {} en la ubicación: {}, {}",
             msg.restaurante, msg.ubicacion.0, msg.ubicacion.1
         );
-        self.nodos_registros.iter().for_each(|nodo_registro| {
-            nodo_registro.do_send(AnycastMessage::new(
-                "Registrar",
+        self.nodos_registros.do_send_all(
                 &Registrar {
                     restaurante: msg.restaurante.clone(),
                     ubicacion: msg.ubicacion,
-                },
-            ));
-        });
+                }
+            );
+
     }
 }
 
@@ -81,14 +80,13 @@ impl Handler<Eliminar> for RegistroRestaurantes {
             "[RegistroRestaurantes] Se borro el restaurante: {}",
             msg.restaurante
         );
-        self.nodos_registros.iter().for_each(|nodo_registro| {
-            nodo_registro.do_send(AnycastMessage::new(
-                "Eliminar",
+
+        self.nodos_registros.do_send_all(
                 &Eliminar {
                     restaurante: msg.restaurante.clone(),
-                },
-            ));
-        });
+                }
+            );
+
     }
 }
 
@@ -109,32 +107,11 @@ impl Handler<RestaurantesCercanosA> for RegistroRestaurantes {
             msg.comensal
         );
         let restaurantes_cercanos: Vec<String> = self.restaurantes.keys().cloned().collect();
-        let comensal = RedirectActor::new_string(&msg.comensal).start();
-        comensal.do_send(AnycastMessage::new(
-            "InformarRestaurantesCercanosA",
+
+
+        self.sender_by_ip.do_send_to(&msg.comensal, 
             &InformarRestaurantesCercanosA {
                 restaurantes_cercanos,
-            },
-        ));
-    }
-}
-
-impl EventHandler<RegistroRestaurantes> for RegistroRestaurantes {
-    fn handle_event(event: Event, actor: &Addr<RegistroRestaurantes>) {
-        match event.event_type.as_str() {
-            "Registrar" => match event.deserialize_data::<Registrar>() {
-                Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Registro] Error deserializando Registrar: {e}")
-            },
-            "Eliminar" => match event.deserialize_data::<Eliminar>() {
-                Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Registro] Error deserializando Eliminar: {e}")
-            },
-            "RestaurantesCercanosA" => match event.deserialize_data::<RestaurantesCercanosA>() {
-                Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Registro] Error deserializando RestaurantesCercanosA: {e}")
-            },
-            other => eprintln!("[Registro] Evento desconocido: {other}")
-        }
+            });
     }
 }

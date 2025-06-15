@@ -1,63 +1,50 @@
 use std::env;
 use actix::Actor;
 use pedidos_rust::actors::registro_restaurantes::*;
+use pedidos_rust::actors::restaurante::*;
 
+use pedidos_rust::configs::*;
 
-use pedidos_rust::common::interfaz_externa::InterfazExterna;
 use pedidos_rust::redirect::redirect_actor::RedirectActor;
 
 use pedidos_rust::net::tcp_listener::MessageListener;
 use pedidos_rust::deserial::resolver::ResolverBuilder;
 
+
+use pedidos_rust::wrappers::distributed_cluster_sender::DistributedClusterSender;
+use pedidos_rust::wrappers::cluster_sender::ClusterSender;
+
 // cargo run --bin registro_restaurantes -- 127.0.0.1:50050
 // cargo run --bin registro_restaurantes -- 127.0.0.1:50051
 // cargo run --bin registro_restaurantes -- 127.0.0.1:50052
 
+async fn start_listeners(address: String, nodos_registros_restaurantes: &Vec<DistributedNodeSpec>) -> Result<(), String> {
+    let (index, addresses) = parse_nodes_spec(&address, nodos_registros_restaurantes)?;
 
-async fn start_intefaz(address: String){
-    let interfaz = InterfazExterna::new(address.clone(), || {
-        RegistroRestaurantes::new(vec![
-            RedirectActor::new("127.0.0.1:50050").start(),
-            RedirectActor::new("127.0.0.1:50051").start(),
-            RedirectActor::new("127.0.0.1:50052").start(),
-        ])
-    });
-
-    interfaz.listen().await;
-}
-
-
-async fn start_listeners(address: String){
-    
-
-    let dirs_registros = ["127.0.0.1:50050", "127.0.0.1:50051", "127.0.0.1:50052"];
-
-    let other_nodes = dirs_registros.iter().filter(|itm| itm.to_string() != address)
-                            .map(|adr| RedirectActor::new(adr).start())
-                            .collect::<Vec<_>>();
-
-
-    let main_actor = RegistroRestaurantes::new(other_nodes).start();
+    let main_actor = RegistroRestaurantes::new(
+        DistributedClusterSender::new(addresses),
+        ClusterSender::new(Vec::new())
+        ).start();
 
 
     // Set up some logic!
-    main_actor.send(Registrar {
-        restaurante: "127.0.0.1:10000".to_string(),
-        ubicacion: (0, 0),
-    }).await;
+    //main_actor.send(Registrar {
+    //    restaurante: "127.0.0.1:10000".to_string(),
+    //    ubicacion: (0, 0),
+    //}).await;
     
 
     let mut resolver = ResolverBuilder::new();
 
-    resolver.add_key_message::<RestaurantesCercanosA>("RestaurantesCercanosA");
-    //resolver.add_message::<RestaurantesCercanosA>(); // Con el nombre del tipo perse como key.
+    resolver.add_message::<Registrar>();
+    resolver.add_message::<RestaurantesCercanosA>(); // Con el nombre del tipo perse como key.
 
     let listener = MessageListener::with_string(main_actor, &resolver, address);
 
 
     listener.listen_tcp().await;
 
-
+    Ok(())
 }
 
 
@@ -73,7 +60,33 @@ async fn main() {
     }
     let address = args[1].clone();
 
-    start_listeners(address).await;
+    
+
+
+    match get_register_restaurants_nodes(DEF_CONFIG_FILE.to_string()) {
+
+        Ok(nodes)=>{
+            
+            match start_listeners(address, &nodes).await {
+                Ok(_) => {
+                    println!("Gracefully finished RegistroRestaurantes");
+                }, 
+                Err(err)=>{
+                    eprintln!("Error at run RegistroRestaurantes {}", err);
+                    
+                    let valid_ips = nodes.iter().map(|itm| itm.ip.clone()).collect::<Vec<_>>();
+                    println!("Valid IPS {:?}", valid_ips);
+                }
+            }
+        },
+
+        Err(err)=>{
+            eprintln!("Error loading configs {}", err);
+            std::process::exit(1);
+        }
+
+    }
+
 }
 
 /*

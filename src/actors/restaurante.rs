@@ -4,7 +4,6 @@ use actix::AsyncContext;
 use crate::actors::registro_restaurantes::Registrar;
 use crate::actors::comensal::Comensal;
 use crate::deserial::event::Event;
-use crate::common::interfaz_externa::EventHandler;
 use crate::redirect::messages::AnycastMessage;
 use crate::redirect::redirect_actor::RedirectActor;
 use crate::wrappers::cluster_sender::ClusterSender;
@@ -56,14 +55,13 @@ impl Actor for Restaurante {
 
     fn started(&mut self, _ctx: &mut Self::Context) {
         // TODO
-        let registro_restaurantes = RedirectActor::new("127.0.0.1:50050").start();
-        registro_restaurantes.do_send(AnycastMessage::new(
-            "Registrar",
-            &Registrar {
+
+        self.sender_registros_restaurantes.do_send_any(
+            Registrar {
                 restaurante: self.address.clone(),
                 ubicacion: self.ubicacion,
-            },
-        ));
+            }
+            );
     }
 }
 
@@ -139,7 +137,7 @@ impl Handler<NuevoPedido> for Restaurante {
     type Result = ();
     fn handle(&mut self, msg: NuevoPedido, ctx: &mut Context<Self>) {
         let pedido = Pedido {
-            comensal: self.pedidos.len().to_string(),
+            comensal: msg.comensal.clone(),
             monto: msg.monto,
             ubicacion_comensal: msg.ubicacion_comensal,
         };
@@ -182,33 +180,5 @@ impl Handler<RechazarPago> for Restaurante {
 
         //self.sender.do_send_to(&msg.comensal, &Notificar{nuevo_estado_del_pedido: PagoRechazado});
     
-    }
-}
-
-impl EventHandler<Restaurante> for Restaurante {
-    fn handle_event(event: Event, actor: &Addr<Restaurante>) {
-        match event.event_type.as_str() {
-            "RestaurarEstado" => match event.deserialize_data::<RestaurarEstado>() {
-                Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Restaurante] Error deserializando RestaurarEstado: {e}")
-            },
-            "PedidosDisponibles" => match event.deserialize_data::<PedidosDisponibles>() {
-                Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Restaurante] Error deserializando PedidosDisponibles: {e}")
-            },
-            "NuevoPedido" => match event.deserialize_data::<NuevoPedido>() {
-                Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Restaurante] Error deserializando NuevoPedido: {e}")
-            },
-            "AceptarPago" => match event.deserialize_data::<AceptarPago>() {
-                Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Restaurante] Error deserializando AceptarPago: {e}")
-            },
-            "RechazarPago" => match event.deserialize_data::<RechazarPago>() {
-                Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Restaurante] Error deserializando RechazarPago: {e}")
-            },
-            other => eprintln!("[Restaurante] Evento desconocido: {other}")
-        }
     }
 }

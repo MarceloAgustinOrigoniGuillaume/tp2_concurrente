@@ -1,46 +1,32 @@
 use std::env;
 use actix::Actor;
 use pedidos_rust::actors::comensal::*;
-use pedidos_rust::common::interfaz_externa::InterfazExterna;
+use pedidos_rust::actors::restaurante::*;
 use pedidos_rust::redirect::redirect_actor::RedirectActor;
+
+use pedidos_rust::configs::*;
 
 use pedidos_rust::net::tcp_listener::MessageListener;
 use pedidos_rust::deserial::resolver::ResolverBuilder;
+use pedidos_rust::wrappers::cluster_sender::ClusterSender;
 
 
-async fn start_interfaz(address: String, ubicacion: (i32, i32)){
-    let interfaz = InterfazExterna::new(address.clone(), || {
-        Comensal::new(
-            address.clone(),
-            ubicacion,
-            vec![
-                RedirectActor::new("127.0.0.1:50050").start(),
-                RedirectActor::new("127.0.0.1:50051").start(),
-                RedirectActor::new("127.0.0.1:50052").start(),
-            ],
-        )
-    });
+async fn start_listeners(address: String, ubicacion: (i32, i32),
+    registros_restaurantes: Vec<DistributedNodeSpec>,
+    ){
 
-    interfaz.listen().await;    
-}
-
-async fn start_listeners(address: String, ubicacion: (i32, i32)){
-
-    let dirs_registros = ["127.0.0.1:50050", "127.0.0.1:50051", "127.0.0.1:50052"];
-
-
-
-    let other_nodes = dirs_registros.iter()
-                            .map(|adr| RedirectActor::new(adr).start())
-                            .collect::<Vec<_>>();
-
-
-    let main_actor = Comensal::new(address.clone(), ubicacion, other_nodes).start();
+    let main_actor = Comensal::new(address.clone(), ubicacion, 
+        ClusterSender::new(registros_restaurantes),
+        ClusterSender::new(Vec::new())
+        ).start();
 
     let mut resolver = ResolverBuilder::new();
 
-    resolver.add_key_message::<InformarRestaurantesCercanosA>("InformarRestaurantesCercanosA");
-    //resolver.add_message::<InformarRestaurantesCercanosA>(); // Con el nombre del tipo perse como key.
+    resolver.add_message::<InformarRestaurantesCercanosA>();
+    resolver.add_message::<InformarPedidosDisponibles>();
+    resolver.add_message::<Notificar>();
+
+
 
     let listener = MessageListener::with_string(main_actor, &resolver, address);
 
@@ -67,7 +53,18 @@ async fn main() {
     let ubicacion = (x, y);
 
 
-    start_listeners(address, ubicacion).await;
+    match get_register_restaurants_nodes(DEF_CONFIG_FILE.to_string()) {
+
+        Ok(nodes)=>{
+            start_listeners(address,ubicacion, nodes).await;
+        },
+
+        Err(err)=>{
+            eprintln!("Error loading configs {}", err);
+            std::process::exit(1);
+        }
+
+    }
     //start_interfaz(address, ubicacion).await;
 }
 

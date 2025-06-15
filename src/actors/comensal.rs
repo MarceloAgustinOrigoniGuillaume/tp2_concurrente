@@ -8,17 +8,17 @@ use crate::actors::restaurante::NuevoPedido;
 use crate::actors::restaurante::PedidosDisponibles;
 
 use crate::common::estado_del_pedido::EstadoDelPedido;
-use crate::common::interfaz_externa::EventHandler;
 
 use crate::deserial::event::Event;
 
 use crate::redirect::messages::AnycastMessage;
-use crate::redirect::redirect_actor::RedirectActor;
+use crate::wrappers::cluster_sender::ClusterSender;
 
 pub struct Comensal {
     address: String,
     ubicacion: (i32, i32),
-    registros_restaurantes: Vec<Addr<RedirectActor>>,
+    registros_restaurantes: ClusterSender,
+    sender_by_ip: ClusterSender,
     estado_del_pedido: Option<EstadoDelPedido>,
     restaurante_elegido: Option<String>,
 }
@@ -26,12 +26,14 @@ impl Comensal {
     pub fn new(
         address: String,
         ubicacion: (i32, i32),
-        registros_restaurantes: Vec<Addr<RedirectActor>>,
+        registros_restaurantes: ClusterSender,
+        sender_by_ip: ClusterSender,
     ) -> Self {
         Self {
             address,
             ubicacion,
             registros_restaurantes,
+            sender_by_ip,
             estado_del_pedido: None,
             restaurante_elegido: None,
         }
@@ -41,17 +43,12 @@ impl Actor for Comensal {
     type Context = Context<Self>;
 
     fn started(&mut self, _ctx: &mut Self::Context) {
-        self.registros_restaurantes
-            .iter()
-            .for_each(|registro_restaurantes| {
-                registro_restaurantes.do_send(AnycastMessage::new(
-                    "RestaurantesCercanosA",
-                    &RestaurantesCercanosA {
+        self.registros_restaurantes.do_send_any(
+                    RestaurantesCercanosA {
                         comensal: self.address.clone(),
                         ubicacion: self.ubicacion,
-                    },
-                ));
-            });
+                    }
+            );
     }
 }
 
@@ -72,11 +69,9 @@ impl Handler<InformarRestaurantesCercanosA> for Comensal {
 
         if let Some(restaurante_elegido) = msg.restaurantes_cercanos.choose(&mut thread_rng()) {
             self.restaurante_elegido = Some(restaurante_elegido.clone());
-            let restaurante = RedirectActor::new_string(restaurante_elegido).start();
-            restaurante.do_send(AnycastMessage::new(
-                "PedidosDisponibles",
-                &PedidosDisponibles {addr_comensal: self.address.clone()},
-            ));
+
+            self.sender_by_ip.do_send_to(&restaurante_elegido, 
+                        &PedidosDisponibles {addr_comensal: self.address.clone()});
         }
     }
 }
@@ -94,15 +89,14 @@ impl Handler<InformarPedidosDisponibles> for Comensal {
         println!("[Comensal] El menu disponible es: {:?}", msg.menu);
         if let Some(monto) = msg.menu.choose(&mut thread_rng()) {
             if let Some(ref restaurante_elegido) = self.restaurante_elegido {
-                let restaurante = RedirectActor::new_string(restaurante_elegido).start();
-                restaurante.do_send(AnycastMessage::new(
-                    "NuevoPedido",
+
+                self.sender_by_ip.do_send_to(&restaurante_elegido,
                     &NuevoPedido {
                         comensal: self.address.clone(),
                         monto: *monto,
                         ubicacion_comensal: self.ubicacion,
-                    },
-                ));
+                    }
+                    );                
             }
         }
     }
@@ -123,25 +117,5 @@ impl Handler<Notificar> for Comensal {
             "[Comensal] El pedido está {}",
             self.estado_del_pedido.as_ref().unwrap()
         );
-    }
-}
-
-impl EventHandler<Comensal> for Comensal {
-    fn handle_event(event: Event, actor: &Addr<Comensal>) {
-        match event.event_type.as_str() {
-            "InformarRestaurantesCercanosA" => match event.deserialize_data::<InformarRestaurantesCercanosA>() {
-                Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Comensal] Error deserializando InformarRestaurantesCercanosA: {e}")
-            }
-            "InformarPedidosDisponibles" => match event.deserialize_data::<InformarPedidosDisponibles>() {
-                Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Comensal] Error deserializando InformarPedidosDisponibles: {e}")
-            }
-            "Notificar" => match event.deserialize_data::<Notificar>() {
-                Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Comensal] Error deserializando Notificar: {e}")
-            },
-            other => eprintln!("[Comensal] Evento desconocido: {other}")
-        }
     }
 }

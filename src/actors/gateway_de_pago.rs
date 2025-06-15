@@ -2,7 +2,6 @@ use actix::{Actor, Addr, Context, Handler, Message};
 use serde::{Serialize, Deserialize};
 
 use crate::deserial::event::Event;
-use crate::common::interfaz_externa::EventHandler;
 
 
 pub struct GatewayDePago {
@@ -58,25 +57,5 @@ impl Message for Deny {
 impl Handler<Deny> for GatewayDePago {
     type Result = ();
     fn handle(&mut self, msg: Deny, _ctx: &mut Context<Self>) {
-    }
-}
-
-impl EventHandler<GatewayDePago> for GatewayDePago {
-    fn handle_event(event: Event, actor: &Addr<GatewayDePago>) {
-        match event.event_type.as_str() {
-            "SolicitarPago" => match event.deserialize_data::<SolicitarPago>() {
-                Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Comensal] Error deserializando SolicitarPago: {e}")
-            }
-            "Commit" => match event.deserialize_data::<Commit>() {
-                Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Comensal] Error deserializando Commit: {e}")
-            }
-            "Deny" => match event.deserialize_data::<Deny>() {
-                Ok(msg) => actor.do_send(msg),
-                Err(e) => eprintln!("[Comensal] Error deserializando Deny: {e}")
-            },
-            other => eprintln!("[GatewayDePago] Evento desconocido: {other}")
-        }
     }
 }
