@@ -107,12 +107,21 @@ impl Restaurante {
 
     }
 
+    pub fn actualizar_pedido(&mut self, mut pedido: PedidoTomado, estado: EstadoDelPedido){
+        pedido.estado = estado;
+        self.pedidos.push(pedido);
+    }
+
     pub fn manejar_pedido_tomado(&mut self, pedido: PedidoTomado){
         println!("[Restaurante] Pedido comensal -{}- tomado", pedido.comensal);
         self.guardar_pedido_en_nodo_backup(pedido.clone());
         self.pedidos_en_proceso.insert(pedido.comensal.clone(), pedido.clone());
         self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: Tomado});
-        self.pedidos.push(pedido)
+        if self.stock_suficiente(){
+            self.actualizar_pedido(pedido, EstadoDelPedido::Pagando);
+        } else {
+            self.actualizar_pedido(pedido, EstadoDelPedido::Cancelado);
+        }
     }
 
     pub fn manejar_pedido_en_preparacion(&mut self, pedido: PedidoTomado, ctx: &mut Context<Self>){
@@ -120,7 +129,7 @@ impl Restaurante {
         self.guardar_pedido_en_nodo_backup(pedido.clone());
         self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: EnPreparacion});
         ctx.address().try_send(CocinarPedido{comensal: pedido.comensal.clone()}).unwrap();
-        self.pedidos.push(pedido)
+        self.actualizar_pedido(pedido, EstadoDelPedido::Listo);
     }
 
     pub fn manejar_pedido_listo(&mut self, pedido: PedidoTomado){
@@ -151,11 +160,23 @@ impl Restaurante {
 
     }
 
+    pub fn pagado(&self, pedido: PedidoTomado) -> bool {
+        true
+    }
+
+    pub fn stock_suficiente(&self) -> bool {
+        true
+    }
+
     pub fn manejar_pedido_pagando(&mut self, pedido: PedidoTomado){
         println!("[Restaurante] Pedido comensal -{}- pagando", pedido.comensal);
         self.guardar_pedido_en_nodo_backup(pedido.clone());
         self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: Pagando});
-        self.pedidos.push(pedido)
+        if self.pagado(pedido.clone()){
+            self.actualizar_pedido(pedido, EstadoDelPedido::PagoAceptado);
+        } else {
+            self.actualizar_pedido(pedido, EstadoDelPedido::PagoRechazado);
+        }
     }
 
     pub fn manejar_pedido_cancelado(&self, pedido: PedidoTomado){
@@ -163,14 +184,13 @@ impl Restaurante {
         self.guardar_pedido_en_nodo_backup(pedido.clone());
         self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: Cancelado});
         self.sender_backups.do_send_any(Eliminar{restaurante: self.address.clone(), comensal: pedido.comensal});
-
     }
 
     pub fn manejar_pedido_pago_aceptado(&mut self, pedido: PedidoTomado){
         println!("[Restaurante] Pedido comensal -{}- pagado exitosamente", pedido.comensal);
         self.guardar_pedido_en_nodo_backup(pedido.clone());
         self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: PagoAceptado});
-        self.pedidos.push(pedido)
+        self.actualizar_pedido(pedido, EstadoDelPedido::EnPreparacion);
     }
 
     pub fn manejar_pedido_pago_rechazado(&self, pedido: PedidoTomado){
@@ -178,7 +198,6 @@ impl Restaurante {
         self.guardar_pedido_en_nodo_backup(pedido.clone());
         self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: PagoRechazado});
         self.sender_backups.do_send_any(Eliminar{restaurante: self.address.clone(), comensal: pedido.comensal});
-
     }
 
     pub fn cocinar_pedido_concurrentemente(&self){}
