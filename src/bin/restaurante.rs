@@ -2,52 +2,62 @@ use std::env;
 use actix::Actor;
 
 use pedidos_rust::configs::*;
-
 use pedidos_rust::wrappers::cluster_sender::ClusterSender;
-
-use pedidos_rust::repartidor::delivery::DeliveryActor;
-use pedidos_rust::repartidor::messages::*;
-
 
 use pedidos_rust::net::tcp_listener::MessageListener;
 use pedidos_rust::deserial::resolver::ResolverBuilder;
 
-async fn start_listeners(address: String, location: (i32, i32)
-                    , backups: Vec<DistributedNodeSpec>
-                    , registros_restaurantes: Vec<DistributedNodeSpec>
-                    , coordinators_delivery: Vec<DistributedNodeSpec>
+use pedidos_rust::actors::restaurante::{
+    Restaurante, RestaurarEstado, AceptarPago, NuevoPedido, PedidosDisponibles, ProcesarPedido,
+    RechazarPago,
+};
+use pedidos_rust::actors::nodo_backup::{
+    Guardar, Eliminar as EliminarNodoBackup, InicializarRestauranteBackup,
+    ReplicarEliminacionDePedido,
+};
+use pedidos_rust::actors::registro_restaurantes::Eliminar as EliminarRegistroRestaurantes;
+use pedidos_rust::repartidor::messages::DeliveryAliveCheck;
 
-                    ){
+async fn start_listeners(
+    address: String,
+    location: (i32, i32),
+    backups: Vec<DistributedNodeSpec>,
+    registros_restaurantes: Vec<DistributedNodeSpec>,
+    coordinators_delivery: Vec<DistributedNodeSpec>,
+) {
     println!("Backups AT INIT {:?}", backups);
-    println!("registros_restaurantes AT INIT {:?}",registros_restaurantes);
+    println!("Registros de restaurantes AT INIT {:?}", registros_restaurantes);
     println!("Deliveries AT INIT {:?}", coordinators_delivery);
 
-    //ClusterSender::new(registros_restaurantes)
-    //ClusterSender::new(backups)
-    //ClusterSender::new(coordinators_deliveries)
+    let main_actor = Restaurante::new(
+        address.clone(),
+        location,
+        vec![1, 2, 3],
+        ClusterSender::new(registros_restaurantes.clone()),
+        ClusterSender::new(backups.clone()),
+        ClusterSender::new(coordinators_delivery.clone()),
+    )
+    .start();
 
-    //let main_actor = DeliveryActor::new(&address, location, ClusterSender::new(dirs_registros)).start();
+    let mut resolver = ResolverBuilder::new();
 
-    //let mut resolver = ResolverBuilder::new();
+    resolver.add_message::<RestaurarEstado>();
+    resolver.add_message::<Guardar>();
+    resolver.add_message::<EliminarNodoBackup>();
 
-    //resolver.add_message::<PreviousDeliveryState>();
-    //resolver.add_message::<ListActiveOrders>();
-    //resolver.add_message::<TakeActionSuccess>();
-    //resolver.add_message::<TakeActionFailed>();
+    resolver.add_message::<PedidosDisponibles>();
+    resolver.add_message::<NuevoPedido>();
+    resolver.add_message::<ProcesarPedido>();
+    resolver.add_message::<AceptarPago>();
+    resolver.add_message::<RechazarPago>();
 
-    // When leader assumes its disconnected tries to check wether it responds.
-    //resolver.add_message::<DeliveryAliveCheck>();
-    //resolver.add_message::<NotifyPendingOrder>();
+    resolver.add_message::<DeliveryAliveCheck>();
 
+    let listener = MessageListener::with_string(main_actor, &resolver, address);
 
-    //let listener = MessageListener::with_string(main_actor, &resolver, address);
-
-
-    //listener.listen_tcp().await;
+    listener.listen_tcp().await;
 }
 
-
-// cargo run --bin comensal -- 127.0.0.1:50000 0 0
 #[actix::main]
 async fn main() {
     let args: Vec<String> = env::args().collect();
@@ -60,18 +70,13 @@ async fn main() {
     let y = args[3].parse::<i32>().expect("y should be a number");
     let location = (x, y);
 
-
     match get_all_nodes(DEF_CONFIG_FILE.to_string()) {
-
-        Ok(res)=>{
+        Ok(res) => {
             start_listeners(address, location, res.0, res.1, res.2).await;
-        },
-
-        Err(err)=>{
+        }
+        Err(err) => {
             eprintln!("Error loading configs {}", err);
             std::process::exit(1);
         }
-
     }
-
 }
