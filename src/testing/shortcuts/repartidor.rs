@@ -55,7 +55,11 @@ pub fn get_simple_delivery_builder(tracker: Addr<MessageTracker>) -> ActorBuilde
 pub fn generate_delivery_actors(
                  delivery_names: &Vec<String>,
                  builder: &mut ActorBuilder<DeliveryActor>,
-                 coordinator_redirector: RedirectorType<DeliveryCoordinator>) -> Result<Vec<NamedActor<DeliveryActor>>, bool>{
+                 builder_coordinators: &mut ActorBuilder<DeliveryCoordinator>
+                 ) -> Result<Vec<NamedActor<DeliveryActor>>, bool>{
+
+    let coordinator_redirector = builder_coordinators.clone_redirector();
+
     builder.gen_actors_str(|index, name| {
         let sender = cluster_sender::ClusterSender::new_mock(coordinator_redirector.clone());
         let pos: i32 = index.try_into().unwrap();
@@ -66,7 +70,7 @@ pub fn generate_delivery_actors(
 pub fn generate_n_delivery_actors(
                  count:usize,
                  builder: &mut ActorBuilder<DeliveryActor>,
-                 coordinator_redirector: RedirectorType<DeliveryCoordinator>,
+                 builder_coordinators: &mut ActorBuilder<DeliveryCoordinator>,
                  ) -> Result<Vec<NamedActor<DeliveryActor>>, bool> {
     let mut names= vec![];
 
@@ -74,7 +78,7 @@ pub fn generate_n_delivery_actors(
         names.push(format!("DeliveryActor-{}", i));
     }
 
-    generate_delivery_actors(&names, builder, coordinator_redirector)
+    generate_delivery_actors(&names, builder, builder_coordinators)
 }
 
 
@@ -141,9 +145,13 @@ pub fn get_simple_coordinator_builder(tracker: Addr<MessageTracker>) -> ActorBui
 pub fn generate_coordinator_delivery_actors(
                  coordinator_names: &Vec<String>,
                  builder: &mut ActorBuilder<DeliveryCoordinator>,
-                 coordinator_redirector: RedirectorType<DeliveryCoordinator>,
-                 delivery_redirector: RedirectorType<DeliveryActor>
+                 builder_deliveries: &mut ActorBuilder<DeliveryActor>
                  ) -> Result<Vec<NamedActor<DeliveryCoordinator>>, bool>{
+
+    
+    let coordinator_redirector = builder.clone_redirector();
+    let delivery_redirector = builder_deliveries.clone_redirector();
+
     builder.gen_actors_str(|index, name| {
         // internal redirector for leader first, then a target for answering. 
         let sender = DistributedClusterSender::new_mock(coordinator_redirector.clone(), delivery_redirector.clone());
@@ -166,8 +174,7 @@ pub fn generate_coordinator_delivery_actors(
 pub fn generate_n_coordinator_delivery_actors(
                  count:usize,
                  builder: &mut ActorBuilder<DeliveryCoordinator>,
-                 coordinator_redirector: RedirectorType<DeliveryCoordinator>,
-                 delivery_redirector: RedirectorType<DeliveryActor>
+                 builder_deliveries: &mut ActorBuilder<DeliveryActor>
                  ) -> Result<Vec<NamedActor<DeliveryCoordinator>>, bool>{
 
     let mut coordinator_names= vec![];
@@ -176,7 +183,7 @@ pub fn generate_n_coordinator_delivery_actors(
         coordinator_names.push(format!("CoordinatorDelivery-{}", i));
     }
 
-    generate_coordinator_delivery_actors(&coordinator_names, builder, coordinator_redirector, delivery_redirector)
+    generate_coordinator_delivery_actors(&coordinator_names, builder, builder_deliveries)
 }
 
 
