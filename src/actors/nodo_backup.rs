@@ -9,7 +9,7 @@ use crate::actors::registro_restaurantes::Eliminar as EliminarRestaurante;
 use crate::actors::comensal::Notificar as NotificarComensal;
 use crate::common::estado_del_pedido::EstadoDelPedido;
 use crate::actors::restaurante::RestaurarEstado as RestaurarEstadoRestaurante;
-
+use crate::actors::restaurante::PedidoTomado;
 use serde::{Serialize, Deserialize};
 use std::collections::HashMap;
 use crate::common::pedido::Pedido;
@@ -20,7 +20,7 @@ use crate::common::pedido::Pedido;
 pub struct NodoBackup {
     manager: DistributedManager,
     nodos_registro_restaurantes: ClusterSender,
-    backup: HashMap<String, Vec<Pedido>>, // (String, i32, (i32, i32))
+    backup: HashMap<String, Vec<PedidoTomado>>, // (String, i32, (i32, i32), EstadoDelPedido)
     should_do_initial_selection: bool,
     estado_restaurantes: HashMap<String, i32>
 }
@@ -124,6 +124,7 @@ pub struct Guardar {
     pub comensal: String,
     pub monto: i32,
     pub ubicacion: (i32, i32),
+    pub estado: EstadoDelPedido
 }
 impl Message for Guardar {
     type Result = ();
@@ -134,13 +135,14 @@ impl Handler<Guardar> for NodoBackup {
     fn handle(&mut self, msg: Guardar, _ctx: &mut Context<Self>) {
         println!("[NodoBackup] Guardado el pedido de {:?} por monto {} en ubicación {:?}", msg.comensal, msg.monto, msg.ubicacion);
         let pedido = self.backup.entry(msg.restaurante.clone()).or_insert_with(Vec::new);
-        pedido.push(Pedido::new(msg.comensal.clone(), msg.monto, msg.ubicacion));
+        pedido.push(PedidoTomado::new(msg.comensal.clone(), msg.monto, msg.ubicacion, msg.estado.clone()));
         // Replicar a otros nodos backup
         let replica = ReplicarPedido {
             restaurante: msg.restaurante.clone(),
             comensal: msg.comensal,
             monto: msg.monto,
             ubicacion: msg.ubicacion,
+            estado: msg.estado,
         };
         self.manager.do_send_all(&replica);
 
@@ -199,6 +201,7 @@ pub struct ReplicarPedido {
     pub comensal: String,
     pub monto: i32,
     pub ubicacion: (i32, i32),
+    pub estado: EstadoDelPedido,
 }
 
 #[derive(Message, Serialize, Deserialize, Clone)]
@@ -220,7 +223,7 @@ impl Handler<ReplicarPedido> for NodoBackup {
         let pedido = self.backup.entry(msg.restaurante.clone()).or_insert_with(Vec::new);
         if !pedido.iter().any(|pedido| pedido.comensal == msg.comensal) {
             let comensal = msg.comensal.clone();
-            pedido.push(Pedido::new(msg.comensal, msg.monto, msg.ubicacion));
+            pedido.push(PedidoTomado::new(msg.comensal, msg.monto, msg.ubicacion, msg.estado));
             println!("[NodoBackup] [Replica] Guardado el pedido de {} en {}", comensal, msg.restaurante);
         }
     }
@@ -276,7 +279,7 @@ impl VerifyLeaderIsAliveBackup {
 #[rtype(result = "()")]
 pub struct RecibirEstadoBackup {
     pub leader: Option<String>,
-    pub backup: HashMap<String, Vec<Pedido>>,
+    pub backup: HashMap<String, Vec<PedidoTomado>>,
 }
 
 #[derive(Message, Serialize, Deserialize)]
