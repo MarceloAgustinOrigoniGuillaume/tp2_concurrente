@@ -37,6 +37,7 @@ async fn start_listeners(address: String, nodos_registros_restaurantes: &Vec<Dis
     let mut resolver = ResolverBuilder::new();
 
     resolver.add_message::<Registrar>();
+    resolver.add_message::<Eliminar>();
     resolver.add_message::<RestaurantesCercanosA>(); // Con el nombre del tipo perse como key.
 
     let listener = MessageListener::with_string(main_actor, &resolver, address);

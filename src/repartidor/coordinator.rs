@@ -88,6 +88,7 @@ impl DeliveryCoordinator {
     }
 
     pub fn show_status(&self){
+        #[cfg(feature = "verbose")]
         println!("[Coordinator Delivery] STATUS:\n\ndelivering:{:?}\n\npending orders:{:?}", self.registered_deliveries, self.pending_orders);
     }
 
@@ -742,6 +743,7 @@ impl Handler<CleanDeadDeliveries> for DeliveryCoordinator {
             }
             if status.checks_without_action >=SEND_MSG_TO_DELIVERY_AFTER {
 
+                #[cfg(feature = "verbose")]
                 println!("[Coordinator Delivery] Send alive check {} without actions {}", addr, status.checks_without_action);
                 
                 self.manager.do_send_to_external(addr,
