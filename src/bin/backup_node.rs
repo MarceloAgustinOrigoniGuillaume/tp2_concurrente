@@ -96,18 +96,18 @@ async fn main() {
     };
     */
 
-    match get_backup_nodes(DEF_CONFIG_FILE.to_string()) {
+    match get_backup_and_register_restaurants(DEF_CONFIG_FILE.to_string()) {
 
-        Ok(nodes)=>{
+        Ok((backups, registros_restaurantes))=>{
             
-            match start_listeners(address, &nodes, &Vec::new()).await {
+            match start_listeners(address, &backups, &registros_restaurantes).await {
                 Ok(_) => {
                     println!("Gracefully finished backup node");
                 }, 
                 Err(err)=>{
                     eprintln!("Error at run backup node {}", err);
                     
-                    let valid_ips = nodes.iter().map(|itm| itm.ip.clone()).collect::<Vec<_>>();
+                    let valid_ips = backups.iter().map(|itm| itm.ip.clone()).collect::<Vec<_>>();
                     println!("Valid IPS {:?}", valid_ips);
                 }
             }

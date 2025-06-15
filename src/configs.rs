@@ -97,6 +97,19 @@ pub fn get_all_nodes(file: String) -> Result<(Vec<DistributedNodeSpec>, Vec<Dist
 
 
 
+pub fn get_backup_and_register_restaurants(file: String) -> Result<(Vec<DistributedNodeSpec>, Vec<DistributedNodeSpec>), String>{
+    get_configs(file, |config| {
+        let backups = parse_delivery_coordinators(config.get(KEY_BACKUPS_COORDINATORS))?;
+        let restaurantes = parse_delivery_coordinators(config.get(KEY_REG_RESTUARANTES))?;
+        Ok(( backups 
+        ,restaurantes
+        ))
+    })
+}
+
+
+
+
 
 
 

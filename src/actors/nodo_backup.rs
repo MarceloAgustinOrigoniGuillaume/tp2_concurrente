@@ -10,8 +10,6 @@ use crate::actors::comensal::Notificar as NotificarComensal;
 use crate::common::estado_del_pedido::EstadoDelPedido;
 use crate::actors::restaurante::RestaurarEstado as RestaurarEstadoRestaurante;
 
-use crate::redirect::{messages::AnycastMessage, redirect_actor::RedirectActor};
-
 use serde::{Serialize, Deserialize};
 use std::collections::HashMap;
 use crate::common::pedido::Pedido;
@@ -432,6 +430,7 @@ impl Handler<CleanDeadRestaurants> for NodoBackup {
     type Result = ResponseActFuture<Self, ()>;
 
     fn handle(&mut self, _msg: CleanDeadRestaurants, _ctx: &mut Context<Self>) -> Self::Result {
+        println!("[Backup Node] CHECK DEAD RESTAURANTS");
         let mut restaurantes_caidos = Vec::new();
         let restaurantes: Vec<String> = self.estado_restaurantes.keys().cloned().collect();
         
@@ -456,6 +455,7 @@ impl Handler<CleanDeadRestaurants> for NodoBackup {
             }
 
             // Notificar a nodos de registro restaurantes
+            println!("[Backup Node] Cleaning up dead Restaurant {} ",restaurante);
             let eliminar_msg = EliminarRestaurante { restaurante: restaurante.clone() };
             self.nodos_registro_restaurantes.do_send_any(eliminar_msg);
 
