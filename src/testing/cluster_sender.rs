@@ -62,7 +62,7 @@ impl ClusterSender {
         match serialize_message(&message) {
             Some(event)=>{
                 match self.redirector.read() {
-                    Ok(redirector) =>redirector.do_send_any(event),
+                    Ok(redirector) =>redirector.do_send_any(&self.name,event),
                     _=>{
                         println!("[Mock Cluster Sender] Failed acquire Read lock at DO SEND ANY");
                     }
@@ -80,7 +80,7 @@ impl ClusterSender {
         match serialize_message(message) {
             Some(event)=>{
                 match self.redirector.read() {
-                    Ok(redirector) =>redirector.do_send_to_external(addr, event),
+                    Ok(redirector) =>redirector.do_send_to_external(&self.name, addr, event),
                     _=>{
                         println!("[Mock Cluster Sender] Failed acquire Read lock at DO SEND TO");
                     }

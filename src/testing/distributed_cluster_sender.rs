@@ -90,15 +90,19 @@ impl DistributedClusterSender {
 
 
     pub fn do_send_all<T: Message + DeserializeOwned + Serialize>(&mut self, message:&T){
-        self.send_internal(message, |redirector, event| redirector.do_send_all(event));
+
+        let name = self.name.clone();
+        self.send_internal(message, |redirector, event| redirector.do_send_all(&name,event));
     }
 
     pub fn do_send_higher<T: Message + DeserializeOwned + Serialize>(&mut self, index: usize, message:&T){
-        self.send_internal(message, |redirector, event| redirector.do_send_higher(index, event));
+        let name = self.name.clone();
+        self.send_internal(message, |redirector, event| redirector.do_send_higher(&name,index, event));
     }
 
     pub fn do_send_to<T: Message + DeserializeOwned + Serialize>(&mut self, index:usize, message:&T){
-        self.send_internal(message, |redirector, event| redirector.do_send_to(index, event));
+        let name = self.name.clone();
+        self.send_internal(message, |redirector, event| redirector.do_send_to(&name,index, event));
     }
 
 
@@ -130,7 +134,7 @@ impl DistributedClusterSender {
         match serialize_message(message) {
             Some(event)=>{
                 match self.external_redirector.read() {
-                    Ok(redirector) =>redirector.do_send_to_external(addr, event),
+                    Ok(redirector) =>redirector.do_send_to_external(&self.name,addr, event),
                     _=>{
                         println!("[Mock Cluster Sender] Failed acquire Read lock at DO SEND TO");
                     }

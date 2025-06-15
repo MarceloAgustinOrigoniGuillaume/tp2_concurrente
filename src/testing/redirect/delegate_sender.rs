@@ -52,19 +52,22 @@ impl DelegateSender {
 #[async_trait]
 impl MessageSender for DelegateSender {
     async fn send_event<'a>(&'a mut self, event: Event){
-        self.sender.redirector.do_send_to_external(&self.target, event.clone());
-
+        self.sender.redirector.do_send_to_external(&self.src,&self.target, event.clone());
+        /*
         (self.sender.tracker).send(EventValidator::new(
                                         event, self.src.clone(),
                                         EventValidator::name_target(&self.target)
                                     )).await;
+        */
     }
 
     fn do_send_event(&mut self, event: Event){
-        self.sender.redirector.do_send_to_external(&self.target, event.clone());
+        self.sender.redirector.do_send_to_external(&self.src,&self.target, event.clone());
+        /*
         (self.sender.tracker).do_send(EventValidator::new(
                                         event, self.src.clone(),
                                         EventValidator::name_target(&self.target)
                                     ));
+        */
     }
 }

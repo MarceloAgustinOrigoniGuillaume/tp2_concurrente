@@ -29,7 +29,7 @@ use crate::testing::actor_messages::*;
 
 
 pub struct ActorTrackerRedirector<T: Actor>{
-    target: Addr<MessageTracker>,
+    tracker: Addr<MessageTracker>,
     targets: HashMap<String, Addr<T>>,
     addresses: Vec<String>,
     resolver: ResolverBuilder<T>,
@@ -39,18 +39,18 @@ pub struct ActorTrackerRedirector<T: Actor>{
 impl<T> ActorTrackerRedirector<T>
 where T: Actor
  {
-    pub fn new(target: Addr<MessageTracker>) -> Self {
+    pub fn new(tracker: Addr<MessageTracker>) -> Self {
         ActorTrackerRedirector { 
-            target: target,
+            tracker: tracker,
             targets: HashMap::new(),
             resolver: ResolverBuilder::new(),
             addresses: Vec::new(),
         }                
     }
 
-    pub fn with(target: Addr<MessageTracker>, resolver: ResolverBuilder<T>) -> Self {
+    pub fn with(tracker: Addr<MessageTracker>, resolver: ResolverBuilder<T>) -> Self {
         ActorTrackerRedirector { 
-            target: target,
+            tracker: tracker,
             targets: HashMap::new(),
             resolver: resolver,
             addresses: Vec::new(),
@@ -133,18 +133,23 @@ where T: Actor {
 
 impl<T> EventRedirector for ActorTrackerRedirector<T>
 where T: Actor {
-    fn do_send_to_external(&self, target: &String, event: Event){
+    fn do_send_to_external(&self, src: &String, target: &String, event: Event){
         println!("[Message Tracker Redirect] GOT DO SEND EXTERNAL {} Event Type:: {}", target, event.event_type);
         self.with_target_from(target, |redirector| {
                 println!("[Message Tracker Redirect] SEND TO EXTERNAL {}", target);
-                self.send_to_target(redirector, &event);            
+                self.send_to_target(redirector, &event);      
         });
+
+        self.tracker.do_send( 
+            EventValidator::new(event, src.to_string(), 
+                    EventValidator::name_target(target))
+        );        
     }
-    fn do_send_any(&self, event: Event){
+    fn do_send_any(&self, src: &String, event: Event){
         println!("[Message Tracker Redirect] GOT DO SEND ANY Event Type:: {}", event.event_type);
         self.send_to_any(&event);
-        self.target.do_send( 
-            EventValidator::from::<AnycastMessage>(event, "src".to_string())
+        self.tracker.do_send( 
+            EventValidator::from::<AnycastMessage>(event, src.to_string())
         );
     }
 
@@ -153,36 +158,35 @@ where T: Actor {
 impl<T> ClusterEventRedirector for ActorTrackerRedirector<T>
 where T: Actor {
 
-    fn do_send_to(&self, index:usize, event:Event){
+    fn do_send_to(&self, src: &String, index:usize, event:Event){
         println!("[Message Tracker Redirect] GOT DO SEND TO {} Event Type:: {}", index, event.event_type);
         //BroadCastMessage::name_type()
         self.send_to_index(index, &event);
         
-        self.target.do_send(
-            EventValidator::new(event, "src".to_string(), UnicastMessage::name_type(index))
+        self.tracker.do_send(
+            EventValidator::new(event, src.to_string(), UnicastMessage::name_type(index))
         );
     }
 
 
-    fn do_send_all(&self, event: Event){
+    fn do_send_all(&self, src: &String, event: Event){
         println!("[Message Tracker Redirect] GOT DO SEND ALL Event Type:: {}", event.event_type);
         self.send_to_all(0, &event);
 
-        self.target.do_send( 
-            EventValidator::from::<BroadCastMessage>(event, "src".to_string())
+        self.tracker.do_send( 
+            EventValidator::from::<BroadCastMessage>(event, src.to_string())
         );
 
     }
 
-    fn do_send_higher(&self, index: usize, event:Event){
+    fn do_send_higher(&self, src: &String, index: usize, event:Event){
         println!("[Message Tracker Redirect] GOT DO SEND HIGHER {} Event Type:: {}",index, event.event_type);
         self.send_to_all(index, &event);
-        self.target.do_send(
-            EventValidator::new(event, "src".to_string(), BroadCastMessage::name_type(index))
+        self.tracker.do_send(
+            EventValidator::new(event, src.to_string(), BroadCastMessage::name_type(index))
             );
     }
 
-    
     fn recovered(&self, index:usize){
         println!("[Message Tracker Redirect] GOT RECOVERED {}", index);
     }
