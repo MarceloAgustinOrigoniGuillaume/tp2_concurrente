@@ -36,6 +36,9 @@ pub const TIMEOUT_HEARTBEAT:u64 = DELAY_HEARBEAT+ TIMEOUT_MESSAGE;
 
 const TIMEOUT_REGISTER:u64 = 2*TIMEOUT_MESSAGE;
 
+const TIMEOUT_MESSAGE_TESTING:u64 = 100;
+
+
 const MAX_MISSED_HEARTBEAT:usize = 4;
 
 type TypeID = u64;
@@ -302,11 +305,34 @@ impl Actor for DeliveryCoordinator {
 
     fn started(&mut self, ctx: &mut Self::Context) {
         println!("[Coordinator Delivery] Before starting/sending register ... wait for {} ms", TIMEOUT_HEARTBEAT);
-        ctx.spawn(
+    }
+}
 
-            // Initial wait to give some time to receive a heartbeat from a current leader If it exists.
-            async {
-                tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_HEARTBEAT)).await;
+
+impl Handler<StopActor> for DeliveryCoordinator {
+    type Result = ();
+    fn handle(&mut self, _msg: StopActor, _ctx: &mut Context<Self>) -> Self::Result {        
+
+        _ctx.stop();
+        
+    }
+}
+
+
+impl Handler<StartActor> for DeliveryCoordinator {
+    type Result = ResponseActFuture<Self, ()>;
+    fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {        
+
+        let name = self.manager.address.clone();
+        // Initial wait to give some time to receive a heartbeat from a current leader If it exists.
+
+        let testing = _msg.testing;
+
+        Box::pin(
+            async move {
+                if !testing {
+                    tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_HEARTBEAT)).await;
+                }
             }
             .into_actor(self)
             .map(|_, this, _| {
@@ -318,10 +344,15 @@ impl Actor for DeliveryCoordinator {
                     return true;
                 }
                 false
-            }).then(|should_wait, this, _|{
+            }).then(move |should_wait, this, _|{
                 async move {
                     if should_wait {
-                        tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_REGISTER)).await;
+                        if testing {
+                            tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_MESSAGE_TESTING)).await;
+                        } else {
+                            tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_REGISTER)).await;
+
+                        }
                     }
                 }.into_actor(this)
             }).map(|_, this, ctx| {
@@ -331,15 +362,7 @@ impl Actor for DeliveryCoordinator {
                     this.should_do_initial_selection = false;
                     ctx.address().do_send(RestartLeaderElection::new());
                 }
-            }),
-        );
-    }
-}
-
-impl Handler<StartActor> for DeliveryCoordinator {
-    type Result = ();//ResponseActFuture<Self, ()>;
-    fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {        
-
+            }))
     }
 }
 

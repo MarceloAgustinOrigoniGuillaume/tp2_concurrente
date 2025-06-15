@@ -1,4 +1,7 @@
-use actix::prelude::{Actor, Addr, Handler};
+use actix::prelude::{Actor, Addr, Handler, Context};
+use actix::dev::ToEnvelope;
+
+
 use crate::deserial::resolver::*;
 
 use serde::Serialize;
@@ -27,7 +30,7 @@ use crate::testing::actor_messages::*;
 //use tokio::sync::{RwLock};
 
 #[derive(Debug)]
-pub struct NamedActor<T: Actor+ Handler<StartActor> >{
+pub struct NamedActor<T: Actor+ Handler<StartActor>+ Handler<StopActor> >{
     pub name: String,
     pub addr:Addr<T>
 }
@@ -47,7 +50,7 @@ pub fn DEF_REDIRECTOR() -> DelegateRedirectorType {
 
 
 //#[derive(Debug)]
-pub struct ActorBuilder<T: Actor + Handler<StartActor>> {
+pub struct ActorBuilder<T: Actor + Handler<StartActor>+ Handler<StopActor>> {
     tracker: Addr<MessageTracker>,
     redirector: RedirectorType<T>,
 }
@@ -56,7 +59,7 @@ pub struct ActorBuilder<T: Actor + Handler<StartActor>> {
 
 
 impl<T> ActorBuilder<T>
-where T: Actor+ Handler<StartActor>
+where T: Actor+ Handler<StartActor>+ Handler<StopActor>
 {
     pub fn new(target: Addr<MessageTracker>, resolver: ResolverBuilder<T>)->Self{
         ActorBuilder {
@@ -186,14 +189,87 @@ where T: Actor+ Handler<StartActor>
     }
 
 
-    pub fn start_actors<K: Actor + Handler<StartActor>>(actors: &Vec<NamedActor<K>>){
+    pub async fn start_actors<K>(actors: &Vec<NamedActor<K>>)
+    where
+        K: Handler<StartActor> + Handler<StopActor>,
+        K::Context: ToEnvelope<K, StartActor>
+    {
         for actor in actors {
-            println!("Send Start message to actor '{}' ", actor.name);
+            println!("Send Start message to actor '{}'", actor.name);
+            actor.addr.do_send(StartActor{testing: true});
         }
     }
 
-    pub fn start_actor<K: Actor + Handler<StartActor>>(actor: &NamedActor<K>){
-        println!("Send Start message to actor '{}' ", actor.name);
+    pub async fn await_start_actors<K>(actors: &Vec<NamedActor<K>>)
+    where
+        K: Handler<StartActor> + Handler<StopActor>,
+        K::Context: ToEnvelope<K, StartActor>
+    {
+        for ind in 0..(actors.len()-1) {
+            let actor = &actors[ind];
+
+            println!("Send Start message to actor '{}' ", actor.name);
+
+            actor.addr.do_send(StartActor{testing: true})
+        }
+
+        let actor = &actors[actors.len()-1];
+
+        println!("Send Start message to actor '{}' and wait since its final. ", actor.name);
+
+        actor.addr.send(StartActor{testing: true}).await;
+
     }
+
+    pub async fn start_actors_sequentially<K>(actors: &Vec<NamedActor<K>>)
+    where
+        K: Handler<StartActor> + Handler<StopActor>,
+        K::Context: ToEnvelope<K, StartActor>
+    {
+        for actor in actors {
+            println!("Send Start message to actor '{}' and wait for it", actor.name);
+            actor.addr.send(StartActor{testing: true}).await;
+        }
+    }
+
+    pub async fn start_actor<K>(actor: &NamedActor<K>) 
+    where
+        K: Handler<StartActor> + Handler<StopActor>,
+        K::Context: ToEnvelope<K, StartActor>
+    {
+        println!("Send Start message to actor '{}' and wait for it", actor.name);
+        actor.addr.send(StartActor{testing: true}).await;
+
+    }
+
+    pub fn do_start_actor<K>(actor: &NamedActor<K>)
+    where
+        K: Handler<StartActor> + Handler<StopActor>,
+        K::Context: ToEnvelope<K, StartActor>
+    {
+        println!("Send Start message to actor '{}' ", actor.name);
+        actor.addr.do_send(StartActor{testing: true})
+    }
+
+
+
+    pub fn do_stop_actor<K>(actor: &NamedActor<K>)
+    where
+        K: Handler<StopActor> + Handler<StartActor>,
+        K::Context: ToEnvelope<K, StopActor>
+    {
+        println!("Send Stop message to actor '{}' ", actor.name);
+        actor.addr.do_send(StopActor{})
+    }
+
+    pub async fn stop_actor<K>(actor: &NamedActor<K>)
+    where
+        K: Handler<StopActor>+ Handler<StartActor>,
+        K::Context: ToEnvelope<K, StopActor>
+    {
+        println!("Send Stop message to actor '{}' And wait for it.", actor.name);
+        actor.addr.send(StopActor{}).await;
+    }
+
 
 }

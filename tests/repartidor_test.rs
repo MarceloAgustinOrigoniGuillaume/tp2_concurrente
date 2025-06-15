@@ -173,7 +173,7 @@ async fn test_simple_delivery_integration_with_coordinator_initialization() {
     validator = coordinator_builder.get_messages().await;
     
     assert_eq!(
-        validator.len(), 1,
+        validator.len(), 2,
         "Messages sent is 1, since only 1 new message was added, the ask for dispatch orders"
     );
 }

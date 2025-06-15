@@ -53,23 +53,21 @@ impl Actor for DeliveryActor {
 
 
     fn started(&mut self, _ctx: &mut Self::Context) {
-
-        if self.address == "127.0.0.1:10000" {
-            let order = Order::new(&"127.0.0.1:10000".to_string(), self.location, (3,3));
-            println!("MOCK! ADD ONE ORDER! {:?}", order);
-            self.sender.do_send_any(DispatchOrder ::new(order));            
-        } else{
-            _ctx.address().do_send(AttemptJoinMessage{counter:1});
-        }
-
     }
 }
 
 
+impl Handler<StopActor> for DeliveryActor {
+    type Result = ();
+    fn handle(&mut self, _msg: StopActor, _ctx: &mut Context<Self>) -> Self::Result {        
+        _ctx.stop();
+    }
+}
+
 impl Handler<StartActor> for DeliveryActor {
     type Result = ();//ResponseActFuture<Self, ()>;
-    fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {        
-
+    fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {
+        _ctx.address().do_send(AttemptJoinMessage{counter:1});
     }
 }
 
