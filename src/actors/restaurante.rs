@@ -10,7 +10,12 @@ use crate::wrappers::cluster_sender::ClusterSender;
 use crate::actors::comensal::InformarPedidosDisponibles;
 use crate::actors::comensal::Notificar;
 use crate::common::estado_del_pedido::EstadoDelPedido::EnPreparacion;
+use crate::common::estado_del_pedido::EstadoDelPedido::Listo;
 use crate::common::estado_del_pedido::EstadoDelPedido::PagoRechazado;
+
+
+use crate::repartidor::messages::{DispatchOrder, Order};
+
 
 use crate::common::pedido::Pedido;
 
@@ -102,7 +107,8 @@ impl Handler<PedidosDisponibles> for Restaurante {
 
 
 #[derive(Serialize, Deserialize)]
-pub struct ProcesarPedido { }
+pub struct ProcesarPedido { 
+}
 impl Message for ProcesarPedido {
     type Result = ();
 }
@@ -117,6 +123,13 @@ impl Handler<ProcesarPedido> for Restaurante {
             );
 
             self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: EnPreparacion});
+            self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: Listo});
+
+            self.sender_coordinators_delivery.do_send_any(
+                DispatchOrder::new(
+                    Order::new(&pedido.comensal, pedido.ubicacion_comensal.clone(), self.ubicacion)
+                    )
+                );
 
             ctx.address().try_send(ProcesarPedido{}).unwrap();
         }

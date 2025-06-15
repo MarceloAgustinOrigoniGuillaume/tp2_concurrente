@@ -17,6 +17,9 @@ use crate::repartidor::messages::*;
 use crate::repartidor::sync_messages::*;
 use crate::common::signal_messages::*;
 
+use crate::common::estado_del_pedido::EstadoDelPedido::EnCamino;
+use crate::common::estado_del_pedido::EstadoDelPedido::Cancelado;
+use crate::actors::comensal::Notificar;
 
 
 const DELAY_CLEAN_DELIVERIES:u64 = 1500;
@@ -158,7 +161,17 @@ impl DeliveryCoordinator {
 
                         if id_saved == id{
 
+                            self.manager.do_send_to_external(&saved_order.client_adr, 
+                                &Notificar{
+                                    nuevo_estado_del_pedido: EnCamino
+                                }
+                                );
+
                             status.clear_active_order();
+
+                            
+
+
                             return true;
                         }
                         false
@@ -182,6 +195,15 @@ impl DeliveryCoordinator {
         }    
         println!("[Coordinator Delivery] Order not found in pending orders");
         None
+    }
+
+    fn pop_delivery_state(&mut self, delivery_adr: &String)-> Option<Option<Order>>{
+        match self.registered_deliveries.remove(delivery_adr) {
+            Some(status) =>{
+                Some(status.state.active_order)
+            },
+            None => None
+        }
     }
 
     fn remove_delivery_state(&mut self, delivery_adr: &String)-> bool{
@@ -681,10 +703,28 @@ impl Handler<CleanupDelivery> for DeliveryCoordinator {
     type Result = ();
 
     fn handle(&mut self, _msg: CleanupDelivery, _ctx: &mut Context<Self>) -> Self::Result {
-        if self.manager.is_leader() && self.remove_delivery_state(&_msg.delivery_addr){
-            println!("[Coordinator Delivery] Cleaned up delivery {} ", _msg.delivery_addr);
-            self.manager.do_send_all(&NotifyDeliveryWasRemoved::new(&_msg.delivery_addr));
+        if !self.manager.is_leader(){
+            return;
         }
+
+        match self.pop_delivery_state(&_msg.delivery_addr) {
+            Some(active_order) =>{
+                println!("[Coordinator Delivery] Cleaned up delivery {} ", _msg.delivery_addr);
+                self.manager.do_send_all(&NotifyDeliveryWasRemoved::new(&_msg.delivery_addr));
+
+                match active_order {
+                    Some(order)=>{
+                        self.manager.do_send_to_external(&order.client_adr, 
+                            &Notificar{
+                                nuevo_estado_del_pedido: Cancelado
+                            }
+                            );
+                    },
+                    _=>{}
+                }
+            },
+            _=>{}
+        };
     }
 }
 
