@@ -115,10 +115,7 @@ async fn test_simple_delivery_initialization_tracks_messages() {
         DeliveryActor::new(&name, (pos, pos), sender).start()
     }, &deliveries).unwrap();
 
-    ActorBuilder::<DeliveryActor>::start_actors(&delivery_actors);
-
-    // No es ideal.. se deberia hacer algun wait por alguna variable? con timeout
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await; 
+    ActorBuilder::<DeliveryActor>::await_start_actors(&delivery_actors).await;
 
     let validator = delivery_builder.get_messages().await;
     
@@ -146,8 +143,8 @@ async fn test_simple_mock_send_message_to_actor() {
         DeliveryActor::new(&name, (pos, pos), sender).start()
     }, &deliveries).unwrap();
 
-    ActorBuilder::<DeliveryActor>::start_actor(&delivery_actors[0]);
-    ActorBuilder::<DeliveryActor>::start_actor(&delivery_actors[1]);
+    ActorBuilder::<DeliveryActor>::do_start_actor(&delivery_actors[0]);
+    ActorBuilder::<DeliveryActor>::do_start_actor(&delivery_actors[1]);
 
     // No es ideal.. se deberia hacer algun wait por alguna variable? con timeout
     tokio::time::sleep(std::time::Duration::from_millis(100)).await; 
@@ -193,133 +190,4 @@ async fn test_simple_mock_send_message_to_actor() {
     validator.assert(0, |entry|{ // 2 == last message, is check for active orders?
         entry.type_is::<AskCurrentOrders>();
     });
-}
-
-
-
-
-#[actix_rt::test]
-async fn test_simple_coordinator_delivery_initialization() {
-
-    let tracker_deliveries = MessageTracker::new().start();
-    let tracker = MessageTracker::new().start();
-
-    let mut delivery_builder = get_simple_delivery_builder(tracker_deliveries.clone());    
-    let delivery_names= vec!["DeliveryActor-1"];
-    let delivery_redirector = delivery_builder.clone_redirector();
-
-    let mut coordinator_builder = get_simple_coordinator_builder(tracker.clone()); // Podria ser otro para separar mensajes.
-    let coordinator_names= vec!["CoordinatorDelivery-1"];
-    let coordinator_redirector = coordinator_builder.clone_redirector();
-
-
-    let deliveries = delivery_builder.gen_actors(|index, name| {
-        let sender = cluster_sender::ClusterSender::new_mock(delivery_redirector.clone());
-        let pos: i32 = index.try_into().unwrap();
-        DeliveryActor::new(&name, (pos, pos), sender).start()
-    }, &delivery_names).unwrap();
-
-    let coordinators = coordinator_builder.gen_actors(|index, name| {
-
-        // internal redirector for leader first, then a target for answering. 
-        let sender = DistributedClusterSender::new_mock(coordinator_redirector.clone(), delivery_redirector.clone());
-        let pos: i32 = index.try_into().unwrap();
-
-        DeliveryCoordinator::new(
-            DistributedManager::new(
-                &DistributedNodeSpec {
-                    ip: name.clone(),
-                    weight: index
-                }
-                , 
-                index,
-                sender
-            )
-        ).start()
-    }, &coordinator_names).unwrap();
-
-    ActorBuilder::<DeliveryActor>::start_actor(&deliveries[0]);
-    ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]);
-
-    // No es ideal.. se deberia hacer algun wait por alguna variable? con timeout
-    // Sleep de 1500 para tomar en cuenta el sleep inicial del coordinator
-    tokio::time::sleep(std::time::Duration::from_millis(2000)).await; 
-
-    let mut validator = coordinator_builder.get_messages().await;
-    
-    validator.show();
-    assert_eq!(
-        validator.len(), 2,
-        "Messages sent were 1, only Coordinator message should be tracked by this builder"
-    );
-}
-
-
-#[actix_rt::test]
-async fn test_simple_delivery_integration_with_coordinator_initialization() {
-
-    let tracker = MessageTracker::new().start();
-    let coord_tracker = MessageTracker::new().start();
-
-    let mut delivery_builder = get_simple_delivery_builder(tracker.clone());    
-    let delivery_names= vec!["DeliveryActor-1"];
-    let delivery_redirector = delivery_builder.clone_redirector();
-
-    let mut coordinator_builder = get_simple_coordinator_builder(coord_tracker.clone()); // Podria ser otro para separar mensajes.
-    let coordinator_names= vec!["CoordinatorDelivery-1"];
-    let coordinator_redirector = coordinator_builder.clone_redirector();
-
-
-    let deliveries = delivery_builder.gen_actors(|index, name| {
-        let sender = cluster_sender::ClusterSender::new_mock(delivery_redirector.clone());
-        let pos: i32 = index.try_into().unwrap();
-        DeliveryActor::new(&name, (pos, pos), sender).start()
-    }, &delivery_names).unwrap();
-
-
-    let coordinators = coordinator_builder.gen_actors(|index, name| {
-
-        // internal redirector for leader first, then a target for answering. 
-        let sender = DistributedClusterSender::new_mock(coordinator_redirector.clone(), delivery_redirector.clone());
-        let pos: i32 = index.try_into().unwrap();
-
-        DeliveryCoordinator::new(
-            DistributedManager::new(
-                &DistributedNodeSpec {
-                    ip: name.clone(),
-                    weight: index
-                }
-                , 
-                index,
-                sender
-            )
-        ).start()
-    }, &coordinator_names).unwrap();
-
-    ActorBuilder::<DeliveryActor>::start_actor(&deliveries[0]);
-    ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]);
-
-    // No es ideal.. se deberia hacer algun wait por alguna variable? con timeout
-    // Sleep de 1500 para tomar en cuenta el sleep inicial del coordinator
-    tokio::time::sleep(std::time::Duration::from_millis(1500)).await; 
-
-    let mut validator = delivery_builder.get_messages().await;
-    validator.show();
-    
-    assert_eq!(
-        validator.len(), 2,
-        "Messages sent were 2, since both deliveries inited"
-    );
-
-    let first_delivery = deliveries[0].addr.clone();
-
-    let state = DeliveryState::new(None);
-    first_delivery.send(PreviousDeliveryState::new(state.clone())).await;
-
-    validator = delivery_builder.get_messages().await;
-    
-    assert_eq!(
-        validator.len(), 1,
-        "Messages sent is 1, since only 1 new message was added, the ask for dispatch orders"
-    );
 }

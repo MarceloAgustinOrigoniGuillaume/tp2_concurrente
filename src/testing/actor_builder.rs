@@ -267,8 +267,15 @@ where T: Actor+ Handler<StartActor>+ Handler<StopActor>
         K: Handler<StopActor>+ Handler<StartActor>,
         K::Context: ToEnvelope<K, StopActor>
     {
-        println!("Send Stop message to actor '{}' And wait for it.", actor.name);
+        println!("Send Stop message to actor '{}' And wait for it to be handled", actor.name);
         actor.addr.send(StopActor{}).await;
+
+        // Esto no funciona apriori.
+        //match actor.addr.connected().await {
+        //    Err(err)=>{
+        //        println!("Error when stopping actor '{}' {:?}",actor.name, err);
+        //    }
+        //}
     }
 
 
