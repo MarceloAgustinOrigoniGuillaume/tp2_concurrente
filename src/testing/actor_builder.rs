@@ -11,6 +11,9 @@ use std::any::type_name;
 use crate::testing::message_tracker::MessageTracker;
 use crate::testing::actor_tracker_redirector::ActorTrackerRedirector;
 use crate::testing::redirect::event_redirector::EventRedirector;
+use crate::testing::redirect::cluster_event_redirector::ClusterEventRedirector;
+use crate::testing::redirect::redirector_all::RedirectorAll;
+
 use crate::testing::redirect::simple_redirector::SimpleRedirector;
 
 use std::sync::{Arc
@@ -23,6 +26,7 @@ use crate::testing::actor_messages::*;
 
 //use tokio::sync::{RwLock};
 
+#[derive(Debug)]
 pub struct NamedActor<T: Actor+ Handler<StartActor> >{
     pub name: String,
     pub addr:Addr<T>
@@ -30,7 +34,11 @@ pub struct NamedActor<T: Actor+ Handler<StartActor> >{
 
 
 pub type RedirectorType<T> = Arc<RwLock<ActorTrackerRedirector<T>>>;
-pub type DelegateRedirectorType = Arc<RwLock<dyn EventRedirector + Send>>;
+
+
+
+pub type SyncDelegateRedirectorType<'a> = std::sync::RwLockReadGuard<'a, dyn RedirectorAll + Send>;
+pub type DelegateRedirectorType = Arc<RwLock<dyn RedirectorAll + Send>>;
 
 pub fn DEF_REDIRECTOR() -> DelegateRedirectorType {
     Arc::new(RwLock::new(SimpleRedirector::new()))

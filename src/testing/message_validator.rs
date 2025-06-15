@@ -95,4 +95,14 @@ impl MessageValidator {
     }
 
 
+    pub fn show(&self){
+
+        let mut ind:usize = 0;
+        println!("\n----------SHOW VALIDATOR MESSAGES {}",self.messages.len() );
+        for message in &self.messages {
+            println!("{} => {:?}", ind, message);
+        }
+        println!("----------SHOW VALIDATOR MESSAGES END\n");
+    }
+
 }

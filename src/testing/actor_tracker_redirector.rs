@@ -8,6 +8,9 @@ use serde::de::DeserializeOwned;
 
 use crate::testing::redirect::event_redirector::EventRedirector;
 use crate::testing::redirect::cluster_event_redirector::ClusterEventRedirector;
+use crate::testing::redirect::redirector_all::RedirectorAll;
+
+use crate::redirect::messages::*;
 
 use crate::deserial::resolver::*;
 
@@ -16,11 +19,18 @@ use crate::deserial::resolver::*;
 use crate::testing::message_tracker::MessageTracker;
 use crate::testing::actor_messages::*;
 
+
+//const BROADCAST_TYPE: String = BroadCastMessage::name_type();
+//UnicastMessage::name_type()
+//AnycastMessage::name_type()
+
+
 pub struct ActorTrackerRedirector<T: Actor>{
     target: Addr<MessageTracker>,
     external_actors: HashMap<String, Addr<T>>,
-    resolver: ResolverBuilder<T>
+    resolver: ResolverBuilder<T>,
 }
+
 
 impl<T> ActorTrackerRedirector<T>
 where T: Actor
@@ -55,11 +65,22 @@ where T: Actor
             None => println!("[Message Tracker Redirect] Received not supported event {:?}", event.event_type)
         }        
     }
+
 }
+
+
+impl<T> RedirectorAll for ActorTrackerRedirector<T>
+where T: Actor {
+
+}
+
+
 impl<T> EventRedirector for ActorTrackerRedirector<T>
 where T: Actor {
     fn do_send_to_external(&self, target: &String, event: Event){
         println!("[Message Tracker Redirect] GOT DO SEND EXTERNAL {} Event Type:: {}", target, event.event_type);
+
+        //
 
         match self.external_actors.get(target) {
             Some(redirector) => {
@@ -75,7 +96,7 @@ where T: Actor {
     fn do_send_any(&self, event: Event){
         println!("[Message Tracker Redirect] GOT DO SEND ANY Event Type:: {}", event.event_type);
         self.target.do_send( EventMessage {
-            transmission_type: "ANY".to_string(),
+            transmission_type: AnycastMessage::name_type(),
             event:event
         });
     }
@@ -87,16 +108,30 @@ where T: Actor {
 
     fn do_send_to(&self, index:usize, event:Event){
         println!("[Message Tracker Redirect] GOT DO SEND TO {} Event Type:: {}", index, event.event_type);
-
+        //BroadCastMessage::name_type()
+        
+        self.target.do_send( EventMessage {
+            transmission_type: UnicastMessage::name_type(),
+            event:event
+        });
     }
 
 
     fn do_send_all(&self, event: Event){
         println!("[Message Tracker Redirect] GOT DO SEND ALL Event Type:: {}", event.event_type);
+        self.target.do_send( EventMessage {
+            transmission_type: BroadCastMessage::name_type(),
+            event:event
+        });
+
     }
 
     fn do_send_higher(&self, index: usize, event:Event){
         println!("[Message Tracker Redirect] GOT DO SEND HIGHER {} Event Type:: {}",index, event.event_type);
+        self.target.do_send( EventMessage {
+            transmission_type: BroadCastMessage::name_type(),
+            event:event
+        });
     }
 
     

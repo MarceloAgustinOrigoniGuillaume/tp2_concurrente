@@ -5,6 +5,7 @@ use serde::de::DeserializeOwned;
 
 use crate::testing::redirect::event_redirector::EventRedirector;
 use crate::testing::redirect::cluster_event_redirector::ClusterEventRedirector;
+use crate::testing::redirect::redirector_all::RedirectorAll;
 
 pub struct SimpleRedirector;
 
@@ -13,6 +14,10 @@ impl SimpleRedirector {
         SimpleRedirector { 
         }                
     }
+}
+
+impl RedirectorAll for SimpleRedirector{
+
 }
 
 impl EventRedirector for SimpleRedirector {

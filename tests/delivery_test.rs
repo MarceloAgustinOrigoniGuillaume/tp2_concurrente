@@ -1,40 +1,30 @@
 //use pedidos_rust::json_compare;
 use actix::prelude::*;
+//use pedidos_rust::deserial::event::Event;
+
+
 
 use pedidos_rust::wrappers::cluster_sender;
-use pedidos_rust::repartidor::delivery::DeliveryActor;
-use pedidos_rust::repartidor::messages::*;
-
-use pedidos_rust::deserial::event::Event;
 use pedidos_rust::testing::distributed_cluster_sender::DistributedClusterSender;
 
-use pedidos_rust::testing::actor_messages::*;
-use pedidos_rust::testing::message_validator::MessageValidator;
-
-//use pedidos_rust::testing::redirect::simple_redirector::SimpleRedirector;
-
-use pedidos_rust::testing::message_tracker::MessageTracker;
+use pedidos_rust::configs::DistributedNodeSpec;
 use pedidos_rust::deserial::resolver::*;
 
 
-//use pedidos_rust::testing::actor_tracker_redirector::ActorTrackerRedirector;
+use pedidos_rust::testing::message_tracker::MessageTracker;
+use pedidos_rust::testing::actor_messages::*;
 use pedidos_rust::testing::actor_builder::*;
-
 use pedidos_rust::testing::shortcuts::*;
+//use pedidos_rust::testing::message_validator::MessageValidator;
 
+
+use pedidos_rust::repartidor::delivery::DeliveryActor;
+use pedidos_rust::repartidor::messages::*;
+use pedidos_rust::repartidor::coordinator::DeliveryCoordinator;
+use pedidos_rust::common::distributed_manager::DistributedManager;
 
 
 use std::sync::{Arc, Mutex};
-
-#[test]
-fn simple_test_mock_class() {
-    let dist_sender = DistributedClusterSender::new_mock();
-    assert!(
-        dist_sender.addr_len() == 1,
-        "ADDR LEN == 3"
-    );
-}
-
 
 
 #[actix_rt::test]
@@ -203,116 +193,133 @@ async fn test_simple_mock_send_message_to_actor() {
     validator.assert(0, |entry|{ // 2 == last message, is check for active orders?
         entry.type_is::<AskCurrentOrders>();
     });
-
-
-
-}
-
-
-#[actix_rt::test]
-async fn test_simple_delivery_initialization_is_redirected() {
-
-    //let tracker = MessageTracker::new().start();
-
-    
-    //let mut coordination_builder = get_simple_delivery_builder(tracker.clone());
-    //let coordinators= vec!["CoordDeliveries-1", "CoordDeliveries-2"];
-    
 }
 
 
 
 
+#[actix_rt::test]
+async fn test_simple_coordinator_delivery_initialization() {
+
+    let tracker_deliveries = MessageTracker::new().start();
+    let tracker = MessageTracker::new().start();
+
+    let mut delivery_builder = get_simple_delivery_builder(tracker_deliveries.clone());    
+    let delivery_names= vec!["DeliveryActor-1"];
+    let delivery_redirector = delivery_builder.clone_redirector();
+
+    let mut coordinator_builder = get_simple_coordinator_builder(tracker.clone()); // Podria ser otro para separar mensajes.
+    let coordinator_names= vec!["CoordinatorDelivery-1"];
+    let coordinator_redirector = coordinator_builder.clone_redirector();
 
 
+    let deliveries = delivery_builder.gen_actors(|index, name| {
+        let sender = cluster_sender::ClusterSender::new_mock(delivery_redirector.clone());
+        let pos: i32 = index.try_into().unwrap();
+        DeliveryActor::new(&name, (pos, pos), sender).start()
+    }, &delivery_names).unwrap();
 
-/*
+    let coordinators = coordinator_builder.gen_actors(|index, name| {
+
+        // internal redirector for leader first, then a target for answering. 
+        let sender = DistributedClusterSender::new_mock(coordinator_redirector.clone(), delivery_redirector.clone());
+        let pos: i32 = index.try_into().unwrap();
+
+        DeliveryCoordinator::new(
+            DistributedManager::new(
+                &DistributedNodeSpec {
+                    ip: name.clone(),
+                    weight: index
+                }
+                , 
+                index,
+                sender
+            )
+        ).start()
+    }, &coordinator_names).unwrap();
+
+    ActorBuilder::<DeliveryActor>::start_actor(&deliveries[0]);
+    ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]);
+
+    // No es ideal.. se deberia hacer algun wait por alguna variable? con timeout
+    // Sleep de 1500 para tomar en cuenta el sleep inicial del coordinator
+    tokio::time::sleep(std::time::Duration::from_millis(2000)).await; 
+
+    let mut validator = coordinator_builder.get_messages().await;
+    
+    validator.show();
+    assert_eq!(
+        validator.len(), 2,
+        "Messages sent were 1, only Coordinator message should be tracked by this builder"
+    );
+}
+
 
 #[actix_rt::test]
-async fn unit_test_new_delivery_registration() {
+async fn test_simple_delivery_integration_with_coordinator_initialization() {
 
     let tracker = MessageTracker::new().start();
-    let cloned_tracker = tracker.clone();
+    let coord_tracker = MessageTracker::new().start();
 
-    let mock_sender = cluster_sender::ClusterSender::new_mock(
-            Box::new(
-                    move |event: Event| {
-                        cloned_tracker.do_send(EventMessage{event: event});
-                    }
+    let mut delivery_builder = get_simple_delivery_builder(tracker.clone());    
+    let delivery_names= vec!["DeliveryActor-1"];
+    let delivery_redirector = delivery_builder.clone_redirector();
+
+    let mut coordinator_builder = get_simple_coordinator_builder(coord_tracker.clone()); // Podria ser otro para separar mensajes.
+    let coordinator_names= vec!["CoordinatorDelivery-1"];
+    let coordinator_redirector = coordinator_builder.clone_redirector();
+
+
+    let deliveries = delivery_builder.gen_actors(|index, name| {
+        let sender = cluster_sender::ClusterSender::new_mock(delivery_redirector.clone());
+        let pos: i32 = index.try_into().unwrap();
+        DeliveryActor::new(&name, (pos, pos), sender).start()
+    }, &delivery_names).unwrap();
+
+
+    let coordinators = coordinator_builder.gen_actors(|index, name| {
+
+        // internal redirector for leader first, then a target for answering. 
+        let sender = DistributedClusterSender::new_mock(coordinator_redirector.clone(), delivery_redirector.clone());
+        let pos: i32 = index.try_into().unwrap();
+
+        DeliveryCoordinator::new(
+            DistributedManager::new(
+                &DistributedNodeSpec {
+                    ip: name.clone(),
+                    weight: index
+                }
+                , 
+                index,
+                sender
             )
-        );
+        ).start()
+    }, &coordinator_names).unwrap();
 
-    let address = "Paseo Colon".to_string();
+    ActorBuilder::<DeliveryActor>::start_actor(&deliveries[0]);
+    ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]);
 
-    let delivery = DeliveryActor::new(&address, (2, 2), mock_sender).start();
-
-    let state = DeliveryState::new(None);
-    
     // No es ideal.. se deberia hacer algun wait por alguna variable? con timeout
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await; 
-    delivery.send(PreviousDeliveryState::new(state.clone())).await;
+    // Sleep de 1500 para tomar en cuenta el sleep inicial del coordinator
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await; 
 
-
-    let messages = MessageValidator::from((tracker.send(GetCheckpoint{}).await)
-                    .expect("Mailbox was not full, and you should be able to get the current messages"));
+    let mut validator = delivery_builder.get_messages().await;
+    validator.show();
     
-    let req = messages.get(0);
-    req.type_is::<RegisterDelivery>();
-    
-    if let Some(msg) = req.deserial::<RegisterDelivery>() {
-        assert_eq!(msg.address, address, "address is not right");
-        assert_eq!(msg.location, (2,2), "location is not right");
-    }
-
-    messages.get(1).type_is::<AskCurrentOrders>();
-
-    assert!(
-        messages.len() == 2,
-        "Messages sent are a total of 2"
+    assert_eq!(
+        validator.len(), 2,
+        "Messages sent were 2, since both deliveries inited"
     );
 
-}
-
-// Version Con mutex... usando otra clase no el actor. 
-#[actix_rt::test]
-async fn unit_test_delivery_sends_register() {
-
-    let tracker = Arc::new(Mutex::new(MessageTracker::new()));
-
-
-    let cloned_tracker = Arc::clone(&tracker);
-
-
-    let mock_sender = cluster_sender::ClusterSender::new_mock(
-            Box::new(
-                    move |event: Event| {
-                        println!("[MESSAGE TRACKING] New message of type {} :: data {}", event.event_type , event.data);
-                        let mut data = cloned_tracker.lock().unwrap();    
-                        data.push(event);
-                    }
-
-            )
-        );
-
-
-    let address = "Paseo Colon".to_string();
-
-    let delivery = DeliveryActor::new(&address, (2, 2), mock_sender).start();
+    let first_delivery = deliveries[0].addr.clone();
 
     let state = DeliveryState::new(None);
-    delivery.send(PreviousDeliveryState::new(state.clone())).await;
-    let new_tracker = tracker.lock().unwrap();    
-    assert!(
-        new_tracker.len() == 2,
-        "Messages sent are a total of 2"
+    first_delivery.send(PreviousDeliveryState::new(state.clone())).await;
+
+    validator = delivery_builder.get_messages().await;
+    
+    assert_eq!(
+        validator.len(), 1,
+        "Messages sent is 1, since only 1 new message was added, the ask for dispatch orders"
     );
-
-    assert!(
-        new_tracker.len() == 5,
-        "Messages sent are a total of 5"
-    );
-
-
 }
-
-*/
