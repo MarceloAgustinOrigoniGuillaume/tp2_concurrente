@@ -1,8 +1,8 @@
 use crate::actors::comensal::InformarRestaurantesCercanosA;
-use crate::common::signal_messages::StartActor;
+use crate::common::signal_messages::{StartActor, StopActor};
 use crate::wrappers::cluster_sender::ClusterSender;
 use crate::wrappers::distributed_cluster_sender::DistributedClusterSender;
-use actix::{Actor, Context, Handler, Message};
+use actix::{Actor, Context, Handler, Message,ActorContext};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -28,6 +28,11 @@ impl RegistroRestaurantes {
 }
 impl Actor for RegistroRestaurantes {
     type Context = Context<Self>;
+    fn stopped(&mut self, _ctx: &mut Self::Context) {
+        self.nodos_registros.on_stop(&self.address);
+    }
+
+
 }
 
 impl Handler<StartActor> for RegistroRestaurantes {
@@ -39,6 +44,15 @@ impl Handler<StartActor> for RegistroRestaurantes {
             });
     }
 }
+
+impl Handler<StopActor> for RegistroRestaurantes {
+    type Result = ();
+    fn handle(&mut self, _msg: StopActor, ctx: &mut Context<Self>) -> Self::Result {
+        ctx.stop();
+    }
+}
+
+
 
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
