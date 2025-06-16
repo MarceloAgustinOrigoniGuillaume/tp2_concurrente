@@ -496,6 +496,7 @@ async fn test_simple_leader_election() {
     .await; // Wait for timeouts on register and set leader
 
     let validator = coordinator_builder.get_messages().await;
+
     //[Register, StartElection, NewLeader Notif]
 
     //let target_for_delivery = EventValidator::name_target(&deliveries[0].name); 
@@ -515,6 +516,79 @@ async fn test_simple_leader_election() {
     println!("------------- THIRD COORD");
     third_coord_msgs.show();
 
-    assert!(false);
+    // Verify only 1 NewLeaderMessage
+
+    let count_new_leaders = validator.iter().filter(|entry| entry.has_type::<NewLeaderMessage>()).count();
+    assert_eq!(count_new_leaders, 1, "Only 1 NewLeaderMessage was sent.");
+
+
+    assert_eq!(
+        first_coord_msgs.len(),
+        2,
+        "First Coordinator lesser weight should have sent 2 messages, [RegisterNode, StartElection]"
+    );
+
+    assert_eq!(
+        second_coord_msgs.len(),
+        3,
+        "Second Coordinator should have sent 3 messages, [RegisterNode, StartElection, Ack]"
+    );
+
+    assert_eq!(
+        third_coord_msgs.len(),
+        6,
+        "First Coordinator lesser weight should have sent 6 messages, [RegisterNode, StartElection, 2 ACKS, NewLeader , Hearbeat]"
+    );
+
+    // Only verify third coord?
+    third_coord_msgs.assert(0, |entry| {
+        // First message from delivery
+        entry.type_is::<RegisterDistributedNode>();
+        if let Some(msg) = entry.deserial::<RegisterDistributedNode>() {
+            assert_eq!(msg.address, coordinators[2].name, "address/name is not right");
+        }
+    });
+
+    third_coord_msgs.assert(1, |entry| {
+        // First message from delivery
+        entry.type_is::<ElectionMessage>();
+        if let Some(msg) = entry.deserial::<ElectionMessage>() {
+            assert_eq!(msg.address, coordinators[2].name, "address/name is not right");
+            assert_eq!(msg.number, 2, "weight is not right");
+        }
+    });
+
+    let first_ack = third_coord_msgs.get_ref(2);
+    let second_ack = third_coord_msgs.get_ref(3);
+    
+    first_ack.type_is::<AckMessage>();
+    second_ack.type_is::<AckMessage>();
+
+    let target_first_node = UnicastMessage::name_type(0);
+    let target_second_node = UnicastMessage::name_type(1);
+
+    // Take into account order may be different.
+    assert!(
+        (first_ack.has_target_str(&target_first_node) && second_ack.has_target_str(&target_second_node))
+        ||
+        (first_ack.has_target_str(&target_second_node) && second_ack.has_target_str(&target_first_node))
+        ,
+        "First ack and Second ack did not give an ack to both first node and second node."
+        );
+
+    third_coord_msgs.assert(4, |entry| {
+        entry.type_is::<NewLeaderMessage>();
+        if let Some(msg) = entry.deserial::<NewLeaderMessage>() {
+            assert_eq!(msg.address, coordinators[2].name, "address/name is not right");
+        }
+    });
+
+    third_coord_msgs.assert(5, |entry| {
+        entry.type_is::<LeaderHearbeat>();
+        if let Some(msg) = entry.deserial::<LeaderHearbeat>() {
+            assert_eq!(msg.address, coordinators[2].name, "address/name is not right");
+        }
+    });
+
 
 }
