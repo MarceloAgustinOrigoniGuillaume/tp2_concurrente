@@ -1,16 +1,50 @@
 [![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/YmMajyCa)
 
+## Índice
 
-# Como correr los tests
+- [Como correr el Proyecto](#como-correr-el-proyecto)
+- Primera entrega: Diseño
+    - [Supuestos](#supuestos)
+    - [Protolos de Transporte](#protolos-de-transporte)
+    - [Herramientas de Concurrencia Distribuida](#herramientas-de-concurrencia-distribuida)
+    - [Comensal](#comensal)
+    - [Enum: EstadoDelPedido](#enum-estadodelpedido)
+    - [Restaurante](#restaurante)
+    - [Repartidor](#repartidor)
+    - [GatewayDePago](#gatewaydepago)
+    - [NodoCoordinador](#nodocoordinador)
+    - [RegistroRestaurantes](#registrorestaurantes)
+    - [NodoBackup](#nodobackup)
+- Primera entrega: Diagramas
+    - [Diagramas de procesos](#diagramas-de-procesos)
+    - [Casos de Interes](#diagramas-casos-de-interes)
+    - [Eleccion de lider](#eleccion-de-lider)
+    - [Exclusion mutua](#exclusion-mutua)
+- Primera entrega: Preguntas
+    - [Preguntas](#preguntas)
+
+- Segunda entrega: Cambios
+    - [Enum: EstadoDelPedido](#enum-estadodelpedido-2)
+    - [RegistroRestaurantes](#registrorestaurantes-2)
+
+
+# Como correr el Proyecto
+
 Para correr un compilable
 ```
-cargo run --bin <compilable> <parametros> 
+cargo run --bin <compilable> <parametros>
 ```
 
 Para correr los tests
 ```
-cargo test --features test-utils 
+cargo test --features test-utils
 ```
+
+
+
+
+---
+
 
 
 
@@ -303,6 +337,7 @@ Informa restaurantes disponibles por ubicacion.
 ### Estado Interno
 ```
 nodos_registros: Array<RegistroRestaurantes>
+restaurantes: HashMap<Restaurante, ubicacion>,
 ```
 
 ### Mensajes que Envia
@@ -446,3 +481,116 @@ Perdida de Restaurante registrado
 
 23. Repartidor **=envia=>** NotificarEntrega(Comensal, ubicacion_comensal: (int, int)) **=se envia a=>** NodoCoordinador
     > el repartidor notifica al Nodo Coordinador que el pedido fue entregado
+
+# Diagramas Casos de Interes
+
+Para detallar a la identidad RegistroRestaurantes modelamos lo siguiente:
+
+![alt text](./doc_imgs/funcionamientoDeEntidadRegistroRestaurante.png)
+
+Puede suceder que Restaurante se caiga y luego restaure su estado anterior:
+
+![alt text](./doc_imgs/elRestauranteSeCaeDuranteUnPedidoYVuelve.png)
+
+O que Restaurante se caiga y no vuelva:
+
+![alt text](./doc_imgs/unRestauranteSeCaeDuranteUnPedidoYNoVuelve.png)
+
+En este ultimo caso, internamente se realizara el siguiente "consenso" entre las instancias NodoBackup existentes:
+
+![alt text](./doc_imgs/consensoEntreNodosFrenteALaCaidaDeUnRestaurante.png)
+
+## Eleccion de lider
+El siguiente diagrama aplica para estos casos:
+
+- Se cae el NodoBackup
+- Eleccion de NodoCoordinador
+    - Por ejemplo, de los repartidores luego de que se cae el coordinador
+
+![alt text](./doc_imgs/eleccionDeLiderEntreNodosFrenteALaCaidaDelLider.png)
+
+## Exclusion mutua
+
+El siguiente diagrama lo utilizamos para modelar el caso de que un pedido intenta ser tomado por mas de un Repartidor:
+
+![alt text](./doc_imgs/dosRepartidoresIntentanTomarUnMismoPedido.png)
+
+## Preguntas
+
+`
+Este nodo backup y registro de restaurantes son una unica instancia de un proyecto? Por que no puede hacerlo el restaurante?
+`
+
+No, son nodos distintos con responsabilidades diferentes.
+
+- NodoBackup : Mantiene una copia del listado de pedidos activos de los restaurantes
+- RegistroRestaurantes : Mantiene listado de restaurantes activos e indica por cercanía a los comensales.
+
+Existen para mantener los broadcasts controlados. Se asume que se tendrá una cantidad fija de nodos backup , no de restaurantes.
+
+`
+¿Que pasa cuando se cae cada una de las aplicaciones del sistema?
+`
+
+- Comensal: Se vuelve al estado inicial
+- Restaurante: Si el Restaurante se recupera puede recuperar su estado del NodoBackup
+- Repartidor: Puede recuperar estado, pero el NodoCordinador descarta el pedido y notifica al Comensal luego de un time-out
+- GatewayDePago: Asumimos que el Gateway de pago es resiliente
+- NodoCoordinador: Hay multiples nodos distribuidos, pide estado por broadcast
+- RegistroRestaurantes: Hay multiples nodos distribuidos, pide estado por broadcast
+- NodoBackup: Hay multiples nodos distribuidos, pide estado por broadcast
+
+`
+¿Que pasa si se cae un restaurante que esta preparando un pedido? Que pasa con el pedido, el repartidor y comensal?
+`
+
+- Comensal: no recupera estado anterior, pero, le van a seguir llegando notificaciones del pedido
+- Restaurante: Puede obtener su estado y retomar su ejecución si vuelve antes del timeout del NodoBackup
+- Repartidor: Puede obtener su estado y retomar su ejecución si vuelve antes del timeout del NodoCoordinador
+
+
+
+
+---
+
+
+
+
+# Segunda entrega: Cambios
+
+## Enum: EstadoDelPedido 2
+
+### Motivación de los cambios
+
+Se agregaron notificaciones y estados extras para el estado del pedido
+
+```
+    Tomado,
+    Pagando,
+    PagoAceptado
+```
+
+
+
+---
+
+
+
+
+## RegistroRestaurantes 2
+
+### Motivación de los cambios
+
+Se agregaron mensajes para la sincronización y recuperación de caídas
+
+### Mensajes que Envia
+```
+RestaurarOInicializarEstado(nodo_registro: RegistroRestaurantes) =se envia a=> RegistroRestaurantes
+RestaurarEstado(restaurantes: Array<(RegistroRestaurantes, ubicacion)) =se envia a=> RegistroRestaurantes
+```
+
+### Mensajes que Recibe
+```
+RegistroRestaurantes =envia=> RestaurarOInicializarEstado(nodo_registro: RegistroRestaurantes)
+RegistroRestaurantes =envia=> RestaurarEstado(restaurantes: Array<(RegistroRestaurantes, ubicacion))
+```
