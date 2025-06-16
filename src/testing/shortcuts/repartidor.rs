@@ -1,7 +1,7 @@
 //use crate::testing::actor_messages::*;
 //use crate::common::signal_messages::*;
 
-use actix::prelude::{Actor, Addr, Handler};
+use actix::prelude::{Actor, Addr};
 
 use crate::wrappers::cluster_sender;
 use crate::wrappers::distributed_cluster_sender::DistributedClusterSender;
@@ -137,7 +137,7 @@ pub fn generate_coordinator_delivery_actors(
                 delivery_redirector.clone(),
             );
 
-            let pos: i32 = index.try_into().unwrap();
+            let _pos: i32 = index.try_into().unwrap();
 
             DeliveryCoordinator::new(DistributedManager::new(
                 &DistributedNodeSpec {

@@ -1,27 +1,15 @@
 use actix::prelude::*;
 
 use crate::configs::DistributedNodeSpec;
+use crate::deserial::message_sender::serialize_message;
+use crate::testing::redirect::direct_sender::DirectSender;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::deserial::event::Event;
-use crate::redirect::messages::*;
-
-use crate::testing::redirect::delegate_sender::*;
-use crate::testing::redirect::direct_sender::DirectSender;
-//use crate::testing::redirect::event_redirector::EventRedirector;
-use crate::testing::redirect::simple_redirector::SimpleRedirector;
-
-//use crate::deserial::message_sender::MessageSender;
-use crate::deserial::message_sender::*;
-
-use crate::testing::actor_builder::{DEF_REDIRECTOR, DelegateRedirectorType};
-use crate::testing::actor_tracker_redirector::ActorTrackerRedirector;
-
-use std::any::type_name;
+use crate::testing::actor_builder::{DelegateRedirectorType, def_redirector};
 
 use serde_json;
-fn to_json_string<T: Serialize>(val: &T) -> serde_json::Result<String> {
+fn _to_json_string<T: Serialize>(val: &T) -> serde_json::Result<String> {
     serde_json::to_string(val)
 }
 
@@ -40,9 +28,9 @@ impl ClusterSender {
         }
     }
 
-    pub fn new(cluster_addresses: Vec<DistributedNodeSpec>) -> Self {
+    pub fn new(_cluster_addresses: Vec<DistributedNodeSpec>) -> Self {
         ClusterSender {
-            redirector: DEF_REDIRECTOR(),
+            redirector: def_redirector(),
             name: "".to_string(),
         }
     }
@@ -80,7 +68,7 @@ impl ClusterSender {
         //self.get_sender_for_addr(addr).do_send(message);
     }
 
-    pub fn get_sender_for_addr(&self, addr: &String) -> ExternalSenderType {
+    pub fn get_sender_for_addr(&self, _addr: &String) -> ExternalSenderType {
         DirectSender::new()
     }
 

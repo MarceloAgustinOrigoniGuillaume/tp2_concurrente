@@ -23,7 +23,6 @@ use pedidos_rust::testing::message_validator::MessageValidator;
 use pedidos_rust::common::distributed_messages::*;
 use pedidos_rust::redirect::messages::*;
 use pedidos_rust::repartidor::messages::*;
-use pedidos_rust::repartidor::sync_messages::*;
 
 #[actix_rt::test]
 async fn test_simple_delivery_initialization_tracks_messages() {
@@ -89,7 +88,7 @@ async fn test_simple_mock_send_message_to_actor() {
     let first_delivery = deliveries[0].addr.clone();
 
     let state = DeliveryState::new(None);
-    first_delivery
+    let _ = first_delivery
         .send(PreviousDeliveryState::new(state.clone()))
         .await;
 
@@ -130,7 +129,7 @@ async fn test_simple_coordinator_delivery_initialization() {
 
     ActorBuilder::<DeliveryActor>::start_actor(&deliveries[0]).await;
 
-    let mut validator = coordinator_builder.get_messages().await;
+    let validator = coordinator_builder.get_messages().await;
 
     let coordinator_validator = MessageValidator::from_iter(
         validator
@@ -195,7 +194,7 @@ async fn test_simple_delivery_integration_with_coordinator_initialization() {
 
     ActorBuilder::<DeliveryActor>::start_actor(&deliveries[0]).await;
 
-    let mut validator = coordinator_builder.get_messages().await;
+    let validator = coordinator_builder.get_messages().await;
 
     /*
     let coordinator_validator = MessageValidator::from_iter(

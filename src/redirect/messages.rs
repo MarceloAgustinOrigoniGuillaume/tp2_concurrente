@@ -41,7 +41,7 @@ pub struct RecoveredMessage {
 
 impl RecoveredMessage {
     pub fn name_type(index: usize) -> String {
-        return format!("{}({})", type_name::<Self>(), index);
+        format!("{}({})", type_name::<Self>(), index)
     }
 }
 
@@ -76,7 +76,7 @@ impl BroadCastMessage {
     }
 
     pub fn name_type(index: usize) -> String {
-        return format!("{}({})", type_name::<Self>(), index);
+        format!("{}({})", type_name::<Self>(), index)
     }
 }
 
@@ -110,7 +110,7 @@ impl UnicastMessage {
         Event::new(&self.kind, &self.payload)
     }
     pub fn name_type(index: usize) -> String {
-        return format!("{}({})", type_name::<Self>(), index);
+        format!("{}({})", type_name::<Self>(), index)
     }
 }
 

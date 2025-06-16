@@ -1,6 +1,5 @@
 use actix::prelude::Message;
 
-use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::deserial::event::Event;

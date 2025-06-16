@@ -3,9 +3,6 @@ use actix::prelude::{Actor, Addr};
 use crate::deserial::event::Event;
 use std::collections::HashMap;
 
-use serde::Serialize;
-use serde::de::DeserializeOwned;
-
 use crate::testing::redirect::cluster_event_redirector::ClusterEventRedirector;
 use crate::testing::redirect::event_redirector::EventRedirector;
 use crate::testing::redirect::redirector_all::RedirectorAll;
@@ -95,7 +92,7 @@ where
     }
 
     fn send_to_index(&self, index: usize, event: &Event) {
-        if (index < self.addresses.len()) {
+        if index < self.addresses.len() {
             println!(
                 "[MessageTracker Redirect] Invalid index for redirect {}",
                 index

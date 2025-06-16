@@ -9,18 +9,8 @@ use pedidos_rust::actors::gateway_de_pago::Deny;
 use pedidos_rust::actors::gateway_de_pago::GatewayDePago;
 use pedidos_rust::actors::gateway_de_pago::ProcesarPago;
 use pedidos_rust::actors::gateway_de_pago::SolicitarPago;
-use pedidos_rust::actors::nodo_backup::{
-    Eliminar as EliminarNodoBackup, Guardar, InicializarRestauranteBackup,
-    ReplicarEliminacionDePedido,
-};
-use pedidos_rust::actors::registro_restaurantes::Eliminar as EliminarRegistroRestaurantes;
-use pedidos_rust::actors::restaurante::{
-    AceptarPago, NuevoPedido, PedidosDisponibles, ProcesarPedido, RechazarPago, Restaurante,
-    RestaurarEstado,
-};
 use pedidos_rust::deserial::resolver::ResolverBuilder;
 use pedidos_rust::net::tcp_listener::MessageListener;
-use pedidos_rust::repartidor::messages::DeliveryAliveCheck;
 
 async fn start_listeners(address: String, registros_restaurantes: Vec<DistributedNodeSpec>) {
     println!(

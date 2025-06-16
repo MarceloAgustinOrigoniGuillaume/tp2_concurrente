@@ -1,8 +1,6 @@
 use actix::prelude::*;
 
-use crate::deserial::event::Event;
 use crate::testing::actor_messages::*;
-use crate::testing::message_validator::*;
 
 pub struct MessageTracker {
     messages: Vec<EventValidator>,
@@ -45,7 +43,7 @@ impl Handler<TargetEventMessage> for MessageTracker {
 impl Handler<GetCheckpoint> for MessageTracker {
     type Result = Vec<EventValidator>;
 
-    fn handle(&mut self, msg: GetCheckpoint, _ctx: &mut Self::Context) -> Self::Result {
+    fn handle(&mut self, _msg: GetCheckpoint, _ctx: &mut Self::Context) -> Self::Result {
         let res = self.messages.clone();
         self.messages.clear();
         return res;

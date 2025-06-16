@@ -244,11 +244,8 @@ impl DeliveryCoordinator {
         delivery_adr: &String,
         order: &Order,
     ) -> bool {
-        let id;
-        match self.validate_pending_order(order) {
-            Some(vl) => {
-                id = vl;
-            }
+        let id = match self.validate_pending_order(order) {
+            Some(vl) => vl,
             None => {
                 self.manager.do_send_to_external(
                     delivery_adr,
@@ -256,7 +253,7 @@ impl DeliveryCoordinator {
                 );
                 return false;
             }
-        }
+        };
 
         // Check no active order is in place.
         match self.registered_deliveries.entry(delivery_adr.to_string()) {
@@ -309,7 +306,7 @@ impl DeliveryCoordinator {
 impl Actor for DeliveryCoordinator {
     type Context = Context<Self>; // This is the actor’s execution context
 
-    fn started(&mut self, ctx: &mut Self::Context) {
+    fn started(&mut self, _ctx: &mut Self::Context) {
         println!(
             "[Coordinator Delivery] Before starting/sending register ... wait for {} ms",
             TIMEOUT_HEARTBEAT
@@ -327,7 +324,7 @@ impl Handler<StopActor> for DeliveryCoordinator {
 impl Handler<StartActor> for DeliveryCoordinator {
     type Result = ResponseActFuture<Self, ()>;
     fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {
-        let name = self.manager.address.clone();
+        let _name = self.manager.address.clone();
         // Initial wait to give some time to receive a heartbeat from a current leader If it exists.
 
         let testing = _msg.testing;
@@ -449,7 +446,6 @@ impl Handler<LeaderHearbeat> for DeliveryCoordinator {
 ///
 /// Coordinator specific sync handlers...
 ///
-
 impl Handler<RegisterDistributedNode> for DeliveryCoordinator {
     type Result = ();
     fn handle(&mut self, msg: RegisterDistributedNode, _ctx: &mut Context<Self>) -> Self::Result {
@@ -719,29 +715,21 @@ impl Handler<CleanupDelivery> for DeliveryCoordinator {
         if !self.manager.is_leader() {
             return;
         }
-
-        match self.pop_delivery_state(&_msg.delivery_addr) {
-            Some(active_order) => {
-                println!(
-                    "[Coordinator Delivery] Cleaned up delivery {} ",
-                    _msg.delivery_addr
+        if let Some(active_order) = self.pop_delivery_state(&_msg.delivery_addr) {
+            println!(
+                "[Coordinator Delivery] Cleaned up delivery {} ",
+                _msg.delivery_addr
+            );
+            self.manager
+                .do_send_all(&NotifyDeliveryWasRemoved::new(&_msg.delivery_addr));
+            if let Some(order) = active_order {
+                self.manager.do_send_to_external(
+                    &order.client_adr,
+                    &Notificar {
+                        nuevo_estado_del_pedido: Cancelado,
+                    },
                 );
-                self.manager
-                    .do_send_all(&NotifyDeliveryWasRemoved::new(&_msg.delivery_addr));
-
-                match active_order {
-                    Some(order) => {
-                        self.manager.do_send_to_external(
-                            &order.client_adr,
-                            &Notificar {
-                                nuevo_estado_del_pedido: Cancelado,
-                            },
-                        );
-                    }
-                    _ => {}
-                }
             }
-            _ => {}
         };
     }
 }

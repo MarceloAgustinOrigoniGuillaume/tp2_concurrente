@@ -2,24 +2,17 @@
 use actix::prelude::*;
 //use pedidos_rust::deserial::event::Event;
 
-use pedidos_rust::testing::distributed_cluster_sender::DistributedClusterSender;
 use pedidos_rust::wrappers::cluster_sender;
 
-use pedidos_rust::configs::DistributedNodeSpec;
 use pedidos_rust::deserial::resolver::*;
 
 use pedidos_rust::testing::actor_builder::*;
-use pedidos_rust::testing::actor_messages::*;
 use pedidos_rust::testing::message_tracker::MessageTracker;
 use pedidos_rust::testing::shortcuts::repartidor::*;
 //use pedidos_rust::testing::message_validator::MessageValidator;
 
-use pedidos_rust::common::distributed_manager::DistributedManager;
-use pedidos_rust::repartidor::coordinator::DeliveryCoordinator;
 use pedidos_rust::repartidor::delivery::DeliveryActor;
 use pedidos_rust::repartidor::messages::*;
-
-use std::sync::{Arc, Mutex};
 
 #[actix_rt::test]
 async fn test_builder_creation_single_actor_type() {
@@ -29,7 +22,7 @@ async fn test_builder_creation_single_actor_type() {
 
     resolver.add_message::<TakeActionFailed>();
 
-    let mut builder: ActorBuilder<DeliveryActor> = ActorBuilder::new(tracker.clone(), resolver); //
+    let builder: ActorBuilder<DeliveryActor> = ActorBuilder::new(tracker.clone(), resolver); //
 
     let names = vec!["DeliveryActor-1", "DeliveryActor-2"];
 
@@ -60,7 +53,7 @@ async fn test_builder_creation_with_closure_extensible_to_many_types() {
     let mut resolver = ResolverBuilder::new();
     resolver.add_message::<TakeActionFailed>();
 
-    let mut builder: ActorBuilder<DeliveryActor> = ActorBuilder::new(tracker.clone(), resolver); //
+    let builder: ActorBuilder<DeliveryActor> = ActorBuilder::new(tracker.clone(), resolver); //
 
     let names = vec!["DeliveryActor-1", "DeliveryActor-2"];
 
@@ -91,7 +84,7 @@ async fn test_builder_creation_with_closure_extensible_to_many_types() {
 async fn test_simple_delivery_initialization_tracks_messages() {
     let tracker = MessageTracker::new().start();
 
-    let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
+    let delivery_builder = get_simple_delivery_builder(tracker.clone());
     let deliveries = vec!["DeliveryActor-1", "DeliveryActor-2"];
     let delivery_redirector = delivery_builder.clone_redirector();
 
@@ -124,7 +117,7 @@ async fn test_simple_delivery_initialization_tracks_messages() {
 async fn test_simple_mock_send_message_to_actor() {
     let tracker = MessageTracker::new().start();
 
-    let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
+    let delivery_builder = get_simple_delivery_builder(tracker.clone());
     let deliveries = vec!["DeliveryActor-1", "DeliveryActor-2"];
     let delivery_redirector = delivery_builder.clone_redirector();
 
@@ -177,7 +170,7 @@ async fn test_simple_mock_send_message_to_actor() {
     let first_delivery = delivery_actors[0].addr.clone();
 
     let state = DeliveryState::new(None);
-    first_delivery
+    let _ = first_delivery
         .send(PreviousDeliveryState::new(state.clone()))
         .await;
 

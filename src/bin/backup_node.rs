@@ -20,8 +20,8 @@ use pedidos_rust::wrappers::distributed_cluster_sender::DistributedClusterSender
 
 async fn start_listeners(
     address: String,
-    backup_nodes: &Vec<DistributedNodeSpec>,
-    restaurants_register_nodes: &Vec<DistributedNodeSpec>,
+    backup_nodes: &[DistributedNodeSpec],
+    restaurants_register_nodes: &[DistributedNodeSpec],
 ) -> Result<(), String> {
     let (index, addresses) = parse_nodes_spec(&address, backup_nodes)?;
 
@@ -31,7 +31,7 @@ async fn start_listeners(
             index,
             DistributedClusterSender::new(addresses),
         ),
-        ClusterSender::new(restaurants_register_nodes.clone()),
+        ClusterSender::new(restaurants_register_nodes.to_owned()),
     )
     .start();
 
@@ -67,7 +67,7 @@ async fn start_listeners(
 
     listener.listen_tcp().await;
 
-    return Ok(());
+    Ok(())
 }
 
 #[actix::main]
