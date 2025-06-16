@@ -57,6 +57,10 @@ impl Actor for DeliveryActor {
     type Context = Context<Self>;
 
     fn started(&mut self, _ctx: &mut Self::Context) {}
+    fn stopped(&mut self, _ctx: &mut Self::Context) {
+
+        self.sender.on_stop(&self.address);
+    }
 }
 
 impl Handler<StopActor> for DeliveryActor {

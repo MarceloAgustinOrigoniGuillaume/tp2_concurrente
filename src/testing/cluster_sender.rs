@@ -102,5 +102,8 @@ impl ClusterSender {
 
     pub fn on_stop(&mut self, addr:&String){
         println!("[CLUSTER SENDER] ACTOR WAS GRACEFULLY STOPPED? {}", addr);
+        if let Some(sender) = self.endnotifier.take() {
+            let _ = sender.send(());
+        }        
     }
 }

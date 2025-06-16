@@ -310,10 +310,10 @@ impl Actor for DeliveryCoordinator {
     type Context = Context<Self>; // This is the actor’s execution context
 
     fn started(&mut self, ctx: &mut Self::Context) {
-        println!(
-            "[Coordinator Delivery] Before starting/sending register ... wait for {} ms",
-            TIMEOUT_HEARTBEAT
-        );
+    }
+
+    fn stopped(&mut self, ctx: &mut Self::Context) {
+        self.manager.notify_stop();
     }
 }
 
@@ -329,12 +329,15 @@ impl Handler<StartActor> for DeliveryCoordinator {
     fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {
         let name = self.manager.address.clone();
         // Initial wait to give some time to receive a heartbeat from a current leader If it exists.
-
         let testing = _msg.testing;
 
         Box::pin(
             async move {
                 if !testing {
+                    println!(
+                        "[Coordinator Delivery] Before starting/sending register ... wait for {} ms",
+                        TIMEOUT_HEARTBEAT
+                    );
                     tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_HEARTBEAT)).await;
                 }
             }

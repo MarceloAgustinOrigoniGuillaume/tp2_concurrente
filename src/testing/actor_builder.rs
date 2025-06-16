@@ -292,7 +292,7 @@ where T: Actor+ Handler<StartActor>+ Handler<StopActor>
         actor.addr.do_send(StopActor{})
     }
 
-    pub async fn stop_actor<K>(actor: &NamedActor<K>)
+    pub async fn stop_actor<K>(actor: &mut NamedActor<K>, timeout_millis: u64)
     where
         K: Handler<StopActor>+ Handler<StartActor>,
         K::Context: ToEnvelope<K, StopActor>
@@ -300,12 +300,10 @@ where T: Actor+ Handler<StartActor>+ Handler<StopActor>
         println!("Send Stop message to actor '{}' And wait for it to be handled", actor.name);
         actor.addr.send(StopActor{}).await;
 
-        // Esto no funciona apriori.
-        //match actor.addr.connected().await {
-        //    Err(err)=>{
-        //        println!("Error when stopping actor '{}' {:?}",actor.name, err);
-        //    }
-        //}
+        println!("Await with timeout {}ms for {} graceful end notification", timeout_millis, actor.name);
+        if !actor.await_stop(timeout_millis).await {
+            println!("graceful await of {} stop, failed. Timedout or sender was dropped", actor.name);
+        }
     }
 
 
