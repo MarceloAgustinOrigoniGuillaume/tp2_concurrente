@@ -53,9 +53,14 @@ impl EventValidator {
         return self.src == *src;
     }
 
-    pub fn before(&self, instant: &Instant) -> bool {
+    pub fn before_instant(&self, instant: &Instant) -> bool {
         return self.timestamp < *instant;
     }
+
+    pub fn before(&self, other: &EventValidator) -> bool {
+        return self.timestamp < other.timestamp;
+    }
+
 
     pub fn has_type<T>(&self) -> bool {
         return self.event.event_type == type_name::<T>().to_string();

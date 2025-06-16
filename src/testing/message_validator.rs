@@ -1,4 +1,5 @@
 use crate::testing::actor_messages::EventValidator;
+use std::time::Instant;
 
 #[derive(Debug)]
 pub struct MessageValidator {
@@ -46,6 +47,11 @@ impl MessageValidator {
     pub fn get(&self, index: usize) -> EventValidator {
         self.messages[index].clone()
     }
+
+    pub fn get_ref(&self, index: usize) -> &'_ EventValidator {
+        &self.messages[index]
+    }
+
 
     pub fn assert<K: Fn(&EventValidator)>(&self, index: usize, validator: K) {
         (validator)(&self.messages[index])

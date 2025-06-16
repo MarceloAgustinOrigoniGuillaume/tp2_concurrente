@@ -28,18 +28,6 @@ impl Handler<EventValidator> for MessageTracker {
     }
 }
 
-/*
-impl Handler<TargetEventMessage> for MessageTracker {
-    type Result = ();
-
-    fn handle(&mut self, msg: TargetEventMessage, _ctx: &mut Self::Context) -> Self::Result {
-        println!("[MESSAGE TRACKING] New message of type {} :: data {}", msg.event.event_type , msg.event.data);
-        //EventValidator::from::<TargetEventMessage>(msg.event)
-        self.messages.push(EventValidator::new(msg.event, msg.target));
-    }
-}
-*/
-
 impl Handler<GetCheckpoint> for MessageTracker {
     type Result = Vec<EventValidator>;
 

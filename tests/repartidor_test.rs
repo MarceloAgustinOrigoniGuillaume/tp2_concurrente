@@ -9,9 +9,12 @@ use actix::prelude::*;
 //use pedidos_rust::testing::actor_messages::*;
 
 use pedidos_rust::testing::actor_builder::*;
+use pedidos_rust::testing::actor_messages::EventValidator;
 
 use pedidos_rust::testing::message_tracker::MessageTracker;
 use pedidos_rust::testing::shortcuts::repartidor::*;
+
+
 
 use pedidos_rust::repartidor::coordinator::{
     DeliveryCoordinator, TIMEOUT_ELECTION, TIMEOUT_MESSAGE_TESTING,
@@ -23,6 +26,8 @@ use pedidos_rust::testing::message_validator::MessageValidator;
 use pedidos_rust::common::distributed_messages::*;
 use pedidos_rust::redirect::messages::*;
 use pedidos_rust::repartidor::messages::*;
+
+
 
 #[actix_rt::test]
 async fn test_simple_delivery_initialization_tracks_messages() {
@@ -108,10 +113,10 @@ async fn test_simple_mock_send_message_to_actor() {
 
 #[actix_rt::test]
 async fn test_simple_coordinator_delivery_initialization() {
-    let tracker_deliveries = MessageTracker::new().start();
+    //let tracker_deliveries = MessageTracker::new().start();
     let tracker = MessageTracker::new().start();
 
-    let mut delivery_builder = get_simple_delivery_builder(tracker_deliveries.clone());
+    let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
     let mut coordinator_builder = get_simple_coordinator_builder(tracker.clone()); // Podria ser otro para separar mensajes.
 
     let deliveries =
@@ -130,13 +135,18 @@ async fn test_simple_coordinator_delivery_initialization() {
     ActorBuilder::<DeliveryActor>::start_actor(&deliveries[0]).await;
 
     let validator = coordinator_builder.get_messages().await;
+    /*
+        return entry.has_source_str(&coordinators[0].name)
+            && !entry.has_type::<LeaderHearbeat>();
+    */
 
-    let coordinator_validator = MessageValidator::from_iter(
+    let target_for_delivery = EventValidator::name_target(&deliveries[0].name); 
+
+    let coordinator_responses_validator = MessageValidator::from_iter(
         validator
             .iter()
             .filter(|entry| {
-                return !entry.has_target::<AnycastMessage>()
-                    && !entry.has_type::<LeaderHearbeat>();
+                return entry.has_target_str(&target_for_delivery);
             })
             .cloned(),
     );
@@ -145,30 +155,69 @@ async fn test_simple_coordinator_delivery_initialization() {
         validator
             .iter()
             .filter(|entry| {
-                return entry.has_target::<AnycastMessage>();
+                return entry.has_source_str(&deliveries[0].name);
             })
             .cloned(),
     );
 
     //validator.show();
 
-    println!("++COODINATOR VALIDATOR");
-    coordinator_validator.show();
+    println!("++COODINATOR RESPONSES VALIDATOR");
+    coordinator_responses_validator.show();
 
     println!("++DELIVERY VALIDATOR");
     delivery_validator.show();
 
     assert_eq!(
         delivery_validator.len(),
-        1,
-        "Messages sent were 1 , [Register]"
+        2,
+        "Messages sent were 2 , [Register, AskCurrentOrders]"
     );
 
+    //[Register, StartElection, NewLeader Notif]
     assert_eq!(
-        coordinator_validator.len(),
-        4,
-        "Coordinator messages sent were 4, should be [Register, StartElection, NewLeader Notif, NewDelivery]"
+        coordinator_responses_validator.len(),
+        2,
+        "Coordinator response messages sent were 2, should be [PreviousState, ListOrders]"
     );
+
+    // Assert content
+    delivery_validator.assert(0, |entry| {
+        // First message from delivery
+        entry.type_is::<RegisterDelivery>();
+        if let Some(msg) = entry.deserial::<RegisterDelivery>() {
+            assert_eq!(msg.address, deliveries[0].name, "address/name is not right");
+            assert_eq!(msg.location, (0, 0), "location is not right");
+        }
+    });
+
+    let previous_state_message = coordinator_responses_validator.get_ref(0);
+    previous_state_message.type_is::<PreviousDeliveryState>();
+    if let Some(msg) = previous_state_message.deserial::<PreviousDeliveryState>() {
+        assert_eq!(msg.state.active_order.is_none(), true, "Previous state order was not None");
+    }
+
+
+    let ask_current_orders = delivery_validator.get_ref(1);
+
+    // Second message from delivery, since no previous state. Is the ask of
+    ask_current_orders.type_is::<AskCurrentOrders>();
+
+    assert!(previous_state_message.before(ask_current_orders), "PreviousStateMessage should have happened before AskCurrentOrders");
+    if let Some(msg) = ask_current_orders.deserial::<AskCurrentOrders>() {
+        assert_eq!(msg.address, deliveries[0].name, "address/name is not right");
+        assert_eq!(msg.location, (0, 0), "location is not right");
+    }
+
+
+    coordinator_responses_validator.assert(1, |entry| {
+        // Second message to delivery is the response to AskCurrentOrders. ListActiveOrders, empty since none were registered.
+        entry.type_is::<ListActiveOrders>();
+        assert!(ask_current_orders.before(entry), "AskCurrentOrders from delivery should have happened before ListActiveOrders");
+        if let Some(msg) = entry.deserial::<ListActiveOrders>() {
+            assert_eq!(msg.orders.len(), 0, "Active/Dispatch orders should be empty");
+        }
+    });
 }
 
 #[actix_rt::test]
