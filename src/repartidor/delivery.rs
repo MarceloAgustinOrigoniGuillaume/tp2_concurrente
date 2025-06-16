@@ -1,13 +1,11 @@
 use actix::prelude::*;
 
 use crate::wrappers::cluster_sender::ClusterSender;
+use crate::wrappers::business_logic::{should_do_something, choose_item};
 
 use crate::common::signal_messages::*;
 use crate::repartidor::messages::*;
 
-use rand::Rng;
-use rand::prelude::SliceRandom;
-use rand::thread_rng;
 
 const DELAY_NOTIF: u64 = 1000;
 const MESSAGE_TIMEOUT: u64 = 1000;
@@ -158,7 +156,7 @@ impl Handler<ListActiveOrders> for DeliveryActor {
             msg.orders.len()
         );
 
-        if let Some(order) = msg.orders.choose(&mut thread_rng()) {
+        if let Some(order) = choose_item(&msg.orders) {
             self.send_take_order(order)
         }
     }
@@ -291,8 +289,7 @@ impl Handler<NotifyPendingOrder> for DeliveryActor {
         if self._asked_take_order {
             return;
         }
-        let mut rng = rand::thread_rng();
-        let take_order: bool = rng.r#gen(); // randomly true or false
+        let take_order: bool = should_do_something(); // randomly true or false? Or on tests it is true or so.
         println!(
             "[Repartidor] Received Notif new pending order ... try take? {}",
             take_order

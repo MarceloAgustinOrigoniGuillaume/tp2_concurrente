@@ -194,7 +194,7 @@ async fn test_simple_coordinator_delivery_initialization() {
     let previous_state_message = coordinator_responses_validator.get_ref(0);
     previous_state_message.type_is::<PreviousDeliveryState>();
     if let Some(msg) = previous_state_message.deserial::<PreviousDeliveryState>() {
-        assert_eq!(msg.state.active_order.is_none(), true, "Previous state order was not None");
+        assert_eq!(msg.state.active_order.is_none(), true, "Previous state order should be None");
     }
 
 
@@ -219,6 +219,248 @@ async fn test_simple_coordinator_delivery_initialization() {
         }
     });
 }
+
+
+
+#[actix_rt::test]
+async fn test_simple_coordinator_delivery_can_take_order_notify() {
+    //let tracker_deliveries = MessageTracker::new().start();
+    let tracker = MessageTracker::new().start();
+
+    let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
+    let mut coordinator_builder = get_simple_coordinator_builder(tracker.clone()); // Podria ser otro para separar mensajes.
+
+    let mut deliveries =
+        generate_n_delivery_actors(1, &mut delivery_builder, &mut coordinator_builder).unwrap();
+
+    let coordinators =
+        generate_n_coordinator_delivery_actors(1, &mut coordinator_builder, &mut delivery_builder)
+            .unwrap();
+
+    ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]).await;
+    tokio::time::sleep(std::time::Duration::from_millis(
+        2 * TIMEOUT_MESSAGE_TESTING + TIMEOUT_ELECTION,
+    ))
+    .await; // Wait for timeouts on register and set leader
+
+    ActorBuilder::<DeliveryActor>::start_actor(&deliveries[0]).await;
+    let _ = coordinator_builder.get_messages().await; // Ignore first batch of messages. Pop them basically.
+
+
+    let order = Order::new(
+                &"Comensal-1".to_string(),
+                (0, 0), // Comensal location
+                (3,3), // Restaurant location
+            );
+    let _ = coordinators[0].addr.send(
+        DispatchOrder::new(order.clone())
+        ).await;
+
+    // Wait for some time to give time for delivery to send take order
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await; 
+
+
+    //NotifyPendingOrder
+
+    let validator = coordinator_builder.get_messages().await;
+
+    let target_for_delivery = EventValidator::name_target(&deliveries[0].name); 
+
+    let coordinator_responses_validator = MessageValidator::from_iter(
+        validator
+            .iter()
+            .filter(|entry| {
+                return entry.has_target_str(&target_for_delivery);
+            })
+            .cloned(),
+    );
+
+    let delivery_validator = MessageValidator::from_iter(
+        validator
+            .iter()
+            .filter(|entry| {
+                return entry.has_source_str(&deliveries[0].name);
+            })
+            .cloned(),
+    );
+
+    println!("++COODINATOR RESPONSES VALIDATOR");
+    coordinator_responses_validator.show();
+
+    println!("++DELIVERY VALIDATOR");
+    delivery_validator.show();
+
+    assert_eq!(
+        delivery_validator.len(),
+        1,
+        "Delivery Messages sent were 1 , [TakeOrder]"
+    );
+
+    assert_eq!(
+        coordinator_responses_validator.len(),
+        2,
+        "Coordinator response messages sent were 2, should be [NotifyNewPending, TakeActionSuccess]"
+    );
+
+    delivery_validator.assert(0, |entry| {
+        // First message from delivery
+        entry.type_is::<TakeOrder>();
+        if let Some(msg) = entry.deserial::<TakeOrder>() {
+            assert_eq!(msg.delivery_adr, deliveries[0].name, "address/name is not right");
+
+            // Is it needed on take order to send everything? Who knows... but for now it does!
+            assert_eq!(msg.order.client_adr, order.client_adr, "Order client addr not right");
+            assert_eq!(msg.order.client_location, order.client_location, "Order client location not the same");
+            assert_eq!(msg.order.restaurant_location, order.restaurant_location, "Order Restaurant location not the same");
+
+        }
+    });
+
+
+    coordinator_responses_validator.assert(1, |entry| {
+        // First message from delivery
+        entry.type_is::<TakeActionSuccess>();
+        if let Some(msg) = entry.deserial::<TakeActionSuccess>() {
+            assert_eq!(msg.order.client_adr, order.client_adr, "Order client addr not right");
+            assert_eq!(msg.order.client_location, order.client_location, "Order client location not the same");
+            assert_eq!(msg.order.restaurant_location, order.restaurant_location, "Order Restaurant location not the same");
+        }
+    });
+
+
+
+}
+
+
+
+#[actix_rt::test]
+async fn test_simple_coordinator_delivery_reinitialization_after_delivery_shutdown() {
+    //let tracker_deliveries = MessageTracker::new().start();
+    let tracker = MessageTracker::new().start();
+
+    let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
+    let mut coordinator_builder = get_simple_coordinator_builder(tracker.clone()); // Podria ser otro para separar mensajes.
+
+    let mut deliveries =
+        generate_n_delivery_actors(1, &mut delivery_builder, &mut coordinator_builder).unwrap();
+
+    let coordinators =
+        generate_n_coordinator_delivery_actors(1, &mut coordinator_builder, &mut delivery_builder)
+            .unwrap();
+
+    ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]).await;
+    tokio::time::sleep(std::time::Duration::from_millis(
+        2 * TIMEOUT_MESSAGE_TESTING + TIMEOUT_ELECTION,
+    ))
+    .await; // Wait for timeouts on register and set leader
+
+    ActorBuilder::<DeliveryActor>::start_actor(&deliveries[0]).await;
+
+    let order = Order::new(
+                &"Comensal-1".to_string(),
+                (0, 0), // Comensal location
+                (3,3), // Restaurant location
+            );
+    let _ = coordinators[0].addr.send(
+        DispatchOrder::new(order.clone())
+        ).await;
+
+    // Wait for some time to give time for delivery to send take order , may or not be needed.
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await; 
+    let _ = coordinator_builder.get_messages().await;
+
+    ActorBuilder::<DeliveryActor>::stop_actor(&mut deliveries[0], 100).await;
+
+    // Re create actor
+    recreate_delivery(0, &mut deliveries[0], &mut delivery_builder, &mut coordinator_builder).unwrap();    
+
+    // And after re start it.
+    ActorBuilder::<DeliveryActor>::start_actor(&deliveries[0]).await;
+
+    // Wait for some time to give time for delivery to send take order , may or not be needed.
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await; 
+
+
+    let validator = coordinator_builder.get_messages().await;
+
+    let target_for_delivery = EventValidator::name_target(&deliveries[0].name); 
+
+    let coordinator_responses_validator = MessageValidator::from_iter(
+        validator
+            .iter()
+            .filter(|entry| {
+                return entry.has_target_str(&target_for_delivery);
+            })
+            .cloned(),
+    );
+
+    let delivery_validator = MessageValidator::from_iter(
+        validator
+            .iter()
+            .filter(|entry| {
+                return entry.has_source_str(&deliveries[0].name);
+            })
+            .cloned(),
+    );
+
+    coordinator_responses_validator.show();
+    delivery_validator.show();
+    assert_eq!(
+        delivery_validator.len(),
+        1,
+        "Delivery Messages sent were 1 , [Register], since had previous"
+    );
+
+    //[Register, StartElection, NewLeader Notif]
+    assert_eq!(
+        coordinator_responses_validator.len(),
+        1,
+        "Coordinator response messages sent were 1, should be [PreviousState]"
+    );
+
+    delivery_validator.assert(0, |entry| {
+        // First message from delivery
+        entry.type_is::<RegisterDelivery>();
+        if let Some(msg) = entry.deserial::<RegisterDelivery>() {
+            assert_eq!(msg.address, deliveries[0].name, "address/name is not right");
+            assert_eq!(msg.location, (0, 0), "location is not right");
+        }
+    });
+
+    let previous_state_message = coordinator_responses_validator.get_ref(0);
+    previous_state_message.type_is::<PreviousDeliveryState>();
+    if let Some(msg) = previous_state_message.deserial::<PreviousDeliveryState>() {
+        assert_eq!(msg.state.active_order.is_some(), true, "Previous state order should be something");
+
+        match msg.state.active_order {
+            Some(prev_order) =>{
+                assert_eq!(prev_order.client_adr, order.client_adr, "Prev Order client addr not right");
+                assert_eq!(prev_order.client_location, order.client_location, "Prev Order client location not the same");
+                assert_eq!(prev_order.restaurant_location, order.restaurant_location, "Prev Order Restaurant location not the same");
+            },
+            _ => {}
+        }
+
+    }
+    
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #[actix_rt::test]
 async fn test_simple_delivery_integration_with_coordinator_initialization() {

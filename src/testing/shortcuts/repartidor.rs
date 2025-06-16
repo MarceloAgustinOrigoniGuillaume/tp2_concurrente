@@ -52,6 +52,24 @@ pub fn get_simple_delivery_builder(tracker: Addr<MessageTracker>) -> ActorBuilde
 /// DeliveryActor creation 
 /// 
 
+pub fn recreate_delivery(
+                 index:usize, 
+                 actor: &mut NamedActor<DeliveryActor>, 
+                 builder: &mut ActorBuilder<DeliveryActor>,
+                 builder_coordinators: &mut ActorBuilder<DeliveryCoordinator>
+                 ) -> Result<(), bool>{
+
+    let coordinator_redirector = builder_coordinators.clone_redirector();
+    let name = actor.name.clone();
+    let pos: i32 = index.try_into().unwrap();
+
+    builder.recreate_actor(actor, |endnotifier| {
+        let sender = cluster_sender::ClusterSender::new_mock(&name, coordinator_redirector.clone(), Some(endnotifier));
+        DeliveryActor::new(&name, (pos, pos), sender).start()
+    })
+}
+
+
 pub fn generate_delivery_actors(
                  delivery_names: &Vec<String>,
                  builder: &mut ActorBuilder<DeliveryActor>,
@@ -66,6 +84,9 @@ pub fn generate_delivery_actors(
         DeliveryActor::new(&name, (pos, pos), sender).start()
     }, delivery_names)
 }
+
+
+
 
 pub fn generate_n_delivery_actors(
                  count:usize,

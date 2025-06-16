@@ -6,8 +6,6 @@ use std::hash::Hasher;
 
 use std::collections::HashMap;
 
-use rand::Rng;
-
 use crate::common::distributed_manager::DistributedManager;
 use crate::common::distributed_messages::*;
 
@@ -18,6 +16,8 @@ use crate::repartidor::sync_messages::*;
 use crate::actors::comensal::Notificar;
 use crate::common::estado_del_pedido::EstadoDelPedido::Cancelado;
 use crate::common::estado_del_pedido::EstadoDelPedido::EnCamino;
+
+use crate::wrappers::business_logic::{should_do_something};
 
 const DELAY_CLEAN_DELIVERIES: u64 = 1500;
 const SEND_MSG_TO_DELIVERY_AFTER: usize = 2;
@@ -147,14 +147,6 @@ impl DeliveryCoordinator {
         }
     }
 
-    pub(in crate::repartidor) fn should_block() -> bool {
-        let mut rng = rand::thread_rng();
-
-        let allow: bool = rng.r#gen(); // randomly true or false
-
-        allow
-    }
-
     pub(in crate::repartidor) fn add_pending(&mut self, order: &Order) {
         self.pending_orders
             .insert(DeliveryCoordinator::get_order_id(order), order.clone());
@@ -197,11 +189,11 @@ impl DeliveryCoordinator {
     fn validate_pending_order(&self, order: &Order) -> Option<TypeID> {
         let id = DeliveryCoordinator::get_order_id(order);
         if self.pending_orders.contains_key(&id) {
-            if DeliveryCoordinator::should_block() {
-                println!("[Coordinator Delivery] Randomly blocked TAKE!?");
-                return None;
+            if should_do_something() {
+                return Some(id);
             }
-            return Some(id);
+            println!("[Coordinator Delivery] Randomly/Or not ... blocked TAKE!?");
+            return None;
         }
         println!("[Coordinator Delivery] Order not found in pending orders");
         None

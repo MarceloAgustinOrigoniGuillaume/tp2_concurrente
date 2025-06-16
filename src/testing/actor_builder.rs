@@ -219,6 +219,27 @@ where T: Actor+ Handler<StartActor>+ Handler<StopActor>
     }
 
 
+    pub fn recreate_actor<F: Fn(EndNotifierType)->Addr<T> >
+        (&mut self, actor: &mut NamedActor<T>, creator: F)-> Result<(), bool> {
+        match self.redirector.write() {
+            Ok(mut register)=>{
+                //tx = write, rx =read
+                let (tx, rx) = oneshot::channel::<()>();
+
+                actor.end_listener= Some(rx);
+                actor.addr = (creator)(tx);
+
+                register.add_external(actor.name.clone(), actor.addr.clone());
+                Ok(())
+            },
+
+            Err(err)=>{
+                println!("Failed acquire lock {:?}",err);
+                Err(false)
+            }
+        }
+    }
+
     pub async fn start_actors<K>(actors: &Vec<NamedActor<K>>)
     where
         K: Handler<StartActor> + Handler<StopActor>,
