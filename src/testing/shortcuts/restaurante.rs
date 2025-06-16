@@ -226,16 +226,18 @@ pub fn generate_gateway_actors(
                  gateways: &Vec<String>,
                  builder: &mut ActorBuilder<GatewayDePago>,
                  builder_restaurantes: &mut ActorBuilder<Restaurante>, // Mejor q sea especifico a restaurantes? Y no mensajes comensal
-                 //builder_comensals: &mut ActorBuilder<Comensal>,
-                 //builder_registros_restaurantes: &mut ActorBuilder<RegistroRestaurantes>,
+                 builder_comensals: &mut ActorBuilder<Comensal>,
+                 builder_registros_restaurantes: &mut ActorBuilder<RegistroRestaurantes>,
                  ) -> Result<Vec<NamedActor<GatewayDePago>>, bool>{
 
     //let gateway_redirector = builder.clone_redirector();
     let restaurant_redirector = builder_restaurantes.clone_redirector();
+    let registros_redirector = builder_registros_restaurantes.clone_redirector();
 
     builder.gen_actors_str(|index, name, endnotifier| {
         //let sender_gateway = cluster_sender::ClusterSender::new_mock(&name, gateway_redirector.clone(), Some(endnotifier));
-        let sender_registros_restaurantes = cluster_sender::ClusterSender::new_simple_mock(&name, Some(endnotifier));
+        let sender_registros_restaurantes = cluster_sender::ClusterSender::new_mock(&name,registros_redirector.clone()
+                                                                            , Some(endnotifier));
         let sender_ip_restaurant = cluster_sender::ClusterSender::new_mock(&name, restaurant_redirector.clone(), None);
 
         GatewayDePago::new(
@@ -264,5 +266,6 @@ pub fn generate_n_gateway_actors(
         names.push(format!("Gateway-{}", i));
     }
 
-    generate_gateway_actors(&names, builder, builder_restaurantes)
+    generate_gateway_actors(&names, builder, builder_restaurantes,
+                         builder_comensals, builder_registros_restaurantes)
 }

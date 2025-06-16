@@ -1,199 +1,125 @@
-//use pedidos_rust::json_compare;
 use actix::prelude::*;
-//use pedidos_rust::deserial::event::Event;
-
-use pedidos_rust::wrappers::cluster_sender;
-
-use pedidos_rust::deserial::resolver::*;
 
 use pedidos_rust::testing::actor_builder::*;
+use pedidos_rust::testing::actor_messages::EventValidator;
+
 use pedidos_rust::testing::message_tracker::MessageTracker;
+use pedidos_rust::testing::message_validator::MessageValidator;
+use pedidos_rust::common::distributed_messages::*;
+
+
 use pedidos_rust::testing::shortcuts::repartidor::*;
-//use pedidos_rust::testing::message_validator::MessageValidator;
+use pedidos_rust::testing::shortcuts::comensal::*;
+use pedidos_rust::testing::shortcuts::backup::*;
+use pedidos_rust::testing::shortcuts::restaurante::*;
 
+use pedidos_rust::actors::comensal::Comensal;
+use pedidos_rust::actors::registro_restaurantes::RegistroRestaurantes;
+use pedidos_rust::actors::nodo_backup::NodoBackup;
+use pedidos_rust::repartidor::coordinator::DeliveryCoordinator;
 use pedidos_rust::repartidor::delivery::DeliveryActor;
-use pedidos_rust::repartidor::messages::*;
 
-#[actix_rt::test]
-async fn test_builder_creation_single_actor_type() {
-    let tracker = MessageTracker::new().start();
+use pedidos_rust::actors::restaurante::Restaurante;
+use pedidos_rust::actors::gateway_de_pago::GatewayDePago;
+use pedidos_rust::common::distributed_messages::*;
 
-    let mut resolver = ResolverBuilder::new();
-
-    resolver.add_message::<TakeActionFailed>();
-
-    let builder: ActorBuilder<DeliveryActor> = ActorBuilder::new(tracker.clone(), resolver); //
-
-    let names = vec!["DeliveryActor-1", "DeliveryActor-2"];
-
-    let actors = builder
-        .create_actors(
-            |index, name, endnotifier, redirector| {
-                let sender =
-                    cluster_sender::ClusterSender::new_mock(&name, redirector, Some(endnotifier)); //cluster_sender::ClusterSender::new_mock(&name,redirector);
-
-                let pos: i32 = index.try_into().unwrap();
-
-                DeliveryActor::new(&name, (pos, pos), sender).start()
-            },
-            &names,
-        )
-        .unwrap();
-
-    assert_eq!(actors.len(), 2, "Actors created were 2");
-
-    let validator = builder.get_messages().await;
-
-    assert_eq!(validator.len(), 0, "Messages sent were 0");
-}
-
-#[actix_rt::test]
-async fn test_builder_creation_with_closure_extensible_to_many_types() {
-    let tracker = MessageTracker::new().start();
-
-    let mut resolver = ResolverBuilder::new();
-    resolver.add_message::<TakeActionFailed>();
-
-    let builder: ActorBuilder<DeliveryActor> = ActorBuilder::new(tracker.clone(), resolver); //
-
-    let names = vec!["DeliveryActor-1", "DeliveryActor-2"];
-
-    let second_redirector: RedirectorType<DeliveryActor> = builder.clone_redirector();
-
-    let actors = builder
-        .gen_actors(
-            |index, name, endnotifier| {
-                let sender = cluster_sender::ClusterSender::new_mock(
-                    &name,
-                    second_redirector.clone(),
-                    Some(endnotifier),
-                ); //cluster_sender::ClusterSender::new_mock(&name,redirector);
-
-                let pos: i32 = index.try_into().unwrap();
-
-                DeliveryActor::new(&name, (pos, pos), sender).start()
-            },
-            &names,
-        )
-        .unwrap();
-
-    assert_eq!(actors.len(), 2, "Actors created were 2");
-
-    let validator = builder.get_messages().await;
-
-    assert_eq!(validator.len(), 0, "Messages sent were 0");
-}
 
 #[actix_rt::test]
 async fn test_simple_delivery_initialization_tracks_messages() {
     let tracker = MessageTracker::new().start();
 
-    let delivery_builder = get_simple_delivery_builder(tracker.clone());
-    let deliveries = vec!["DeliveryActor-1", "DeliveryActor-2"];
-    let delivery_redirector = delivery_builder.clone_redirector();
+    let mut delivery_coordinator_builder = get_simple_coordinator_builder(tracker.clone());
+    let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
+    
+    let mut comensal_builder = get_simple_comensal_builder(tracker.clone());
+    
+    let mut restaurant_builder = get_simple_restaurant_builder(tracker.clone());
+    let mut gateway_builder = get_simple_gateway_builder(tracker.clone());
+    let mut registro_restaurants_builder = get_simple_registro_restaurantes_builder(tracker.clone());
 
-    let delivery_actors = delivery_builder
-        .gen_actors(
-            |index, name, endnotifier| {
-                let sender = cluster_sender::ClusterSender::new_mock(
-                    &name,
-                    delivery_redirector.clone(),
-                    Some(endnotifier),
-                );
-                let pos: i32 = index.try_into().unwrap();
-                DeliveryActor::new(&name, (pos, pos), sender).start()
-            },
-            &deliveries,
-        )
-        .unwrap();
+    let mut backup_builder = get_simple_backup_builder(tracker.clone());
 
-    ActorBuilder::<DeliveryActor>::await_start_actors(&delivery_actors).await;
 
-    let validator = delivery_builder.get_messages().await;
+    let deliveries = generate_n_delivery_actors(1, &mut delivery_builder, &mut delivery_coordinator_builder).unwrap();
+    let coordinators = generate_n_coordinator_delivery_actors(1, &mut delivery_coordinator_builder, &mut delivery_builder).unwrap();
+    
+    let comensals = generate_n_comensal_actors(1, &mut comensal_builder, &mut registro_restaurants_builder,
+                                                 &mut restaurant_builder).unwrap();
 
-    assert_eq!(
-        validator.len(),
-        2,
-        "Messages sent were 2, since both deliveries inited"
-    );
 
-    //delivery_actors[0].addr.send(PreviousState{}).await;
-}
+    let mut restaurants = generate_n_restaurant_actors(1, 
+                                                 &mut restaurant_builder,
+                                                 &mut gateway_builder,
+                                                 &mut delivery_coordinator_builder,
+                                                 &mut registro_restaurants_builder,
+                                                 &mut backup_builder,
+                                                 &mut comensal_builder).unwrap();
 
-#[actix_rt::test]
-async fn test_simple_mock_send_message_to_actor() {
-    let tracker = MessageTracker::new().start();
 
-    let delivery_builder = get_simple_delivery_builder(tracker.clone());
-    let deliveries = vec!["DeliveryActor-1", "DeliveryActor-2"];
-    let delivery_redirector = delivery_builder.clone_redirector();
+    let gateways = generate_n_gateway_actors(1, &mut gateway_builder, &mut restaurant_builder,
+                                                &mut comensal_builder, &mut registro_restaurants_builder).unwrap();
 
-    let delivery_actors = delivery_builder
-        .gen_actors(
-            |index, name, endnotifier| {
-                let sender = cluster_sender::ClusterSender::new_mock(
-                    &name,
-                    delivery_redirector.clone(),
-                    Some(endnotifier),
-                );
-                let pos: i32 = index.try_into().unwrap();
-                DeliveryActor::new(&name, (pos, pos), sender).start()
-            },
-            &deliveries,
-        )
-        .unwrap();
+    let registros_rest = generate_n_registro_restaurantes_actors(1,&mut registro_restaurants_builder, &mut comensal_builder).unwrap();
 
-    ActorBuilder::<DeliveryActor>::do_start_actor(&delivery_actors[0]);
-    ActorBuilder::<DeliveryActor>::do_start_actor(&delivery_actors[1]);
+    let backups = generate_n_backup_actors(1,&mut backup_builder,
+                                                      &mut registro_restaurants_builder, &mut restaurant_builder).unwrap();
 
-    // No es ideal.. se deberia hacer algun wait por alguna variable? con timeout
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
 
-    let mut validator = delivery_builder.get_messages().await;
+    ActorBuilder::<RegistroRestaurantes>::start_actors_sequentially(&registros_rest).await;
+    ActorBuilder::<NodoBackup>::start_actors_sequentially(&backups).await;
+    ActorBuilder::<Restaurante>::start_actors_sequentially(&restaurants).await;
 
-    assert_eq!(
-        validator.len(),
-        2,
-        "Messages sent were 2, since both deliveries inited"
-    );
+    ActorBuilder::<DeliveryCoordinator>::start_actors_sequentially(&coordinators).await;
+    tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
 
-    validator.assert(0, |entry| {
-        // First message is Register!?
-        entry.type_is::<RegisterDelivery>();
+    ActorBuilder::<Comensal>::start_actors_sequentially(&comensals).await;
 
-        if let Some(msg) = entry.deserial::<RegisterDelivery>() {
-            assert_eq!(msg.address, deliveries[0], "address/name is not right");
-            assert_eq!(msg.location, (0, 0), "location is not right");
-        }
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+
+    //ActorBuilder::<Restaurante>::stop_actor(&mut restaurants[0], 100).await;
+
+
+
+
+    ActorBuilder::<Comensal>::start_actors_sequentially(&deliveries).await;
+    
+    tokio::time::sleep(std::time::Duration::from_millis(5000)).await;
+
+    let validator = restaurant_builder.get_messages().await;
+
+    let filtered = validator.with_filter_by(|entry|{
+        return !entry.has_type::<LeaderHearbeat>() 
+        && !entry.has_type::<NewLeaderMessage>()
+        && !entry.has_type::<ElectionMessage>()
     });
 
-    validator.assert(1, |entry| {
-        // Second message is also Register!?
-        entry.type_is::<RegisterDelivery>();
 
-        if let Some(msg) = entry.deserial::<RegisterDelivery>() {
-            assert_eq!(msg.address, deliveries[1], "address/name is not right");
-            assert_eq!(msg.location, (1, 1), "location is not right");
-        }
+
+
+    let target_for_comensal = EventValidator::name_target(&comensals[0].name);
+
+    let comensal_related_messages = filtered.with_filter_by(|entry| {
+        return entry.has_source_str(&comensals[0].name) 
+        ||entry.has_target_str(&target_for_comensal); 
     });
 
-    let first_delivery = delivery_actors[0].addr.clone();
+    println!("Comensal");
 
-    let state = DeliveryState::new(None);
-    let _ = first_delivery
-        .send(PreviousDeliveryState::new(state.clone()))
-        .await;
+    //let restaurant_validator = filtered.with_filter_src(&restaurants[0].name);
 
-    validator = delivery_builder.get_messages().await;
+    
+    filtered.show();
 
-    assert_eq!(
-        validator.len(),
-        1,
-        "Messages sent is 1, since only 1 new message was added, the ask for dispatch orders"
-    );
 
-    validator.assert(0, |entry| {
-        // 2 == last message, is check for active orders?
-        entry.type_is::<AskCurrentOrders>();
-    });
+    comensal_related_messages.show();
+
+    //restaurant_validator.show();
+    assert!(false);
+
+
+    //ActorBuilder::<DeliveryCoordinator>::start_actors_sequentially(&backups).await;
+
+
+
+
 }

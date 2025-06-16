@@ -85,6 +85,7 @@ where
     fn send_to_any(&self, event: &Event) {
         if let Some(target) = self.addresses.choose(&mut thread_rng()) {
             self.with_target_from(&target, |redirector| {
+                #[cfg(feature = "test-verbose")]        
                 println!("[Message Tracker Redirect] SEND TO ANY {}", target);
                 self.send_to_target(redirector, event)
             });
@@ -101,6 +102,7 @@ where
         }
 
         self.with_target_from(&self.addresses[index], |redirector| {
+            #[cfg(feature = "test-verbose")]        
             println!("[Message Tracker Redirect] SEND TO INDEX {}", index);
             self.send_to_target(redirector, event)
         });
@@ -109,6 +111,7 @@ where
     fn send_to_all(&self,src:&String, index: usize, event: &Event) {
         for target in self.addresses.iter().skip(index).filter(|itm| *itm != src) {
             self.with_target_from(target, |redirector| {
+                #[cfg(feature = "test-verbose")]        
                 println!("[Message Tracker Redirect] SEND TO INDEX {}", target);
                 self.send_to_target(redirector, event)
             });
@@ -123,11 +126,14 @@ where
     T: Actor,
 {
     fn do_send_to_external(&self, src: &String, target: &String, event: Event) {
+
+        #[cfg(feature = "test-verbose")]        
         println!(
             "[Message Tracker Redirect] GOT DO SEND EXTERNAL {} Event Type:: {}",
             target, event.event_type
         );
         self.with_target_from(target, |redirector| {
+            #[cfg(feature = "test-verbose")]        
             println!("[Message Tracker Redirect] SEND TO EXTERNAL {}", target);
             self.send_to_target(redirector, &event);
         });
@@ -139,6 +145,7 @@ where
         ));
     }
     fn do_send_any(&self, src: &String, event: Event) {
+        #[cfg(feature = "test-verbose")]                
         println!(
             "[Message Tracker Redirect] GOT DO SEND ANY Event Type:: {}",
             event.event_type
@@ -156,6 +163,7 @@ where
     T: Actor,
 {
     fn do_send_to(&self, src: &String, index: usize, event: Event) {
+        #[cfg(feature = "test-verbose")]                
         println!(
             "[Message Tracker Redirect] GOT DO SEND TO {} Event Type:: {}",
             index, event.event_type
@@ -171,6 +179,8 @@ where
     }
 
     fn do_send_all(&self, src: &String, event: Event) {
+
+        #[cfg(feature = "test-verbose")]        
         println!(
             "[Message Tracker Redirect] GOT DO SEND ALL Event Type:: {}",
             event.event_type
@@ -185,6 +195,7 @@ where
     }
 
     fn do_send_higher(&self, src: &String, index: usize, event: Event) {
+        #[cfg(feature = "test-verbose")]        
         println!(
             "[Message Tracker Redirect] GOT DO SEND HIGHER {} Event Type:: {}",
             index, event.event_type
@@ -204,16 +215,19 @@ where
     }
 
     fn get_index_of(&self, address: &String) -> Option<usize> {
+        #[cfg(feature = "test-verbose")]        
         println!("[Message Tracker Redirect] GET INDEX OF {}", address);
         self.addresses.iter().position(|adr| adr == address)
     }
 
     fn get_addr_of(&self, index: usize) -> String {
+        #[cfg(feature = "test-verbose")]        
         println!("[Message Tracker Redirect] GET ADDR OF {}", index);
         self.addresses[index].clone()
     }
 
     fn addr_len(&self) -> usize {
+        #[cfg(feature = "test-verbose")]        
         println!("[Message Tracker Redirect] GET ADDR LEN");
         self.addresses.len()
     }

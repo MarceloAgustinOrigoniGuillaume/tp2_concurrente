@@ -91,13 +91,17 @@ impl MessageValidator {
     }
 
     pub fn show(&self) {
-        let ind: usize = 0;
+        let mut ind: usize = 0;
         println!(
             "\n----------SHOW VALIDATOR MESSAGES {}",
             self.messages.len()
         );
         for message in &self.messages {
-            println!("{} => {:?}", ind, message);
+            println!("{} => from: {} to: {}", ind, message.src, message.target);
+            println!("=> At '{:?}'", message.timestamp);
+            println!("=> Message type: {} Data: {}", message.event.event_type, message.event.data);
+            println!("");
+            ind+=1;
         }
         println!("----------SHOW VALIDATOR MESSAGES END\n");
     }

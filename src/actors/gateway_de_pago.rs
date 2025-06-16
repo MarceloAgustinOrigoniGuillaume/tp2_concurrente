@@ -64,14 +64,14 @@ impl GatewayDePago {
         if Self::pago_habilitado() {
             self.cuentas
                 .insert(solicitud.clone(), EstadoDelPago::Preparado);
-            self.registros_restaurantes.do_send_to(
+            self._sender_by_ip.do_send_to(
                 &solicitud.restaurante,
                 &AceptarPago {
                     comensal: solicitud.comensal,
                 },
             );
         } else {
-            self.registros_restaurantes.do_send_to(
+            self._sender_by_ip.do_send_to(
                 &solicitud.restaurante,
                 &RechazarPago {
                     comensal: solicitud.comensal,

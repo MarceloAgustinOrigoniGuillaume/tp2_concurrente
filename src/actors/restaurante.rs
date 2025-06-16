@@ -269,15 +269,9 @@ impl Actor for Restaurante {
 
     fn started(&mut self, _ctx: &mut Self::Context) {
         println!("[Restaurante] Registrando");
-        self.sender_registros_restaurantes.do_send_any(Registrar {
-            restaurante: self.address.clone(),
-            ubicacion: self.ubicacion,
-        });
-        self.sender_backups
-            .do_send_any(RestaurarOInicializarEstado {
-                restaurante: self.address.clone(),
-            });
     }
+
+    
 }
 
 #[derive(Serialize, Deserialize)]
@@ -395,7 +389,7 @@ impl Message for AceptarPago {
 }
 impl Handler<AceptarPago> for Restaurante {
     type Result = ();
-    fn handle(&mut self, msg: AceptarPago, _ctx: &mut Context<Self>) {
+    fn handle(&mut self, msg: AceptarPago, ctx: &mut Context<Self>) {
         if let Some(pedido) = self.pedidos_en_proceso.remove(&msg.comensal) {
             println!(
                 "[Restaurante] El pago del comensal {} fue aceptado",
@@ -411,7 +405,8 @@ impl Handler<AceptarPago> for Restaurante {
             };
 
             self.sender_backups.do_send_any(mensaje);
-            self.actualizar_pedido(pedido, EstadoDelPedido::PagoAceptado)
+            self.actualizar_pedido(pedido, EstadoDelPedido::PagoAceptado);
+            ctx.address().try_send(ProcesarPedido {}).unwrap();
         } else {
             println!(
                 "[Restaurante] No se encontro el pedido para el comensal: {}",

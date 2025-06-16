@@ -22,6 +22,7 @@ impl Handler<EventValidator> for MessageTracker {
     type Result = ();
 
     fn handle(&mut self, msg: EventValidator, _ctx: &mut Self::Context) -> Self::Result {
+        #[cfg(feature = "test-verbose")]
         println!("[MESSAGE TRACKING] New message of type {:?}", msg);
 
         self.messages.push(msg);

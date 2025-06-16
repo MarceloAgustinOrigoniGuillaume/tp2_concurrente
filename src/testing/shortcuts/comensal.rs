@@ -184,7 +184,7 @@ pub fn recreate_registro_restaurantes(
 
 
 
-pub fn generate_coordinator_registro_restaurantes_actors(
+pub fn generate_registro_restaurantes_actors(
     registros_names: &Vec<String>,
     builder: &mut ActorBuilder<RegistroRestaurantes>,
     builder_comensal: &mut ActorBuilder<Comensal>,
@@ -216,7 +216,7 @@ pub fn generate_coordinator_registro_restaurantes_actors(
     )
 }
 
-pub fn generate_n_coordinator_registro_restaurantes_actors(
+pub fn generate_n_registro_restaurantes_actors(
     count: usize,
     builder: &mut ActorBuilder<RegistroRestaurantes>,
     builder_comensal: &mut ActorBuilder<Comensal>,
@@ -227,5 +227,5 @@ pub fn generate_n_coordinator_registro_restaurantes_actors(
         coordinator_names.push(format!("RegistroRestaurantes-{}", i));
     }
 
-    generate_coordinator_registro_restaurantes_actors(&coordinator_names, builder, builder_comensal)
+    generate_registro_restaurantes_actors(&coordinator_names, builder, builder_comensal)
 }
