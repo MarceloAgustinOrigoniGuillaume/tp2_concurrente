@@ -301,9 +301,9 @@ impl DeliveryCoordinator {
 impl Actor for DeliveryCoordinator {
     type Context = Context<Self>; // This is the actor’s execution context
 
-    fn started(&mut self, ctx: &mut Self::Context) {}
+    fn started(&mut self, _ctx: &mut Self::Context) {}
 
-    fn stopped(&mut self, ctx: &mut Self::Context) {
+    fn stopped(&mut self, _ctx: &mut Self::Context) {
         self.manager.notify_stop();
     }
 }
@@ -318,7 +318,7 @@ impl Handler<StopActor> for DeliveryCoordinator {
 impl Handler<StartActor> for DeliveryCoordinator {
     type Result = ResponseActFuture<Self, ()>;
     fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {
-        let name = self.manager.address.clone();
+        let _name = self.manager.address.clone();
         // Initial wait to give some time to receive a heartbeat from a current leader If it exists.
         let testing = _msg.testing;
 
