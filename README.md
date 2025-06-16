@@ -1,7 +1,34 @@
 [![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/YmMajyCa)
 
+## Índice
 
-# Como correr el proyecto
+- [Como correr el Proyecto](#como-correr-el-proyecto)
+- Primera entrega: Diseño
+    - [Supuestos](#supuestos)
+    - [Protolos de Transporte](#protolos-de-transporte)
+    - [Herramientas de Concurrencia Distribuida](#herramientas-de-concurrencia-distribuida)
+    - [Comensal](#comensal)
+    - [Enum: EstadoDelPedido](#enum-estadodelpedido)
+    - [Restaurante](#restaurante)
+    - [Repartidor](#repartidor)
+    - [GatewayDePago](#gatewaydepago)
+    - [NodoCoordinador](#nodocoordinador)
+    - [RegistroRestaurantes](#registrorestaurantes)
+    - [NodoBackup](#nodobackup)
+- Primera entrega: Diagramas
+    - [Diagramas de procesos](#diagramas-de-procesos)
+    - [Diagramas](#diagramas)
+    - [Eleccion de lider](#eleccion-de-lider)
+    - [Exclusion mutua](#exclusion-mutua)
+- Primera entrega: Preguntas
+    - [Preguntas](#preguntas)
+
+- Segunda entrega: Cambios
+    - [Enum: EstadoDelPedido](#enum-estadodelpedido-2)
+    - [RegistroRestaurantes](#registrorestaurantes-2)
+
+
+# Como correr el Proyecto
 
 Para correr un compilable
 ```
@@ -11,53 +38,6 @@ cargo run --bin <compilable> <parametros>
 Para correr los tests
 ```
 cargo test --features test-utils
-```
-
-
-
-
----
-
-
-
-
-# Segunda entrega: Cambios
-
-## Enum: EstadoDelPedido
-
-### Motivación de los cambios
-
-Se agregaron notificaciones y estados extras para el estado del pedido
-
-```
-    Tomado,
-    Pagando,
-    PagoAceptado
-```
-
-
-
----
-
-
-
-
-## RegistroRestaurantes
-
-### Motivación de los cambios
-
-Se agregaron mensajes para la sincronización y recuperación de caídas
-
-### Mensajes que Envia
-```
-RestaurarOInicializarEstado(nodo_registro: RegistroRestaurantes) =se envia a=> RegistroRestaurantes
-RestaurarEstado(restaurantes: Array<(RegistroRestaurantes, ubicacion)) =se envia a=> RegistroRestaurantes
-```
-
-### Mensajes que Recibe
-```
-RegistroRestaurantes =envia=> RestaurarOInicializarEstado(nodo_registro: RegistroRestaurantes)
-RegistroRestaurantes =envia=> RestaurarEstado(restaurantes: Array<(RegistroRestaurantes, ubicacion))
 ```
 
 
@@ -502,7 +482,7 @@ Perdida de Restaurante registrado
 23. Repartidor **=envia=>** NotificarEntrega(Comensal, ubicacion_comensal: (int, int)) **=se envia a=>** NodoCoordinador
     > el repartidor notifica al Nodo Coordinador que el pedido fue entregado
 
-# Diagramas
+# Casos de Interes
 
 Para detallar a la identidad RegistroRestaurantes modelamos lo siguiente:
 
@@ -535,7 +515,7 @@ El siguiente diagrama lo utilizamos para modelar el caso de que un pedido intent
 
 ![alt text](./doc_imgs/dosRepartidoresIntentanTomarUnMismoPedido.png)
 
-## Primera entrega: Preguntas
+## Preguntas
 
 `
 Este nodo backup y registro de restaurantes son una unica instancia de un proyecto? Por que no puede hacerlo el restaurante?
@@ -567,3 +547,50 @@ Existen para mantener los broadcasts controlados. Se asume que se tendrá una ca
 - Comensal: no recupera estado anterior, pero, le van a seguir llegando notificaciones del pedido
 - Restaurante: Puede obtener su estado y retomar su ejecución si vuelve antes del timeout del NodoBackup
 - Repartidor: Puede obtener su estado y retomar su ejecución si vuelve antes del timeout del NodoCoordinador
+
+
+
+
+---
+
+
+
+
+# Segunda entrega: Cambios
+
+## Enum: EstadoDelPedido 2
+
+### Motivación de los cambios
+
+Se agregaron notificaciones y estados extras para el estado del pedido
+
+```
+    Tomado,
+    Pagando,
+    PagoAceptado
+```
+
+
+
+---
+
+
+
+
+## RegistroRestaurantes 2
+
+### Motivación de los cambios
+
+Se agregaron mensajes para la sincronización y recuperación de caídas
+
+### Mensajes que Envia
+```
+RestaurarOInicializarEstado(nodo_registro: RegistroRestaurantes) =se envia a=> RegistroRestaurantes
+RestaurarEstado(restaurantes: Array<(RegistroRestaurantes, ubicacion)) =se envia a=> RegistroRestaurantes
+```
+
+### Mensajes que Recibe
+```
+RegistroRestaurantes =envia=> RestaurarOInicializarEstado(nodo_registro: RegistroRestaurantes)
+RegistroRestaurantes =envia=> RestaurarEstado(restaurantes: Array<(RegistroRestaurantes, ubicacion))
+```
