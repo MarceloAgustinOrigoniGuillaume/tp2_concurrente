@@ -11,6 +11,9 @@ use crate::actors::restaurante::PedidoTomado;
 use crate::actors::restaurante::RestaurarEstado as RestaurarEstadoRestaurante;
 use crate::common::estado_del_pedido::EstadoDelPedido;
 use serde::{Deserialize, Serialize};
+
+use crate::common::signal_messages::*;
+
 use std::collections::HashMap;
 
 // ACTOR: Mantener una copia del estado de los pedidos de los Restaurantes
@@ -49,10 +52,33 @@ impl Actor for NodoBackup {
     fn started(&mut self, ctx: &mut Self::Context) {
         // Eleccion de lider
         println!("[NodoBackup] Iniciado, esperando heartbeat o elección de líder...");
-        ctx.spawn(
-            async {
+    }
+    fn stopped(&mut self, _ctx: &mut Self::Context) {
+        self.manager.notify_stop();
+    }
+
+}
+
+impl Handler<StopActor> for NodoBackup {
+    type Result = ();
+    fn handle(&mut self, _msg: StopActor, _ctx: &mut Context<Self>) -> Self::Result {
+        _ctx.stop();
+    }
+}
+
+impl Handler<StartActor> for NodoBackup {
+    type Result = ResponseActFuture<Self, ()>;
+    fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {
+        let _name = self.manager.address.clone();
+        // Initial wait to give some time to receive a heartbeat from a current leader If it exists.
+        let testing = _msg.testing;
+
+        Box::pin(
+            async move {
                 // Espera inicial para recibir heartbeat de un líder existente
-                tokio::time::sleep(std::time::Duration::from_millis(1800)).await;
+                if !testing {
+                    tokio::time::sleep(std::time::Duration::from_millis(1800)).await;
+                }
             }
             .into_actor(self)
             .map(|_, this, _| {
@@ -63,10 +89,15 @@ impl Actor for NodoBackup {
                     return true;
                 }
                 false
-            }).then(|should_wait, this, _ctx|{
-                async move {
+            }).then(move |should_wait, this, _ctx|{
+                 async  move{
                     if should_wait {
-                        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+                        if testing {
+                            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                        } else{
+
+                            tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+                        }
                     }
                 }.into_actor(this)
             }).map(|_, this, _ctx| {
@@ -75,8 +106,8 @@ impl Actor for NodoBackup {
                     this.should_do_initial_selection = false;
                     _ctx.address().do_send(RestartLeaderElectionBackup::new());
                 }
-            }),
-        );
+            })   
+        )     
     }
 }
 
