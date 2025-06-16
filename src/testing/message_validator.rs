@@ -28,6 +28,34 @@ impl MessageValidator {
     pub fn iter(&self) -> std::slice::Iter<'_, EventValidator> {
         self.messages.iter()
     }
+
+    pub fn with_filter_by<K: Fn(&EventValidator)->bool>(&self, filter: K) -> Self {
+        Self::from_iter(
+            self.messages.iter().filter(|entry| {
+                    return (filter)(entry);
+                })
+                .cloned()
+        )
+    }
+
+    pub fn with_filter_src(&self, src: &String) -> Self {
+        Self::from_iter(
+        self.messages.iter().filter(|entry| {
+                return entry.has_source_str(&src);
+            })
+            .cloned()
+        )
+    }
+
+    pub fn with_filter_target(&self, target: &String) -> Self {
+        Self::from_iter(
+        self.messages.iter().filter(|entry| {
+                return entry.has_target_str(target);
+            })
+            .cloned()
+        )
+    }
+
     // 'a
     pub fn replace_with<K>(&mut self, iterator: K)
     where

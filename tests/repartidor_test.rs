@@ -142,23 +142,9 @@ async fn test_simple_coordinator_delivery_initialization() {
 
     let target_for_delivery = EventValidator::name_target(&deliveries[0].name); 
 
-    let coordinator_responses_validator = MessageValidator::from_iter(
-        validator
-            .iter()
-            .filter(|entry| {
-                return entry.has_target_str(&target_for_delivery);
-            })
-            .cloned(),
-    );
+    let coordinator_responses_validator = validator.with_filter_target(&target_for_delivery);
 
-    let delivery_validator = MessageValidator::from_iter(
-        validator
-            .iter()
-            .filter(|entry| {
-                return entry.has_source_str(&deliveries[0].name);
-            })
-            .cloned(),
-    );
+    let delivery_validator = validator.with_filter_src(&deliveries[0].name);
 
     //validator.show();
 
@@ -266,23 +252,9 @@ async fn test_simple_coordinator_delivery_can_take_order_notify() {
 
     let target_for_delivery = EventValidator::name_target(&deliveries[0].name); 
 
-    let coordinator_responses_validator = MessageValidator::from_iter(
-        validator
-            .iter()
-            .filter(|entry| {
-                return entry.has_target_str(&target_for_delivery);
-            })
-            .cloned(),
-    );
+    let coordinator_responses_validator = validator.with_filter_target(&target_for_delivery);
 
-    let delivery_validator = MessageValidator::from_iter(
-        validator
-            .iter()
-            .filter(|entry| {
-                return entry.has_source_str(&deliveries[0].name);
-            })
-            .cloned(),
-    );
+    let delivery_validator = validator.with_filter_src(&deliveries[0].name);
 
     println!("++COODINATOR RESPONSES VALIDATOR");
     coordinator_responses_validator.show();
@@ -385,23 +357,9 @@ async fn test_simple_coordinator_delivery_reinitialization_after_delivery_shutdo
 
     let target_for_delivery = EventValidator::name_target(&deliveries[0].name); 
 
-    let coordinator_responses_validator = MessageValidator::from_iter(
-        validator
-            .iter()
-            .filter(|entry| {
-                return entry.has_target_str(&target_for_delivery);
-            })
-            .cloned(),
-    );
+    let coordinator_responses_validator = validator.with_filter_target(&target_for_delivery);
 
-    let delivery_validator = MessageValidator::from_iter(
-        validator
-            .iter()
-            .filter(|entry| {
-                return entry.has_source_str(&deliveries[0].name);
-            })
-            .cloned(),
-    );
+    let delivery_validator = validator.with_filter_src(&deliveries[0].name);
 
     coordinator_responses_validator.show();
     delivery_validator.show();
@@ -442,7 +400,7 @@ async fn test_simple_coordinator_delivery_reinitialization_after_delivery_shutdo
         }
 
     }
-    
+
 
 }
 
@@ -497,15 +455,10 @@ async fn test_simple_delivery_integration_with_coordinator_initialization() {
         );
     */
 
-    let delivery_validator = MessageValidator::from_iter(
-        validator
-            .iter()
-            .filter(|entry| {
-                return entry.has_target::<AnycastMessage>();
-            })
-            .cloned(),
-    );
-
+    let delivery_validator = validator.with_filter_by(|entry|{
+        return entry.has_target::<AnycastMessage>();
+    }); 
+    
     delivery_validator.show();
     assert_eq!(
         delivery_validator.len(),
