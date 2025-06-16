@@ -458,11 +458,63 @@ async fn test_simple_delivery_integration_with_coordinator_initialization() {
     let delivery_validator = validator.with_filter_by(|entry|{
         return entry.has_target::<AnycastMessage>();
     }); 
-    
+
     delivery_validator.show();
     assert_eq!(
         delivery_validator.len(),
         2,
         "Delivery Messages sent were 1 [register, PreviousState, AskCurrentOrders]"
     );
+}
+
+
+
+
+
+
+
+
+#[actix_rt::test]
+async fn test_simple_leader_election() {
+    //let tracker_deliveries = MessageTracker::new().start();
+    let tracker = MessageTracker::new().start();
+
+    let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
+    let mut coordinator_builder = get_simple_coordinator_builder(tracker.clone()); // Podria ser otro para separar mensajes.
+
+    let coordinators =
+        generate_n_coordinator_delivery_actors(3, &mut coordinator_builder, &mut delivery_builder)
+            .unwrap();
+
+    ActorBuilder::<DeliveryCoordinator>::do_start_actor(&coordinators[1]);
+    ActorBuilder::<DeliveryCoordinator>::do_start_actor(&coordinators[0]);
+
+    ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[2]).await;
+    tokio::time::sleep(std::time::Duration::from_millis(
+        2 * TIMEOUT_MESSAGE_TESTING + TIMEOUT_ELECTION,
+    ))
+    .await; // Wait for timeouts on register and set leader
+
+    let validator = coordinator_builder.get_messages().await;
+    //[Register, StartElection, NewLeader Notif]
+
+    //let target_for_delivery = EventValidator::name_target(&deliveries[0].name); 
+
+    //let coordinator_responses_validator = validator.with_filter_target(&target_for_delivery);
+
+    let first_coord_msgs = validator.with_filter_src(&coordinators[0].name);
+    let second_coord_msgs = validator.with_filter_src(&coordinators[1].name);
+    let third_coord_msgs = validator.with_filter_src(&coordinators[2].name);
+
+    println!("------------- FIRST COORD");
+    first_coord_msgs.show();
+
+    println!("------------- SECOND COORD");
+    second_coord_msgs.show();
+
+    println!("------------- THIRD COORD");
+    third_coord_msgs.show();
+
+    assert!(false);
+
 }

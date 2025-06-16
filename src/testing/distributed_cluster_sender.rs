@@ -66,6 +66,18 @@ impl DistributedClusterSender {
         }
     }
 
+    fn do_internal<O, K>(&self, action: K, default: O) -> O
+    where K: Fn(SyncDelegateRedirectorType<'_>)-> O
+    {
+        match self.internal_redirector.read() {
+            Ok(redirector) =>(action)(redirector),
+            _=>{
+                println!("[Mock Cluster Sender] Failed acquire Internal Read lock");
+                default
+            }
+        }
+    }
+
 
     fn send_internal<T: Message + DeserializeOwned + Serialize,
     K: Fn(SyncDelegateRedirectorType<'_>, Event)
@@ -112,27 +124,20 @@ impl DistributedClusterSender {
         self.send_internal(message, |redirector, event| redirector.do_send_to(&name,index, event));
     }
 
-
     pub fn recovered(&mut self, index:usize){
         self.track_message(|redirector| redirector.recovered(index));
     }
 
     pub fn get_index_of(&self, address: &String) -> Option<usize> {
-        println!("MOCK GET INDEX OF {}",address);
-        None
-        //self.addresses.iter().position(|adr| adr == address)
+        self.do_internal(|internal| internal.get_index_of(address) , None)   
     }
 
     pub fn get_addr_of(&self, index: usize) -> String {
-        println!("MOCK GET ADDR OF {}",index);
-        "".to_string()
-        //self.addresses[index].clone()
+        self.do_internal(|internal| internal.get_addr_of(index) , "".to_string())   
     }
 
     pub fn addr_len(&self) -> usize {
-        println!("MOCK GET ADDR LEN");
-        1
-        //self.addresses.len()
+        self.do_internal(|internal| internal.addr_len() , 0)   
     }
 
 
@@ -154,7 +159,7 @@ impl DistributedClusterSender {
 
 
     pub fn get_sender_for_addr(&self, addr:&String) -> ExternalSenderType {
-        println!("MOCK GET SENDER! For {}",addr);
+        println!("--------->MOCK GET SENDER! For {} NOT IMPLEMENTED!!!!",addr);
         DirectSender::new()//(addr.to_string())
         //TcpSender::new(addr.to_string())
     }

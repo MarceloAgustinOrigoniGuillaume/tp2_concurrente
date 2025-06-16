@@ -92,7 +92,7 @@ where
     }
 
     fn send_to_index(&self, index: usize, event: &Event) {
-        if index < self.addresses.len() {
+        if index >= self.addresses.len() {
             println!(
                 "[MessageTracker Redirect] Invalid index for redirect {}",
                 index
@@ -189,7 +189,9 @@ where
             "[Message Tracker Redirect] GOT DO SEND HIGHER {} Event Type:: {}",
             index, event.event_type
         );
-        self.send_to_all(index, &event);
+
+        // Index passed is the actor themselves.. on prod you remove yourself from targets.. here you dont. So +1
+        self.send_to_all(index+1, &event);
         self.tracker.do_send(EventValidator::new(
             event,
             src.to_string(),
