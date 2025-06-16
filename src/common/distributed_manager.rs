@@ -213,7 +213,7 @@ impl DistributedManager {
         })
     }
 
-    pub fn notify_stop(&self) {
+    pub fn notify_stop(&mut self) {
         self.sender.on_stop(&self.address);
     }
 }
