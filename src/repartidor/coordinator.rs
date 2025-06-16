@@ -15,7 +15,9 @@ use crate::repartidor::sync_messages::*;
 
 use crate::actors::comensal::Notificar;
 use crate::common::estado_del_pedido::EstadoDelPedido::Cancelado;
+use crate::common::estado_del_pedido::EstadoDelPedido::Entregado;
 use crate::common::estado_del_pedido::EstadoDelPedido::EnCamino;
+use crate::wrappers::cluster_sender::ClusterSender;
 
 use crate::wrappers::business_logic::should_do_something;
 
@@ -67,17 +69,19 @@ pub struct DeliveryCoordinator {
     pub(in crate::repartidor) pending_orders: HashMap<TypeID, Order>, //Vec<Order>,
 
     pub(in crate::repartidor) manager: DistributedManager,
+    pub(in crate::repartidor) sender_comensals: ClusterSender,
 
     should_do_initial_selection: bool,
 }
 
 impl DeliveryCoordinator {
-    pub fn new(manager: DistributedManager) -> Self {
+    pub fn new(manager: DistributedManager, sender_comensals: ClusterSender) -> Self {
         DeliveryCoordinator {
             registered_deliveries: HashMap::new(),
             pending_orders: HashMap::new(),
             manager,
             should_do_initial_selection: true,
+            sender_comensals: sender_comensals
         }
     }
 
@@ -166,10 +170,10 @@ impl DeliveryCoordinator {
                         let id_saved = DeliveryCoordinator::get_order_id(saved_order);
 
                         if id_saved == id {
-                            self.manager.do_send_to_external(
+                            self.sender_comensals.do_send_to(
                                 &saved_order.client_adr,
                                 &Notificar {
-                                    nuevo_estado_del_pedido: EnCamino,
+                                    nuevo_estado_del_pedido: Entregado,
                                 },
                             );
 
@@ -554,6 +558,13 @@ impl Handler<ForwardTakeOrder> for DeliveryCoordinator {
 
         if self.handle_take_order(&msg.delivery_addr, &msg.order) {
             // Notify taken order to the rest!
+            self.sender_comensals.do_send_to(
+                &msg.order.client_adr,
+                &Notificar {
+                    nuevo_estado_del_pedido: EnCamino,
+                },
+            );
+
             self.manager
                 .do_send_all(&NotifyTakenOrder::new(&msg.delivery_addr, &msg.order));
         }
@@ -725,7 +736,7 @@ impl Handler<CleanupDelivery> for DeliveryCoordinator {
 
                 match active_order {
                     Some(order) => {
-                        self.manager.do_send_to_external(
+                        self.sender_comensals.do_send_to(
                             &order.client_adr,
                             &Notificar {
                                 nuevo_estado_del_pedido: Cancelado,

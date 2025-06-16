@@ -14,6 +14,7 @@ use pedidos_rust::common::distributed_messages::*;
 
 use pedidos_rust::net::tcp_listener::MessageListener;
 use pedidos_rust::wrappers::distributed_cluster_sender::DistributedClusterSender;
+use pedidos_rust::wrappers::cluster_sender::ClusterSender;
 
 // cargo run --bin coord_repartidor -- 127.0.0.1:50040
 // cargo run --bin coord_repartidor -- 127.0.0.1:50041
@@ -31,7 +32,9 @@ async fn start_listeners(
         &dirs_registros[index],
         index,
         DistributedClusterSender::new(addresses),
-    ))
+    )
+    , ClusterSender::new(Vec::new())
+    )
     .start();
 
     // Set up some logic!

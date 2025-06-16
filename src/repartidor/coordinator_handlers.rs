@@ -4,6 +4,9 @@ use crate::repartidor::coordinator::DeliveryCoordinator;
 use crate::repartidor::messages::*;
 use crate::repartidor::sync_messages::*;
 
+use crate::actors::comensal::Notificar;
+use crate::common::estado_del_pedido::EstadoDelPedido::EnCamino;
+
 impl Handler<AskCurrentOrders> for DeliveryCoordinator {
     type Result = ();
 
@@ -120,7 +123,19 @@ impl Handler<TakeOrder> for DeliveryCoordinator {
             msg.delivery_adr, msg.order
         );
 
-        self.handle_take_order(&msg.delivery_adr, &msg.order);
+        if self.handle_take_order(&msg.delivery_adr, &msg.order) {
+            // Notify taken order to the rest!
+            self.sender_comensals.do_send_to(
+                &msg.order.client_adr,
+                &Notificar {
+                    nuevo_estado_del_pedido: EnCamino,
+                },
+            );
+
+            self.manager
+                .do_send_all(&NotifyTakenOrder::new(&msg.delivery_adr, &msg.order));
+        }
+
     }
 }
 

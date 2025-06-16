@@ -41,7 +41,8 @@ async fn test_simple_delivery_initialization_tracks_messages() {
 
 
     let deliveries = generate_n_delivery_actors(1, &mut delivery_builder, &mut delivery_coordinator_builder).unwrap();
-    let coordinators = generate_n_coordinator_delivery_actors(1, &mut delivery_coordinator_builder, &mut delivery_builder).unwrap();
+    let coordinators = generate_n_coordinator_delivery_actors(1, &mut delivery_coordinator_builder
+                                                , &mut delivery_builder, &mut comensal_builder).unwrap();
     
     let comensals = generate_n_comensal_actors(1, &mut comensal_builder, &mut registro_restaurants_builder,
                                                  &mut restaurant_builder).unwrap();

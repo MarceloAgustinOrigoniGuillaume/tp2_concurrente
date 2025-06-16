@@ -12,7 +12,11 @@ use pedidos_rust::testing::actor_builder::*;
 use pedidos_rust::testing::actor_messages::EventValidator;
 
 use pedidos_rust::testing::message_tracker::MessageTracker;
+
+
 use pedidos_rust::testing::shortcuts::repartidor::*;
+use pedidos_rust::testing::shortcuts::comensal::get_simple_comensal_builder;
+
 
 use pedidos_rust::repartidor::coordinator::{
     DeliveryCoordinator, TIMEOUT_ELECTION, TIMEOUT_MESSAGE_TESTING,
@@ -114,12 +118,13 @@ async fn test_simple_coordinator_delivery_initialization() {
 
     let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
     let mut coordinator_builder = get_simple_coordinator_builder(tracker.clone()); // Podria ser otro para separar mensajes.
+    let mut comensal_builder = get_simple_comensal_builder(tracker.clone());
 
     let deliveries =
         generate_n_delivery_actors(1, &mut delivery_builder, &mut coordinator_builder).unwrap();
 
     let coordinators =
-        generate_n_coordinator_delivery_actors(1, &mut coordinator_builder, &mut delivery_builder)
+        generate_n_coordinator_delivery_actors(1, &mut coordinator_builder, &mut delivery_builder, &mut comensal_builder)
             .unwrap();
 
     ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]).await;
@@ -221,12 +226,13 @@ async fn test_simple_coordinator_delivery_can_take_order_notify() {
 
     let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
     let mut coordinator_builder = get_simple_coordinator_builder(tracker.clone()); // Podria ser otro para separar mensajes.
+    let mut comensal_builder = get_simple_comensal_builder(tracker.clone());
 
     let mut deliveries =
         generate_n_delivery_actors(1, &mut delivery_builder, &mut coordinator_builder).unwrap();
 
     let coordinators =
-        generate_n_coordinator_delivery_actors(1, &mut coordinator_builder, &mut delivery_builder)
+        generate_n_coordinator_delivery_actors(1, &mut coordinator_builder, &mut delivery_builder, &mut comensal_builder)
             .unwrap();
 
     ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]).await;
@@ -331,12 +337,13 @@ async fn test_simple_coordinator_delivery_reinitialization_after_delivery_shutdo
 
     let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
     let mut coordinator_builder = get_simple_coordinator_builder(tracker.clone()); // Podria ser otro para separar mensajes.
+    let mut comensal_builder = get_simple_comensal_builder(tracker.clone());
 
     let mut deliveries =
         generate_n_delivery_actors(1, &mut delivery_builder, &mut coordinator_builder).unwrap();
 
     let coordinators =
-        generate_n_coordinator_delivery_actors(1, &mut coordinator_builder, &mut delivery_builder)
+        generate_n_coordinator_delivery_actors(1, &mut coordinator_builder, &mut delivery_builder, &mut comensal_builder)
             .unwrap();
 
     ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]).await;
@@ -446,12 +453,13 @@ async fn test_simple_delivery_integration_with_coordinator_initialization() {
 
     let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
     let mut coordinator_builder = get_simple_coordinator_builder(coord_tracker.clone()); // Podria ser otro para separar mensajes.
+    let mut comensal_builder = get_simple_comensal_builder(tracker.clone());
 
     let deliveries =
         generate_n_delivery_actors(1, &mut delivery_builder, &mut coordinator_builder).unwrap();
 
     let coordinators =
-        generate_n_coordinator_delivery_actors(1, &mut coordinator_builder, &mut delivery_builder)
+        generate_n_coordinator_delivery_actors(1, &mut coordinator_builder, &mut delivery_builder, &mut comensal_builder)
             .unwrap();
 
     ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]).await;
@@ -493,9 +501,10 @@ async fn test_simple_leader_election() {
 
     let mut delivery_builder = get_simple_delivery_builder(tracker.clone());
     let mut coordinator_builder = get_simple_coordinator_builder(tracker.clone()); // Podria ser otro para separar mensajes.
+    let mut comensal_builder = get_simple_comensal_builder(tracker.clone());
 
     let coordinators =
-        generate_n_coordinator_delivery_actors(3, &mut coordinator_builder, &mut delivery_builder)
+        generate_n_coordinator_delivery_actors(3, &mut coordinator_builder, &mut delivery_builder, &mut comensal_builder)
             .unwrap();
 
     ActorBuilder::<DeliveryCoordinator>::do_start_actor(&coordinators[1]);
