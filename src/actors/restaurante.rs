@@ -8,8 +8,11 @@ use crate::actors::nodo_backup::RestaurarOInicializarEstado;
 use crate::actors::registro_restaurantes::Registrar;
 use crate::common::estado_del_pedido::EstadoDelPedido::*;
 use crate::common::estado_del_pedido::*;
+use crate::common::signal_messages::StartActor;
+use crate::common::signal_messages::StopActor;
 use crate::repartidor::messages::{DispatchOrder, Order};
 use crate::wrappers::cluster_sender::ClusterSender;
+use actix::ActorContext;
 use actix::AsyncContext;
 use actix::{Actor, Context, Handler, Message};
 use serde::{Deserialize, Serialize};
@@ -450,5 +453,37 @@ impl Handler<RechazarPago> for Restaurante {
                 msg.comensal
             );
         }
+    }
+}
+
+impl Handler<StartActor> for Restaurante {
+    type Result = ();
+
+    fn handle(&mut self, msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {
+        println!("[Restaurante] Iniciando actor");
+
+        self.sender_registros_restaurantes.do_send_any(Registrar {
+            restaurante: self.address.clone(),
+            ubicacion: self.ubicacion,
+        });
+
+        self.sender_backups
+            .do_send_any(RestaurarOInicializarEstado {
+                restaurante: self.address.clone(),
+            });
+
+        if msg.testing {
+            println!("[Restaurante] Modo test");
+        }
+    }
+}
+
+impl Handler<StopActor> for Restaurante {
+    type Result = ();
+
+    fn handle(&mut self, _msg: StopActor, ctx: &mut Context<Self>) -> Self::Result {
+        println!("[Restaurante] Detenido");
+
+        ctx.stop();
     }
 }
