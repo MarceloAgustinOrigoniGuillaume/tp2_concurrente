@@ -40,6 +40,15 @@ pub struct ClusterSender {
 }
 
 impl ClusterSender {
+    pub fn new_simple_mock(name: &String, endnotifier: Option<EndNotifierType>)->Self{
+        ClusterSender {
+            redirector: DEF_REDIRECTOR(),
+            name: name.clone(),
+            endnotifier: endnotifier
+        }
+    }
+
+
     pub fn new_mock(name: &String,redirector: DelegateRedirectorType, endnotifier: Option<EndNotifierType>)->Self{
         ClusterSender {
             redirector: redirector,
