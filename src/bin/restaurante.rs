@@ -1,21 +1,21 @@
-use std::env;
 use actix::Actor;
+use std::env;
 
 use pedidos_rust::configs::*;
 use pedidos_rust::wrappers::cluster_sender::ClusterSender;
 
-use pedidos_rust::net::tcp_listener::MessageListener;
 use pedidos_rust::deserial::resolver::ResolverBuilder;
+use pedidos_rust::net::tcp_listener::MessageListener;
 
-use pedidos_rust::actors::restaurante::{
-    Restaurante, RestaurarEstado, AceptarPago, NuevoPedido, PedidosDisponibles, ProcesarPedido,
-    RechazarPago,
-};
 use pedidos_rust::actors::nodo_backup::{
-    Guardar, Eliminar as EliminarNodoBackup, InicializarRestauranteBackup,
+    Eliminar as EliminarNodoBackup, Guardar, InicializarRestauranteBackup,
     ReplicarEliminacionDePedido,
 };
 use pedidos_rust::actors::registro_restaurantes::Eliminar as EliminarRegistroRestaurantes;
+use pedidos_rust::actors::restaurante::{
+    AceptarPago, NuevoPedido, PedidosDisponibles, ProcesarPedido, RechazarPago, Restaurante,
+    RestaurarEstado,
+};
 use pedidos_rust::repartidor::messages::DeliveryAliveCheck;
 
 async fn start_listeners(
@@ -27,7 +27,10 @@ async fn start_listeners(
     gateway: Vec<DistributedNodeSpec>,
 ) {
     println!("Backups AT INIT {:?}", backups);
-    println!("Registros de restaurantes AT INIT {:?}", registros_restaurantes);
+    println!(
+        "Registros de restaurantes AT INIT {:?}",
+        registros_restaurantes
+    );
     println!("Deliveries AT INIT {:?}", coordinators_delivery);
 
     let main_actor = Restaurante::new(
@@ -38,7 +41,7 @@ async fn start_listeners(
         ClusterSender::new(backups.clone()),
         ClusterSender::new(coordinators_delivery.clone()),
         ClusterSender::new(gateway.clone()),
-        ClusterSender::new(Vec::new())
+        ClusterSender::new(Vec::new()),
     )
     .start();
 

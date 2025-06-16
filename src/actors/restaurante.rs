@@ -1,46 +1,48 @@
-use actix::{Actor, Addr, Context, Handler, Message};
-use serde::{Serialize, Deserialize};
-use actix::AsyncContext;
-use crate::actors::registro_restaurantes::Registrar;
 use crate::actors::comensal::Comensal;
+use crate::actors::comensal::InformarPedidosDisponibles;
+use crate::actors::comensal::Notificar;
+use crate::actors::nodo_backup::Eliminar;
+use crate::actors::nodo_backup::Guardar;
+use crate::actors::nodo_backup::RestaurarOInicializarEstado;
+use crate::actors::registro_restaurantes::Registrar;
+use crate::common::estado_del_pedido::EstadoDelPedido::*;
+use crate::common::estado_del_pedido::*;
 use crate::deserial::event::Event;
 use crate::redirect::messages::AnycastMessage;
 use crate::redirect::redirect_actor::RedirectActor;
-use crate::wrappers::cluster_sender::ClusterSender;
-use crate::actors::comensal::InformarPedidosDisponibles;
-use crate::actors::comensal::Notificar;
-use crate::common::estado_del_pedido::*;
-use crate::common::estado_del_pedido::EstadoDelPedido::*;
-use std::collections::HashMap;
 use crate::repartidor::messages::{DispatchOrder, Order};
-use crate::actors::nodo_backup::RestaurarOInicializarEstado;
-use crate::actors::nodo_backup::Guardar;
-use crate::actors::nodo_backup::Eliminar;
+use crate::wrappers::cluster_sender::ClusterSender;
+use actix::AsyncContext;
+use actix::{Actor, Addr, Context, Handler, Message};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 use crate::common::pedido::Pedido;
 
-const MESSAGE_TIMEOUT:u64 = 1000;
+const MESSAGE_TIMEOUT: u64 = 1000;
 
-#[derive(Serialize, Deserialize)]
-#[derive(Debug,Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PedidoTomado {
     pub id: i32,
     pub comensal: String,
     pub ubicacion_comensal: (i32, i32),
-    pub estado: EstadoDelPedido,    
+    pub estado: EstadoDelPedido,
 }
 
-
 impl PedidoTomado {
-    pub fn new(comensal: String, id: i32, ubicacion_comensal: (i32, i32), estado: EstadoDelPedido) -> Self{
+    pub fn new(
+        comensal: String,
+        id: i32,
+        ubicacion_comensal: (i32, i32),
+        estado: EstadoDelPedido,
+    ) -> Self {
         Self {
             comensal: comensal,
             id: id,
             ubicacion_comensal: ubicacion_comensal,
-            estado:estado,
+            estado: estado,
         }
     }
-
 }
 
 pub struct Restaurante {
@@ -78,7 +80,7 @@ impl Restaurante {
         }
     }
 
-    pub fn manejar_pedido(&mut self, pedido: PedidoTomado, ctx: &mut Context<Self>){
+    pub fn manejar_pedido(&mut self, pedido: PedidoTomado, ctx: &mut Context<Self>) {
         let res = match pedido.estado {
             EstadoDelPedido::Tomado => self.manejar_pedido_tomado(pedido),
             EstadoDelPedido::EnPreparacion => self.manejar_pedido_en_preparacion(pedido, ctx),
@@ -92,9 +94,7 @@ impl Restaurante {
         };
     }
 
-    pub fn guardar_pedido_en_nodo_backup(&self, pedido: PedidoTomado){
-
-
+    pub fn guardar_pedido_en_nodo_backup(&self, pedido: PedidoTomado) {
         let mensaje = Guardar {
             restaurante: self.address.clone(),
             comensal: pedido.comensal.clone(),
@@ -104,60 +104,84 @@ impl Restaurante {
         };
 
         self.sender_backups.do_send_any(mensaje);
-
     }
 
-    pub fn actualizar_pedido(&mut self, mut pedido: PedidoTomado, estado: EstadoDelPedido){
+    pub fn actualizar_pedido(&mut self, mut pedido: PedidoTomado, estado: EstadoDelPedido) {
         pedido.estado = estado;
         self.pedidos.push(pedido);
     }
 
-    pub fn manejar_pedido_tomado(&mut self, pedido: PedidoTomado){
+    pub fn manejar_pedido_tomado(&mut self, pedido: PedidoTomado) {
         println!("[Restaurante] Pedido comensal -{}- tomado", pedido.comensal);
         self.guardar_pedido_en_nodo_backup(pedido.clone());
-        self.pedidos_en_proceso.insert(pedido.comensal.clone(), pedido.clone());
-        self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: Tomado});
-        if self.stock_suficiente(){
+        self.pedidos_en_proceso
+            .insert(pedido.comensal.clone(), pedido.clone());
+        self.sender_by_ip.do_send_to(
+            &pedido.comensal,
+            &Notificar {
+                nuevo_estado_del_pedido: Tomado,
+            },
+        );
+        if self.stock_suficiente() {
             self.actualizar_pedido(pedido, EstadoDelPedido::Pagando);
         } else {
             self.actualizar_pedido(pedido, EstadoDelPedido::Cancelado);
         }
     }
 
-    pub fn manejar_pedido_en_preparacion(&mut self, pedido: PedidoTomado, ctx: &mut Context<Self>){
-        println!("[Restaurante] Pedido comensal -{}- en preparacion", pedido.comensal);
+    pub fn manejar_pedido_en_preparacion(&mut self, pedido: PedidoTomado, ctx: &mut Context<Self>) {
+        println!(
+            "[Restaurante] Pedido comensal -{}- en preparacion",
+            pedido.comensal
+        );
         self.guardar_pedido_en_nodo_backup(pedido.clone());
-        self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: EnPreparacion});
-        ctx.address().try_send(CocinarPedido{comensal: pedido.comensal.clone()}).unwrap();
+        self.sender_by_ip.do_send_to(
+            &pedido.comensal,
+            &Notificar {
+                nuevo_estado_del_pedido: EnPreparacion,
+            },
+        );
+        ctx.address()
+            .try_send(CocinarPedido {
+                comensal: pedido.comensal.clone(),
+            })
+            .unwrap();
         self.actualizar_pedido(pedido, EstadoDelPedido::Listo);
     }
 
-    pub fn manejar_pedido_listo(&mut self, pedido: PedidoTomado){
+    pub fn manejar_pedido_listo(&mut self, pedido: PedidoTomado) {
         println!("[Restaurante] Pedido comensal -{}- listo", pedido.comensal);
         self.guardar_pedido_en_nodo_backup(pedido.clone());
-        self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: Listo});
-        self.sender_coordinators_delivery.do_send_any(
-                DispatchOrder::new(
-                Order::new(&pedido.comensal, pedido.ubicacion_comensal.clone(), self.ubicacion)
-                    )
-                );
-        self.sender_backups.do_send_any(Eliminar{restaurante: self.address.clone(), comensal: pedido.comensal});
+        self.sender_by_ip.do_send_to(
+            &pedido.comensal,
+            &Notificar {
+                nuevo_estado_del_pedido: Listo,
+            },
+        );
+        self.sender_coordinators_delivery
+            .do_send_any(DispatchOrder::new(Order::new(
+                &pedido.comensal,
+                pedido.ubicacion_comensal.clone(),
+                self.ubicacion,
+            )));
+        self.sender_backups.do_send_any(Eliminar {
+            restaurante: self.address.clone(),
+            comensal: pedido.comensal,
+        });
     }
 
     // este metodo probablemente no sea utilizado
-    pub fn manejar_pedido_en_camino(&self, pedido: PedidoTomado){
-    //    println!("[Restaurante] Pedido comensal -{}- en camino", pedido.comensal);
-    //    self.guardar_pedido_en_nodo_backup(pedido.clone());
-    //    self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: EnCamino});
-
+    pub fn manejar_pedido_en_camino(&self, pedido: PedidoTomado) {
+        //    println!("[Restaurante] Pedido comensal -{}- en camino", pedido.comensal);
+        //    self.guardar_pedido_en_nodo_backup(pedido.clone());
+        //    self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: EnCamino});
     }
 
-    // este metodo probablemente no sea utilizado    
-    pub fn manejar_pedido_entregado(&self, pedido: PedidoTomado){
-    //    println!("[Restaurante] Pedido comensal -{}- entregado", pedido.comensal);
-    //    self.guardar_pedido_en_nodo_backup(pedido.clone());
-    //    self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: Entregado});
-
+    // este metodo probablemente no sea utilizado
+    pub fn manejar_pedido_entregado(&self, pedido: PedidoTomado) {
+        //    println!("[Restaurante] Pedido comensal -{}- entregado", pedido.comensal);
+        //    self.guardar_pedido_en_nodo_backup(pedido.clone());
+        //    self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: Entregado});
     }
 
     pub fn pagado(&self, pedido: PedidoTomado) -> bool {
@@ -168,64 +192,97 @@ impl Restaurante {
         true
     }
 
-    pub fn manejar_pedido_pagando(&mut self, pedido: PedidoTomado){
-        println!("[Restaurante] Pedido comensal -{}- pagando", pedido.comensal);
+    pub fn manejar_pedido_pagando(&mut self, pedido: PedidoTomado) {
+        println!(
+            "[Restaurante] Pedido comensal -{}- pagando",
+            pedido.comensal
+        );
         self.guardar_pedido_en_nodo_backup(pedido.clone());
-        self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: Pagando});
-        if self.pagado(pedido.clone()){
+        self.sender_by_ip.do_send_to(
+            &pedido.comensal,
+            &Notificar {
+                nuevo_estado_del_pedido: Pagando,
+            },
+        );
+        if self.pagado(pedido.clone()) {
             self.actualizar_pedido(pedido, EstadoDelPedido::PagoAceptado);
         } else {
             self.actualizar_pedido(pedido, EstadoDelPedido::PagoRechazado);
         }
     }
 
-    pub fn manejar_pedido_cancelado(&self, pedido: PedidoTomado){
-        println!("[Restaurante] Pedido comensal -{}- cancelado", pedido.comensal);
+    pub fn manejar_pedido_cancelado(&self, pedido: PedidoTomado) {
+        println!(
+            "[Restaurante] Pedido comensal -{}- cancelado",
+            pedido.comensal
+        );
         self.guardar_pedido_en_nodo_backup(pedido.clone());
-        self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: Cancelado});
-        self.sender_backups.do_send_any(Eliminar{restaurante: self.address.clone(), comensal: pedido.comensal});
+        self.sender_by_ip.do_send_to(
+            &pedido.comensal,
+            &Notificar {
+                nuevo_estado_del_pedido: Cancelado,
+            },
+        );
+        self.sender_backups.do_send_any(Eliminar {
+            restaurante: self.address.clone(),
+            comensal: pedido.comensal,
+        });
     }
 
-    pub fn manejar_pedido_pago_aceptado(&mut self, pedido: PedidoTomado){
-        println!("[Restaurante] Pedido comensal -{}- pagado exitosamente", pedido.comensal);
+    pub fn manejar_pedido_pago_aceptado(&mut self, pedido: PedidoTomado) {
+        println!(
+            "[Restaurante] Pedido comensal -{}- pagado exitosamente",
+            pedido.comensal
+        );
         self.guardar_pedido_en_nodo_backup(pedido.clone());
-        self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: PagoAceptado});
+        self.sender_by_ip.do_send_to(
+            &pedido.comensal,
+            &Notificar {
+                nuevo_estado_del_pedido: PagoAceptado,
+            },
+        );
         self.actualizar_pedido(pedido, EstadoDelPedido::EnPreparacion);
     }
 
-    pub fn manejar_pedido_pago_rechazado(&self, pedido: PedidoTomado){
-        println!("[Restaurante] Pedido comensal -{}- rechazado", pedido.comensal);
+    pub fn manejar_pedido_pago_rechazado(&self, pedido: PedidoTomado) {
+        println!(
+            "[Restaurante] Pedido comensal -{}- rechazado",
+            pedido.comensal
+        );
         self.guardar_pedido_en_nodo_backup(pedido.clone());
-        self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: PagoRechazado});
-        self.sender_backups.do_send_any(Eliminar{restaurante: self.address.clone(), comensal: pedido.comensal});
+        self.sender_by_ip.do_send_to(
+            &pedido.comensal,
+            &Notificar {
+                nuevo_estado_del_pedido: PagoRechazado,
+            },
+        );
+        self.sender_backups.do_send_any(Eliminar {
+            restaurante: self.address.clone(),
+            comensal: pedido.comensal,
+        });
     }
 
-    pub fn cocinar_pedido_concurrentemente(&self){}
-
+    pub fn cocinar_pedido_concurrentemente(&self) {}
 }
 impl Actor for Restaurante {
     type Context = Context<Self>;
 
     fn started(&mut self, _ctx: &mut Self::Context) {
         println!("[Restaurante] Registrando");
-        self.sender_registros_restaurantes.do_send_any(
-            Registrar {
+        self.sender_registros_restaurantes.do_send_any(Registrar {
+            restaurante: self.address.clone(),
+            ubicacion: self.ubicacion,
+        });
+        self.sender_backups
+            .do_send_any(RestaurarOInicializarEstado {
                 restaurante: self.address.clone(),
-                ubicacion: self.ubicacion,
-            }
-            );
-        self.sender_backups.do_send_any(
-            RestaurarOInicializarEstado {
-                restaurante: self.address.clone(),
-            }
-            );
-
+            });
     }
 }
 
 #[derive(Serialize, Deserialize)]
 pub struct RestaurarEstado {
-    pub pedidos: Vec<PedidoTomado>
+    pub pedidos: Vec<PedidoTomado>,
 }
 
 impl Message for RestaurarEstado {
@@ -233,12 +290,13 @@ impl Message for RestaurarEstado {
 }
 impl Handler<RestaurarEstado> for Restaurante {
     type Result = ();
-    fn handle(&mut self, msg: RestaurarEstado, _ctx: &mut Context<Self>) {
-        if msg.pedidos.len() > 0{
+    fn handle(&mut self, msg: RestaurarEstado, ctx: &mut Context<Self>) {
+        if msg.pedidos.len() > 0 {
             println!("[Restaurante] Restaurando estado anterior");
             for pedido in msg.pedidos {
                 self.pedidos.push(pedido)
             }
+            ctx.address().try_send(ProcesarPedido {}).unwrap();
         } else {
             println!("[Restaurante] No hay estado para restaurar");
         }
@@ -256,34 +314,35 @@ impl Handler<PedidosDisponibles> for Restaurante {
     type Result = ();
     fn handle(&mut self, msg: PedidosDisponibles, _ctx: &mut Context<Self>) {
         println!("[Restaurante] Informando pedidos disponibles");
-        self.sender_by_ip.do_send_to(&msg.addr_comensal, &InformarPedidosDisponibles{menu: self.menu.clone()})
+        self.sender_by_ip.do_send_to(
+            &msg.addr_comensal,
+            &InformarPedidosDisponibles {
+                menu: self.menu.clone(),
+            },
+        )
     }
 }
 
-
 #[derive(Serialize, Deserialize)]
-pub struct ProcesarPedido { 
-}
+pub struct ProcesarPedido {}
 impl Message for ProcesarPedido {
     type Result = ();
 }
 impl Handler<ProcesarPedido> for Restaurante {
     type Result = ();
     fn handle(&mut self, msg: ProcesarPedido, ctx: &mut Context<Self>) {
-
         while let Some(pedido) = self.pedidos.pop() {
             self.manejar_pedido(pedido, ctx);
         }
         if !self.pedidos.is_empty() {
-            ctx.address().try_send(ProcesarPedido{}).unwrap();
+            ctx.address().try_send(ProcesarPedido {}).unwrap();
         }
     }
 }
 
-
 #[derive(Serialize, Deserialize)]
 pub struct CocinarPedido {
-    comensal: String
+    comensal: String,
 }
 
 impl Message for CocinarPedido {
@@ -293,11 +352,13 @@ impl Message for CocinarPedido {
 impl Handler<CocinarPedido> for Restaurante {
     type Result = ();
     fn handle(&mut self, msg: CocinarPedido, _ctx: &mut Context<Self>) {
-        println!("[Restaurante] Cocinando medido de comensal {}", msg.comensal);
+        println!(
+            "[Restaurante] Cocinando medido de comensal {}",
+            msg.comensal
+        );
         let pedido = &self.pedidos_en_proceso[&msg.comensal];
     }
 }
-
 
 #[derive(Serialize, Deserialize)]
 pub struct NuevoPedido {
@@ -320,14 +381,14 @@ impl Handler<NuevoPedido> for Restaurante {
         println!("[Restaurante] Pedido Tomado");
         self.pedidos.push(pedido.clone());
         if self.pedidos.len() == 1 {
-            ctx.address().try_send(ProcesarPedido{}).unwrap();
+            ctx.address().try_send(ProcesarPedido {}).unwrap();
         }
     }
 }
 
 #[derive(Serialize, Deserialize)]
 pub struct AceptarPago {
-    comensal: String
+    comensal: String,
 }
 impl Message for AceptarPago {
     type Result = ();
@@ -335,8 +396,11 @@ impl Message for AceptarPago {
 impl Handler<AceptarPago> for Restaurante {
     type Result = ();
     fn handle(&mut self, msg: AceptarPago, _ctx: &mut Context<Self>) {
-        if let Some(pedido) = self.pedidos_en_proceso.get_mut(&msg.comensal){
-            println!("[Restaurante] El pago del comensal {} fue aceptado", msg.comensal);
+        if let Some(pedido) = self.pedidos_en_proceso.get_mut(&msg.comensal) {
+            println!(
+                "[Restaurante] El pago del comensal {} fue aceptado",
+                msg.comensal
+            );
 
             pedido.estado = EstadoDelPedido::PagoAceptado;
 
@@ -350,15 +414,17 @@ impl Handler<AceptarPago> for Restaurante {
 
             self.sender_backups.do_send_any(mensaje);
         } else {
-            println!("[Restaurante] No se encontro el pedido para el comensal: {}", msg.comensal);
+            println!(
+                "[Restaurante] No se encontro el pedido para el comensal: {}",
+                msg.comensal
+            );
         }
-
     }
 }
 
 #[derive(Serialize, Deserialize)]
 pub struct RechazarPago {
-    comensal: String
+    comensal: String,
 }
 impl Message for RechazarPago {
     type Result = ();
@@ -366,9 +432,11 @@ impl Message for RechazarPago {
 impl Handler<RechazarPago> for Restaurante {
     type Result = ();
     fn handle(&mut self, msg: RechazarPago, _ctx: &mut Context<Self>) {
-
-        if let Some(pedido) = self.pedidos_en_proceso.get_mut(&msg.comensal){
-            println!("[Restaurante] El pago del comensal {} fue rechazado", msg.comensal);
+        if let Some(pedido) = self.pedidos_en_proceso.get_mut(&msg.comensal) {
+            println!(
+                "[Restaurante] El pago del comensal {} fue rechazado",
+                msg.comensal
+            );
 
             pedido.estado = EstadoDelPedido::PagoRechazado;
 
@@ -380,15 +448,18 @@ impl Handler<RechazarPago> for Restaurante {
                 estado: pedido.estado.clone(),
             };
 
-            let mensaje_pago_rechazado = Notificar{
-                nuevo_estado_del_pedido: PagoRechazado
+            let mensaje_pago_rechazado = Notificar {
+                nuevo_estado_del_pedido: PagoRechazado,
             };
 
             self.sender_backups.do_send_any(mensaje_guardar);
-            self.sender_by_ip.do_send_to(&msg.comensal, &mensaje_pago_rechazado);
+            self.sender_by_ip
+                .do_send_to(&msg.comensal, &mensaje_pago_rechazado);
         } else {
-            println!("[Restaurante] No se encontro el pedido para el comensal: {}", msg.comensal);
+            println!(
+                "[Restaurante] No se encontro el pedido para el comensal: {}",
+                msg.comensal
+            );
         }
-
     }
 }
