@@ -388,7 +388,7 @@ impl Handler<NuevoPedido> for Restaurante {
 
 #[derive(Serialize, Deserialize)]
 pub struct AceptarPago {
-    comensal: String,
+    pub comensal: String,
 }
 impl Message for AceptarPago {
     type Result = ();
@@ -424,7 +424,7 @@ impl Handler<AceptarPago> for Restaurante {
 
 #[derive(Serialize, Deserialize)]
 pub struct RechazarPago {
-    comensal: String,
+    pub comensal: String,
 }
 impl Message for RechazarPago {
     type Result = ();

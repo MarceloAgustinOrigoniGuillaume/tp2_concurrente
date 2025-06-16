@@ -1,3 +1,5 @@
+use crate::actors::restaurante::AceptarPago;
+use crate::actors::restaurante::RechazarPago;
 use crate::deserial::event::Event;
 use crate::wrappers::cluster_sender::ClusterSender;
 use actix::AsyncContext;
@@ -7,27 +9,31 @@ use std::collections::HashMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum EstadoDelPago {
-    Iniciado,
     Preparado,
     Confirmado,
     Abortado,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct Pago {
-    estado: EstadoDelPago,
+#[derive(Debug, Clone, Eq, Hash, PartialEq)]
+pub struct SolicitudDePago {
+    pub restaurante: String,
+    pub comensal: String,
+    pub timestamp: u64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct SolicitudDePago {
-    restaurante: String,
-    comensal: String,
-    timestamp: u64,
+impl SolicitudDePago {
+    pub fn new(restaurante: String, comensal: String, timestamp: u64) -> Self {
+        SolicitudDePago {
+            restaurante,
+            comensal,
+            timestamp,
+        }
+    }
 }
 
 pub struct GatewayDePago {
     address: String,
-    cuentas: HashMap<(String, String, u64), Pago>,
+    cuentas: HashMap<SolicitudDePago, EstadoDelPago>,
     solicitudes_de_pago: Vec<SolicitudDePago>,
     registros_restaurantes: ClusterSender,
     sender_by_ip: ClusterSender,
@@ -45,6 +51,30 @@ impl GatewayDePago {
             solicitudes_de_pago: Vec::new(),
             registros_restaurantes,
             sender_by_ip,
+        }
+    }
+
+    pub fn pago_habilitado() -> bool {
+        true
+    }
+
+    pub fn manejar_solicitud(&mut self, solicitud: SolicitudDePago) {
+        if Self::pago_habilitado() {
+            self.cuentas
+                .insert(solicitud.clone(), EstadoDelPago::Preparado);
+            self.registros_restaurantes.do_send_to(
+                &solicitud.restaurante,
+                &AceptarPago {
+                    comensal: solicitud.comensal,
+                },
+            );
+        } else {
+            self.registros_restaurantes.do_send_to(
+                &solicitud.restaurante,
+                &RechazarPago {
+                    comensal: solicitud.comensal,
+                },
+            );
         }
     }
 }
@@ -68,23 +98,16 @@ impl Message for SolicitarPago {
 impl Handler<SolicitarPago> for GatewayDePago {
     type Result = ();
     fn handle(&mut self, msg: SolicitarPago, ctx: &mut Context<Self>) {
-        let key = (
-            msg.restaurante.clone(),
-            msg.comensal.clone(),
-            msg.timestamp.clone(),
-        );
-        if self.cuentas.contains_key(&key) {
+        let solicitud = SolicitudDePago::new(msg.restaurante, msg.comensal, msg.timestamp);
+
+        if self.cuentas.contains_key(&solicitud) {
             println!(
                 "[GatewayDePago] La solicitud {:?} ya existe en el HashMap",
-                key
+                solicitud
             );
         } else {
-            println!("[GatewayDePago] Solicitud de pago tomada {:?}", key);
-            let solicitud = SolicitudDePago {
-                restaurante: msg.restaurante,
-                comensal: msg.comensal,
-                timestamp: msg.timestamp,
-            };
+            println!("[GatewayDePago] Solicitud de pago tomada {:?}", solicitud);
+
             self.solicitudes_de_pago.push(solicitud);
             if self.solicitudes_de_pago.len() == 1 {
                 ctx.address().try_send(ProcesarPago {}).unwrap();
@@ -101,27 +124,67 @@ impl Message for ProcesarPago {
 }
 impl Handler<ProcesarPago> for GatewayDePago {
     type Result = ();
-    fn handle(&mut self, msg: ProcesarPago, _ctx: &mut Context<Self>) {}
+    fn handle(&mut self, msg: ProcesarPago, ctx: &mut Context<Self>) {
+        while let Some(solicitud) = self.solicitudes_de_pago.pop() {
+            self.manejar_solicitud(solicitud);
+        }
+        if !self.solicitudes_de_pago.is_empty() {
+            ctx.address().try_send(ProcesarPago {}).unwrap();
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
-pub struct Commit {}
+pub struct Commit {
+    restaurante: String,
+    comensal: String,
+    timestamp: u64,
+}
 
 impl Message for Commit {
     type Result = ();
 }
 impl Handler<Commit> for GatewayDePago {
     type Result = ();
-    fn handle(&mut self, msg: Commit, _ctx: &mut Context<Self>) {}
+    fn handle(&mut self, msg: Commit, _ctx: &mut Context<Self>) {
+        let solicitud = SolicitudDePago::new(msg.restaurante, msg.comensal, msg.timestamp);
+        if let Some(estado) = self.cuentas.get_mut(&solicitud) {
+            *estado = EstadoDelPago::Confirmado;
+            println!(
+                "[GatewayDePago] La solicitud {:?} fue confirmada",
+                solicitud
+            );
+        } else {
+            println!(
+                "[GatewayDePago] La solicitud {:?} no existe en el Log",
+                solicitud
+            );
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
-pub struct Deny {}
+pub struct Deny {
+    restaurante: String,
+    comensal: String,
+    timestamp: u64,
+}
 
 impl Message for Deny {
     type Result = ();
 }
 impl Handler<Deny> for GatewayDePago {
     type Result = ();
-    fn handle(&mut self, msg: Deny, _ctx: &mut Context<Self>) {}
+    fn handle(&mut self, msg: Deny, _ctx: &mut Context<Self>) {
+        let solicitud = SolicitudDePago::new(msg.restaurante, msg.comensal, msg.timestamp);
+        if let Some(estado) = self.cuentas.get_mut(&solicitud) {
+            *estado = EstadoDelPago::Abortado;
+            println!("[GatewayDePago] La solicitud {:?} fue abortada", solicitud);
+        } else {
+            println!(
+                "[GatewayDePago] La solicitud {:?} no existe en el Log",
+                solicitud
+            );
+        }
+    }
 }
