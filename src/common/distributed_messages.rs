@@ -1,7 +1,5 @@
 use actix::prelude::*;
-use serde::{Serialize, Deserialize};
-
-
+use serde::{Deserialize, Serialize};
 
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
@@ -9,32 +7,23 @@ pub struct RegisterDistributedNode {
     pub address: String,
 }
 
-impl RegisterDistributedNode  {
+impl RegisterDistributedNode {
     pub fn new(address: String) -> Self {
-        RegisterDistributedNode  {
-            address,
-        }
+        RegisterDistributedNode { address }
     }
 }
 /*
-// La respuesta a RegisterDistributedNode que se manda al inicio de un nodo coordinador 
+// La respuesta a RegisterDistributedNode que se manda al inicio de un nodo coordinador
 // Es especifica a cada nodo! Pero se presenta una posibilidad
 // Que sea lider vacio para decir no hay lider! O que no se responda! hay varias posibilidades
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
 pub struct DistributedNodeState {
-    pub leader: String, 
+    pub leader: String,
     pub orders: Vec<Order>
 }
 
 */
-
-
-
-
-
-
-
 
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
@@ -43,11 +32,11 @@ pub struct ElectionMessage {
     pub number: usize,
 }
 
-impl ElectionMessage  {
+impl ElectionMessage {
     pub fn new(address: &String, number: usize) -> Self {
-        ElectionMessage  {
+        ElectionMessage {
             address: address.to_string(),
-            number
+            number,
         }
     }
 }
@@ -58,11 +47,9 @@ pub struct AckMessage {
     pub number: usize,
 }
 
-impl AckMessage  {
+impl AckMessage {
     pub fn new(number: usize) -> Self {
-        AckMessage  {
-            number
-        }
+        AckMessage { number }
     }
 }
 
@@ -72,14 +59,13 @@ pub struct NewLeaderMessage {
     pub address: String,
 }
 
-impl NewLeaderMessage  {
+impl NewLeaderMessage {
     pub fn new(address: &String) -> Self {
-        NewLeaderMessage  {
+        NewLeaderMessage {
             address: address.to_string(),
         }
     }
 }
-
 
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
@@ -87,67 +73,56 @@ pub struct LeaderHearbeat {
     pub address: String,
 }
 
-impl LeaderHearbeat  {
+impl LeaderHearbeat {
     pub fn new(address: &String) -> Self {
-        LeaderHearbeat  {
+        LeaderHearbeat {
             address: address.to_string(),
         }
     }
 }
 
-
-
-
-
 // Messages to actors themselves to signal actions.
 #[derive(Message)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
-pub struct NotifyAlive {
-}
+pub struct NotifyAlive {}
 impl Default for NotifyAlive {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl NotifyAlive  {
+impl NotifyAlive {
     pub fn new() -> Self {
-        NotifyAlive  {
-        }
+        NotifyAlive {}
     }
 }
 
-
 #[derive(Message)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
-pub struct VerifyLeaderIsAlive {
-}
+pub struct VerifyLeaderIsAlive {}
 impl Default for VerifyLeaderIsAlive {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl VerifyLeaderIsAlive  {
+impl VerifyLeaderIsAlive {
     pub fn new() -> Self {
-        VerifyLeaderIsAlive  {
-        }
+        VerifyLeaderIsAlive {}
     }
 }
 
 #[derive(Message)]
 #[rtype(result = "()")] // Or another type, like Result<_, _>
-pub struct RestartLeaderElection {
-}
+pub struct RestartLeaderElection {}
 impl Default for RestartLeaderElection {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl RestartLeaderElection  {
+impl RestartLeaderElection {
     pub fn new() -> Self {
-        RestartLeaderElection  {
-        }
+        RestartLeaderElection {}
     }
 }

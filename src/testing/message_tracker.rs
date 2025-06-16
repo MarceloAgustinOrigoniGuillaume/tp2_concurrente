@@ -4,10 +4,8 @@ use crate::deserial::event::Event;
 use crate::testing::actor_messages::*;
 use crate::testing::message_validator::*;
 
-
-
 pub struct MessageTracker {
-   messages: Vec<EventValidator>,
+    messages: Vec<EventValidator>,
 }
 
 impl MessageTracker {
@@ -27,12 +25,10 @@ impl Handler<EventValidator> for MessageTracker {
 
     fn handle(&mut self, msg: EventValidator, _ctx: &mut Self::Context) -> Self::Result {
         println!("[MESSAGE TRACKING] New message of type {:?}", msg);
-        
+
         self.messages.push(msg);
     }
 }
-
-
 
 /*
 impl Handler<TargetEventMessage> for MessageTracker {
@@ -46,9 +42,6 @@ impl Handler<TargetEventMessage> for MessageTracker {
 }
 */
 
-
-
-
 impl Handler<GetCheckpoint> for MessageTracker {
     type Result = Vec<EventValidator>;
 
@@ -58,5 +51,3 @@ impl Handler<GetCheckpoint> for MessageTracker {
         return res;
     }
 }
-
-

@@ -1,7 +1,6 @@
-use serde::{Serialize, Deserialize};
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug,Clone)]
-#[derive(Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Pedido {
     pub comensal: String,
     pub monto: i32,
@@ -9,7 +8,7 @@ pub struct Pedido {
 }
 
 impl Pedido {
-    pub fn new(comensal: String, monto: i32, ubicacion_comensal: (i32, i32)) -> Self{
+    pub fn new(comensal: String, monto: i32, ubicacion_comensal: (i32, i32)) -> Self {
         Self {
             comensal: comensal,
             monto: monto,
@@ -26,5 +25,4 @@ impl Pedido {
         }
     }
     */
-
 }

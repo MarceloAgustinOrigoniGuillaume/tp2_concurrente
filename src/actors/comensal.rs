@@ -1,12 +1,12 @@
-use actix::{Actor, Context, Handler, Message};
-use serde::{Serialize, Deserialize};
-use rand::seq::SliceRandom;
-use rand::thread_rng;
-use crate::common::signal_messages::StartActor;
-use crate::wrappers::cluster_sender::ClusterSender;
 use crate::actors::registro_restaurantes::RestaurantesCercanosA;
 use crate::actors::restaurante::{NuevoPedido, PedidosDisponibles};
 use crate::common::estado_del_pedido::EstadoDelPedido;
+use crate::common::signal_messages::StartActor;
+use crate::wrappers::cluster_sender::ClusterSender;
+use actix::{Actor, Context, Handler, Message};
+use rand::seq::SliceRandom;
+use rand::thread_rng;
+use serde::{Deserialize, Serialize};
 
 pub struct Comensal {
     address: String,
@@ -38,13 +38,12 @@ impl Actor for Comensal {
 }
 impl Handler<StartActor> for Comensal {
     type Result = ();
-    fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {        
-        self.registros_restaurantes.do_send_any(
-                    RestaurantesCercanosA {
-                        comensal: self.address.clone(),
-                        ubicacion: self.ubicacion,
-                    }
-            );
+    fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {
+        self.registros_restaurantes
+            .do_send_any(RestaurantesCercanosA {
+                comensal: self.address.clone(),
+                ubicacion: self.ubicacion,
+            });
     }
 }
 
@@ -57,10 +56,17 @@ impl Handler<InformarRestaurantesCercanosA> for Comensal {
     type Result = ();
     fn handle(&mut self, msg: InformarRestaurantesCercanosA, _ctx: &mut Context<Self>) {
         if let Some(restaurante_elegido) = msg.restaurantes_cercanos.choose(&mut thread_rng()) {
-            println!("[Comensal] Los restaurantes cercanos son: {:?}, el comensal eligio: {:?}", msg.restaurantes_cercanos, restaurante_elegido);
+            println!(
+                "[Comensal] Los restaurantes cercanos son: {:?}, el comensal eligio: {:?}",
+                msg.restaurantes_cercanos, restaurante_elegido
+            );
             self.restaurante_elegido = Some(restaurante_elegido.clone());
-            self.restaurante.do_send_to(&restaurante_elegido, 
-                        &PedidosDisponibles {addr_comensal: self.address.clone()});
+            self.restaurante.do_send_to(
+                &restaurante_elegido,
+                &PedidosDisponibles {
+                    addr_comensal: self.address.clone(),
+                },
+            );
         } else {
             println!("[Comensal] No hay restaurantes");
         }
@@ -76,18 +82,23 @@ impl Handler<InformarPedidosDisponibles> for Comensal {
     type Result = ();
     fn handle(&mut self, msg: InformarPedidosDisponibles, _ctx: &mut Context<Self>) {
         if let Some(monto) = msg.menu.choose(&mut thread_rng()) {
-            println!("[Comensal] El menu disponible es: {:?}, el comensal eligio: {:?}", msg.menu, monto);
+            println!(
+                "[Comensal] El menu disponible es: {:?}, el comensal eligio: {:?}",
+                msg.menu, monto
+            );
             if let Some(ref restaurante_elegido) = self.restaurante_elegido {
-
-                self.restaurante.do_send_to(&restaurante_elegido,
+                self.restaurante.do_send_to(
+                    &restaurante_elegido,
                     &NuevoPedido {
                         comensal: self.address.clone(),
                         monto: *monto,
                         ubicacion_comensal: self.ubicacion,
-                    }
-                    );                
+                    },
+                );
             } else {
-                panic!("[Error:Unreachable] Si el comensal eligio algo del menu tendria que haber elegido un restaurante");
+                panic!(
+                    "[Error:Unreachable] Si el comensal eligio algo del menu tendria que haber elegido un restaurante"
+                );
             }
         } else {
             println!("[Comensal] El menu del restaurante elegido esta vacio");

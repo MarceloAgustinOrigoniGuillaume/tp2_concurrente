@@ -1,12 +1,17 @@
-use std::env;
 use actix::Actor;
-use pedidos_rust::actors::registro_restaurantes::{RegistroRestaurantes, RestaurarEstado, RestaurarOInicializarEstado, Registrar, Eliminar, RestaurantesCercanosA};
+use pedidos_rust::actors::registro_restaurantes::{
+    Eliminar, Registrar, RegistroRestaurantes, RestaurantesCercanosA, RestaurarEstado,
+    RestaurarOInicializarEstado,
+};
 use pedidos_rust::common::signal_messages::StartActor;
-use pedidos_rust::configs::{DEF_CONFIG_FILE, get_register_restaurants_nodes, parse_nodes_spec, DistributedNodeSpec};
-use pedidos_rust::net::tcp_listener::MessageListener;
+use pedidos_rust::configs::{
+    DEF_CONFIG_FILE, DistributedNodeSpec, get_register_restaurants_nodes, parse_nodes_spec,
+};
 use pedidos_rust::deserial::resolver::ResolverBuilder;
-use pedidos_rust::wrappers::distributed_cluster_sender::DistributedClusterSender;
+use pedidos_rust::net::tcp_listener::MessageListener;
 use pedidos_rust::wrappers::cluster_sender::ClusterSender;
+use pedidos_rust::wrappers::distributed_cluster_sender::DistributedClusterSender;
+use std::env;
 
 // cargo run --bin registro_restaurantes -- 127.0.0.1:50050
 // cargo run --bin registro_restaurantes -- 127.0.0.1:50051
@@ -21,32 +26,34 @@ async fn main() {
     let address = args[1].clone();
 
     match get_register_restaurants_nodes(DEF_CONFIG_FILE.to_string()) {
-        Ok(nodes)=>{
-            match start_listeners(address, &nodes).await {
-                Ok(_) => println!("Gracefully finished RegistroRestaurantes"), 
-                Err(err)=>{
-                    eprintln!("Error at run RegistroRestaurantes {}", err);
-                    let valid_ips = nodes.iter().map(|itm| itm.ip.clone()).collect::<Vec<_>>();
-                    println!("Valid IPS {:?}", valid_ips);
-                }
+        Ok(nodes) => match start_listeners(address, &nodes).await {
+            Ok(_) => println!("Gracefully finished RegistroRestaurantes"),
+            Err(err) => {
+                eprintln!("Error at run RegistroRestaurantes {}", err);
+                let valid_ips = nodes.iter().map(|itm| itm.ip.clone()).collect::<Vec<_>>();
+                println!("Valid IPS {:?}", valid_ips);
             }
         },
 
-        Err(err)=>{
+        Err(err) => {
             eprintln!("Error loading configs {}", err);
             std::process::exit(1);
         }
     }
 }
 
-async fn start_listeners(address: String, nodos_registros_restaurantes: &Vec<DistributedNodeSpec>) -> Result<(), String> {
+async fn start_listeners(
+    address: String,
+    nodos_registros_restaurantes: &Vec<DistributedNodeSpec>,
+) -> Result<(), String> {
     let (_index, addresses) = parse_nodes_spec(&address, nodos_registros_restaurantes)?;
 
     let main_actor = RegistroRestaurantes::new(
-            address.clone(),
-            DistributedClusterSender::new(addresses),
-            ClusterSender::new(Vec::new())
-        ).start();
+        address.clone(),
+        DistributedClusterSender::new(addresses),
+        ClusterSender::new(Vec::new()),
+    )
+    .start();
     main_actor.do_send(StartActor { testing: true });
 
     let mut resolver = ResolverBuilder::new();

@@ -1,47 +1,46 @@
+use actix::Actor;
 use std::env;
-use actix::{Actor};
-
 
 use pedidos_rust::configs::*;
 
 use pedidos_rust::actors::nodo_backup::*;
 
-
-
 use pedidos_rust::deserial::resolver::ResolverBuilder;
 
-use pedidos_rust::common::distributed_messages::*;
 use pedidos_rust::common::distributed_manager::DistributedManager;
+use pedidos_rust::common::distributed_messages::*;
 
 use pedidos_rust::net::tcp_listener::MessageListener;
-use pedidos_rust::wrappers::distributed_cluster_sender::DistributedClusterSender;
 use pedidos_rust::wrappers::cluster_sender::ClusterSender;
-
-
+use pedidos_rust::wrappers::distributed_cluster_sender::DistributedClusterSender;
 
 // cargo run --bin backup_node -- 127.0.0.1:50070
 // cargo run --bin backup_node -- 127.0.0.1:50071
 // cargo run --bin backup_node -- 127.0.0.1:50072
 
-async fn start_listeners(address: String, backup_nodes: &Vec<DistributedNodeSpec>
-                        , restaurants_register_nodes: &Vec<DistributedNodeSpec>) -> Result<(), String>{
+async fn start_listeners(
+    address: String,
+    backup_nodes: &Vec<DistributedNodeSpec>,
+    restaurants_register_nodes: &Vec<DistributedNodeSpec>,
+) -> Result<(), String> {
     let (index, addresses) = parse_nodes_spec(&address, backup_nodes)?;
 
     let main_actor = NodoBackup::new(
         DistributedManager::new(
-            &backup_nodes[index], index,
+            &backup_nodes[index],
+            index,
             DistributedClusterSender::new(addresses),
         ),
-        
-        ClusterSender::new(restaurants_register_nodes.clone())
-    ).start();
+        ClusterSender::new(restaurants_register_nodes.clone()),
+    )
+    .start();
 
     let mut resolver = ResolverBuilder::new();
 
     // Inicializacion de nodos
     resolver.add_message::<RegistrarNodoBackup>();
     resolver.add_message::<RecibirEstadoBackup>();
-    
+
     // Eleccion de lider
     resolver.add_message::<ElectionMessage>();
     resolver.add_message::<AckMessage>();
@@ -63,25 +62,18 @@ async fn start_listeners(address: String, backup_nodes: &Vec<DistributedNodeSpec
     resolver.add_message::<RestaurarOInicializarEstado>();
     resolver.add_message::<Guardar>();
     resolver.add_message::<Eliminar>();
-    
-
 
     let listener = MessageListener::with_string(main_actor, &resolver, address);
 
-
     listener.listen_tcp().await;
 
-    return Ok(())
+    return Ok(());
 }
-
-
-
-
 
 #[actix::main]
 async fn main() {
     let args: Vec<String> = env::args().collect();
-    if args.len() <2 {
+    if args.len() < 2 {
         eprintln!("{} <IP:port>", args[0]);
         std::process::exit(1);
     }
@@ -97,28 +89,23 @@ async fn main() {
     */
 
     match get_backup_and_register_restaurants(DEF_CONFIG_FILE.to_string()) {
-
-        Ok((backups, registros_restaurantes))=>{
-            
+        Ok((backups, registros_restaurantes)) => {
             match start_listeners(address, &backups, &registros_restaurantes).await {
                 Ok(_) => {
                     println!("Gracefully finished backup node");
-                }, 
-                Err(err)=>{
+                }
+                Err(err) => {
                     eprintln!("Error at run backup node {}", err);
-                    
+
                     let valid_ips = backups.iter().map(|itm| itm.ip.clone()).collect::<Vec<_>>();
                     println!("Valid IPS {:?}", valid_ips);
                 }
             }
-        },
+        }
 
-        Err(err)=>{
+        Err(err) => {
             eprintln!("Error loading configs {}", err);
             std::process::exit(1);
         }
-
     }
-
-
 }

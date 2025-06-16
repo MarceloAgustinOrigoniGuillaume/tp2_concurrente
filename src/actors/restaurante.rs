@@ -1,6 +1,8 @@
 use crate::actors::comensal::Comensal;
 use crate::actors::comensal::InformarPedidosDisponibles;
 use crate::actors::comensal::Notificar;
+use crate::actors::gateway_de_pago::Deny;
+use crate::actors::gateway_de_pago::SolicitarPago;
 use crate::actors::nodo_backup::Eliminar;
 use crate::actors::nodo_backup::Guardar;
 use crate::actors::nodo_backup::RestaurarOInicializarEstado;
@@ -16,8 +18,6 @@ use actix::AsyncContext;
 use actix::{Actor, Addr, Context, Handler, Message};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use crate::actors::gateway_de_pago::Deny;
-use crate::actors::gateway_de_pago::SolicitarPago;
 
 use crate::common::pedido::Pedido;
 
@@ -89,8 +89,8 @@ impl Restaurante {
             EstadoDelPedido::Tomado => self.manejar_pedido_tomado(pedido),
             EstadoDelPedido::EnPreparacion => self.manejar_pedido_en_preparacion(pedido, ctx),
             EstadoDelPedido::Listo => self.manejar_pedido_listo(pedido),
-            EstadoDelPedido::EnCamino => {},
-            EstadoDelPedido::Entregado => {},
+            EstadoDelPedido::EnCamino => {}
+            EstadoDelPedido::Entregado => {}
             EstadoDelPedido::Cancelado => self.manejar_pedido_cancelado(pedido),
             EstadoDelPedido::Pagando => self.manejar_pedido_pagando(pedido),
             EstadoDelPedido::PagoAceptado => self.manejar_pedido_pago_aceptado(pedido),
@@ -183,7 +183,6 @@ impl Restaurante {
         });
     }
 
-
     pub fn pagado(&self, pedido: PedidoTomado) -> bool {
         true
     }
@@ -205,7 +204,8 @@ impl Restaurante {
             },
         );
 
-        self.pedidos_en_proceso.insert(pedido.comensal.clone(), pedido.clone());
+        self.pedidos_en_proceso
+            .insert(pedido.comensal.clone(), pedido.clone());
         self.gateway.do_send_any(SolicitarPago {
             restaurante: self.address.clone(),
             comensal: pedido.comensal,
@@ -412,7 +412,7 @@ impl Handler<AceptarPago> for Restaurante {
                 ubicacion: pedido.ubicacion_comensal.clone(),
                 estado: EstadoDelPedido::PagoAceptado,
             };
-            
+
             self.sender_backups.do_send_any(mensaje);
             self.actualizar_pedido(pedido, EstadoDelPedido::PagoAceptado)
         } else {
@@ -439,7 +439,6 @@ impl Handler<RechazarPago> for Restaurante {
                 "[Restaurante] El pago del comensal {} fue rechazado",
                 msg.comensal
             );
-
 
             let mensaje = Guardar {
                 restaurante: self.address.clone(),

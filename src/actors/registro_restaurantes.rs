@@ -1,10 +1,10 @@
-use actix::{Actor, Context, Handler, Message};
-use serde::{Serialize, Deserialize};
-use std::collections::HashMap;
-use crate::common::signal_messages::StartActor;
-use crate::wrappers::distributed_cluster_sender::DistributedClusterSender;
-use crate::wrappers::cluster_sender::ClusterSender;
 use crate::actors::comensal::InformarRestaurantesCercanosA;
+use crate::common::signal_messages::StartActor;
+use crate::wrappers::cluster_sender::ClusterSender;
+use crate::wrappers::distributed_cluster_sender::DistributedClusterSender;
+use actix::{Actor, Context, Handler, Message};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 pub struct RegistroRestaurantes {
     address: String,
@@ -16,13 +16,13 @@ impl RegistroRestaurantes {
     pub fn new(
         address: String,
         nodos_registros: DistributedClusterSender,
-        comensal: ClusterSender
+        comensal: ClusterSender,
     ) -> Self {
         Self {
             address,
             nodos_registros,
             restaurantes: HashMap::new(),
-            comensal: comensal
+            comensal: comensal,
         }
     }
 }
@@ -33,18 +33,17 @@ impl Actor for RegistroRestaurantes {
 impl Handler<StartActor> for RegistroRestaurantes {
     type Result = ();
     fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {
-        self.nodos_registros.do_send_all(
-                    &RestaurarOInicializarEstado {
-                        nodo_registro: self.address.clone()
-                    }
-            );
+        self.nodos_registros
+            .do_send_all(&RestaurarOInicializarEstado {
+                nodo_registro: self.address.clone(),
+            });
     }
 }
 
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct RestaurarOInicializarEstado {
-    pub nodo_registro: String
+    pub nodo_registro: String,
 }
 impl Handler<RestaurarOInicializarEstado> for RegistroRestaurantes {
     type Result = ();
@@ -52,11 +51,13 @@ impl Handler<RestaurarOInicializarEstado> for RegistroRestaurantes {
         let registro = self.nodos_registros.get_index_of(&msg.nodo_registro);
         match registro {
             Some(index) => {
-                self.nodos_registros.do_send_to(index,
-                &RestaurarEstado {
-                    restaurantes: self.restaurantes.clone().into_iter().collect()
-                });
-            },
+                self.nodos_registros.do_send_to(
+                    index,
+                    &RestaurarEstado {
+                        restaurantes: self.restaurantes.clone().into_iter().collect(),
+                    },
+                );
+            }
             None => {}
         }
     }
@@ -65,7 +66,7 @@ impl Handler<RestaurarOInicializarEstado> for RegistroRestaurantes {
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct RestaurarEstado {
-    pub restaurantes: Vec<(String, (i32, i32))>
+    pub restaurantes: Vec<(String, (i32, i32))>,
 }
 impl Handler<RestaurarEstado> for RegistroRestaurantes {
     type Result = ();
@@ -105,13 +106,10 @@ impl Handler<Registrar> for RegistroRestaurantes {
             "[RegistroRestaurantes] Se registró el restaurante: {} en la ubicación: {}, {}",
             msg.restaurante, msg.ubicacion.0, msg.ubicacion.1
         );
-        self.nodos_registros.do_send_all(
-                &Registrar {
-                    restaurante: msg.restaurante.clone(),
-                    ubicacion: msg.ubicacion,
-                }
-            );
-
+        self.nodos_registros.do_send_all(&Registrar {
+            restaurante: msg.restaurante.clone(),
+            ubicacion: msg.ubicacion,
+        });
     }
 }
 
@@ -134,12 +132,9 @@ impl Handler<Eliminar> for RegistroRestaurantes {
             msg.restaurante
         );
 
-        self.nodos_registros.do_send_all(
-                &Eliminar {
-                    restaurante: msg.restaurante.clone(),
-                }
-            );
-
+        self.nodos_registros.do_send_all(&Eliminar {
+            restaurante: msg.restaurante.clone(),
+        });
     }
 }
 
@@ -159,9 +154,11 @@ impl Handler<RestaurantesCercanosA> for RegistroRestaurantes {
         );
         let restaurantes_cercanos: Vec<String> = self.restaurantes.keys().cloned().collect();
 
-        self.comensal.do_send_to(&msg.comensal, 
+        self.comensal.do_send_to(
+            &msg.comensal,
             &InformarRestaurantesCercanosA {
                 restaurantes_cercanos,
-            });
+            },
+        );
     }
 }

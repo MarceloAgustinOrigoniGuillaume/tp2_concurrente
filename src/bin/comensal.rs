@@ -1,11 +1,13 @@
-use std::env;
 use actix::Actor;
-use pedidos_rust::actors::comensal::{Comensal, InformarRestaurantesCercanosA, InformarPedidosDisponibles, Notificar};
+use pedidos_rust::actors::comensal::{
+    Comensal, InformarPedidosDisponibles, InformarRestaurantesCercanosA, Notificar,
+};
 use pedidos_rust::common::signal_messages::StartActor;
-use pedidos_rust::configs::{DEF_CONFIG_FILE, get_register_restaurants_nodes, DistributedNodeSpec};
-use pedidos_rust::net::tcp_listener::MessageListener;
+use pedidos_rust::configs::{DEF_CONFIG_FILE, DistributedNodeSpec, get_register_restaurants_nodes};
 use pedidos_rust::deserial::resolver::ResolverBuilder;
+use pedidos_rust::net::tcp_listener::MessageListener;
 use pedidos_rust::wrappers::cluster_sender::ClusterSender;
+use std::env;
 
 // cargo run --bin comensal -- 127.0.0.1:50000 0 0
 #[actix::main]
@@ -21,24 +23,28 @@ async fn main() {
     let ubicacion = (x, y);
 
     match get_register_restaurants_nodes(DEF_CONFIG_FILE.to_string()) {
-        Ok(nodes)=>{
-            start_listeners(address,ubicacion, nodes).await;
-        },
-        Err(err)=>{
+        Ok(nodes) => {
+            start_listeners(address, ubicacion, nodes).await;
+        }
+        Err(err) => {
             eprintln!("Error loading configs {}", err);
             std::process::exit(1);
         }
     }
 }
 
-async fn start_listeners(address: String, ubicacion: (i32, i32),
+async fn start_listeners(
+    address: String,
+    ubicacion: (i32, i32),
     registros_restaurantes: Vec<DistributedNodeSpec>,
-    ){
-
-    let main_actor = Comensal::new(address.clone(), ubicacion, 
+) {
+    let main_actor = Comensal::new(
+        address.clone(),
+        ubicacion,
         ClusterSender::new(registros_restaurantes),
-        ClusterSender::new(Vec::new())
-        ).start();
+        ClusterSender::new(Vec::new()),
+    )
+    .start();
     main_actor.do_send(StartActor { testing: true });
 
     let mut resolver = ResolverBuilder::new();

@@ -1,11 +1,11 @@
-use actix::prelude::{Message};
+use actix::prelude::Message;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::deserial::event::Event;
-use std::time::Instant;
 use std::any::type_name;
+use std::time::Instant;
 
 #[derive(Message, Debug, Clone)]
 #[rtype(result = "()")]
@@ -13,34 +13,33 @@ pub struct EventValidator {
     pub event: Event,
     pub target: String,
     pub src: String,
-    pub timestamp: Instant
+    pub timestamp: Instant,
 }
 
 impl EventValidator {
-    pub fn new(event:Event, src: String,target: String)->Self{
+    pub fn new(event: Event, src: String, target: String) -> Self {
         Self {
             event: event,
             target: target,
-            src:src,
+            src: src,
             timestamp: Instant::now(),
         }
     }
 
-
-    pub fn with(event:Event, timestamp: Instant, src: String,target: String)->Self{
+    pub fn with(event: Event, timestamp: Instant, src: String, target: String) -> Self {
         Self {
             event: event,
             target: target,
-            src:src,
+            src: src,
             timestamp: timestamp,
         }
     }
 
-    pub fn from<T>(event:Event,src: String)->Self{
+    pub fn from<T>(event: Event, src: String) -> Self {
         Self {
             event: event,
             target: type_name::<T>().to_string(),
-            src:src,
+            src: src,
             timestamp: Instant::now(),
         }
     }
@@ -48,81 +47,75 @@ impl EventValidator {
     pub fn name_target(target: &String) -> String {
         return format!("ADDR_TARGET_MESSAGE({})", target);
     }
-
 }
 
 impl EventValidator {
-
-    pub fn has_source_str(&self, src: &String) -> bool{
+    pub fn has_source_str(&self, src: &String) -> bool {
         return self.src == *src;
     }
 
-    pub fn before(&self, instant: &Instant)-> bool{
+    pub fn before(&self, instant: &Instant) -> bool {
         return self.timestamp < *instant;
     }
 
-    pub fn has_type<T>(&self) -> bool{
+    pub fn has_type<T>(&self) -> bool {
         return self.event.event_type == type_name::<T>().to_string();
     }
 
-    pub fn has_target<T>(&self) -> bool{
+    pub fn has_target<T>(&self) -> bool {
         return self.target == type_name::<T>().to_string();
     }
 
-    pub fn has_target_str(&self, target: &String) -> bool{
+    pub fn has_target_str(&self, target: &String) -> bool {
         return self.target == *target;
     }
 
-
-
-    pub fn created_after(&self) -> bool{
+    pub fn created_after(&self) -> bool {
         return true;
     }
 
-    pub fn type_is<T>(&self){
-        assert_eq!(self.event.event_type, type_name::<T>().to_string(), "Event type is not right");
+    pub fn type_is<T>(&self) {
+        assert_eq!(
+            self.event.event_type,
+            type_name::<T>().to_string(),
+            "Event type is not right"
+        );
     }
 
-    pub fn target_is<T>(&self){
-        assert_eq!(self.target, type_name::<T>().to_string(), "Message Target is not right");
+    pub fn target_is<T>(&self) {
+        assert_eq!(
+            self.target,
+            type_name::<T>().to_string(),
+            "Message Target is not right"
+        );
     }
 
-    pub fn target_is_str(&self, target: &String){
+    pub fn target_is_str(&self, target: &String) {
         assert_eq!(self.target, *target, "Message Target is not right");
     }
 
-    pub fn source_is_str(&self, src: &String){
+    pub fn source_is_str(&self, src: &String) {
         assert_eq!(self.src, *src, "Message Source is not right");
     }
 
-    pub fn data_is(&self, data: String){
+    pub fn data_is(&self, data: String) {
         assert_eq!(self.event.data, data, "Event data is not right");
     }
 
-    pub fn deserial<T: DeserializeOwned>(&self) -> Option<T>{
+    pub fn deserial<T: DeserializeOwned>(&self) -> Option<T> {
         match serde_json::from_str::<T>(&self.event.data) {
             Ok(msg) => Some(msg),
             Err(e) => {
                 eprintln!("Failed to deserialize target {}: {}", type_name::<T>(), e);
                 None
-            },
+            }
         }
     }
-
 }
-
-
-
 
 #[derive(Message)]
 #[rtype(result = "Vec<EventValidator>")]
 pub struct GetCheckpoint {}
-
-
-
-
-
-
 
 /*
 #[derive(Message, Debug)]

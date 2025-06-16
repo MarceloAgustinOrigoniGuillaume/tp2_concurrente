@@ -1,2 +1,2 @@
-pub mod shortcuts;
 pub mod repartidor;
+pub mod shortcuts;

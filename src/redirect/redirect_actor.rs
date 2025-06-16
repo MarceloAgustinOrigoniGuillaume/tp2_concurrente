@@ -2,11 +2,10 @@ use actix::prelude::*;
 
 use crate::redirect::messages::*;
 
-
 //NotifyRemoteMessage
 
 pub struct RedirectActor {
-   target_addr: String,
+    target_addr: String,
 }
 
 impl RedirectActor {
@@ -28,13 +27,10 @@ impl RedirectActor {
     }
 }
 
-
 // Implement the Actor trait for your actor
 impl Actor for RedirectActor {
     type Context = Context<Self>; // This is the actor’s execution context
-
 }
-
 
 impl Handler<AnycastMessage> for RedirectActor {
     type Result = ResponseActFuture<Self, bool>;
@@ -43,10 +39,7 @@ impl Handler<AnycastMessage> for RedirectActor {
         let addr = self.target_addr.clone();
         let event = msg.to_event();
 
-
-        let fut = async move {
-            send_event(addr, &event).await
-        };
+        let fut = async move { send_event(addr, &event).await };
 
         Box::pin(fut.into_actor(self))
     }

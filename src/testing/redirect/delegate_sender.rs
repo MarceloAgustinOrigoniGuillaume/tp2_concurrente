@@ -24,10 +24,10 @@ pub struct DynamicSender {
     pub tracker: Addr<MessageTracker>,
 }
 impl DynamicSender {
-    pub fn new(redirector: DelegateEventRedirector,tracker: Addr<MessageTracker>) -> Self{
+    pub fn new(redirector: DelegateEventRedirector, tracker: Addr<MessageTracker>) -> Self {
         Self {
             redirector: redirector,
-            tracker: tracker
+            tracker: tracker,
         }
     }
 }
@@ -39,20 +39,21 @@ pub struct DelegateSender {
 }
 
 impl DelegateSender {
-    pub fn new(sender: DynamicSender, src: String,target: String) -> Self {
-        DelegateSender { 
+    pub fn new(sender: DynamicSender, src: String, target: String) -> Self {
+        DelegateSender {
             target: target,
             src: src,
-            sender: sender
-        }                
+            sender: sender,
+        }
     }
 }
 
-
 #[async_trait]
 impl MessageSender for DelegateSender {
-    async fn send_event<'a>(&'a mut self, event: Event){
-        self.sender.redirector.do_send_to_external(&self.src,&self.target, event.clone());
+    async fn send_event<'a>(&'a mut self, event: Event) {
+        self.sender
+            .redirector
+            .do_send_to_external(&self.src, &self.target, event.clone());
         /*
         (self.sender.tracker).send(EventValidator::new(
                                         event, self.src.clone(),
@@ -61,8 +62,10 @@ impl MessageSender for DelegateSender {
         */
     }
 
-    fn do_send_event(&mut self, event: Event){
-        self.sender.redirector.do_send_to_external(&self.src,&self.target, event.clone());
+    fn do_send_event(&mut self, event: Event) {
+        self.sender
+            .redirector
+            .do_send_to_external(&self.src, &self.target, event.clone());
         /*
         (self.sender.tracker).do_send(EventValidator::new(
                                         event, self.src.clone(),

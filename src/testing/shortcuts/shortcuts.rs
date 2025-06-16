@@ -1,23 +1,21 @@
 //use crate::testing::actor_messages::*;
 //use crate::common::signal_messages::*;
 
-
 use actix::prelude::{Actor, Addr, Handler};
 
 use crate::deserial::resolver::*;
 
-use crate::testing::message_tracker::MessageTracker;
 use crate::testing::actor_builder::*;
+use crate::testing::message_tracker::MessageTracker;
 
-use crate::repartidor::delivery::DeliveryActor;
 use crate::repartidor::coordinator::DeliveryCoordinator;
+use crate::repartidor::delivery::DeliveryActor;
 
+use crate::common::distributed_messages::*;
 use crate::repartidor::messages::*;
 use crate::repartidor::sync_messages::*;
-use crate::common::distributed_messages::*;
 
-
-pub fn get_simple_delivery_builder(tracker: Addr<MessageTracker>) -> ActorBuilder<DeliveryActor>{
+pub fn get_simple_delivery_builder(tracker: Addr<MessageTracker>) -> ActorBuilder<DeliveryActor> {
     let mut resolver = ResolverBuilder::new();
 
     resolver.add_message::<PreviousDeliveryState>();
@@ -29,11 +27,12 @@ pub fn get_simple_delivery_builder(tracker: Addr<MessageTracker>) -> ActorBuilde
     resolver.add_message::<DeliveryAliveCheck>();
     resolver.add_message::<NotifyPendingOrder>();
 
-
     ActorBuilder::new(tracker, resolver)
 }
 
-pub fn get_simple_coordinator_builder(tracker: Addr<MessageTracker>) -> ActorBuilder<DeliveryCoordinator>{
+pub fn get_simple_coordinator_builder(
+    tracker: Addr<MessageTracker>,
+) -> ActorBuilder<DeliveryCoordinator> {
     let mut resolver = ResolverBuilder::new();
 
     // Initialize
@@ -51,17 +50,15 @@ pub fn get_simple_coordinator_builder(tracker: Addr<MessageTracker>) -> ActorBui
     resolver.add_message::<ForwardNewOrder>();
     resolver.add_message::<ForwardTakeOrder>();
     resolver.add_message::<ForwardFinishedOrder>();
-    
+
     resolver.add_message::<NotifyTakenOrder>();
     resolver.add_message::<NotifyDeliveryWasRemoved>();
-    
 
-    // Check alive deliveries /notify 
+    // Check alive deliveries /notify
     resolver.add_message::<DeliveryAliveResponse>();
 
     // Coordinator specific
 
-    
     resolver.add_message::<DispatchOrder>();
     resolver.add_message::<RegisterDelivery>();
     resolver.add_message::<RegisterDistributedNode>();

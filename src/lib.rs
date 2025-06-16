@@ -4,12 +4,9 @@ pub mod configs;
 pub mod common;
 
 pub mod deserial;
-pub mod redirect;
 pub mod net;
+pub mod redirect;
 pub mod repartidor;
-
-
-
 
 //#[cfg(feature = "verbose")]
 
@@ -29,6 +26,6 @@ pub mod testing;
 
 #[cfg(feature = "test-utils")]
 pub mod wrappers {
-	  pub use crate::testing::cluster_sender;
-      pub use crate::testing::distributed_cluster_sender;
+    pub use crate::testing::cluster_sender;
+    pub use crate::testing::distributed_cluster_sender;
 }

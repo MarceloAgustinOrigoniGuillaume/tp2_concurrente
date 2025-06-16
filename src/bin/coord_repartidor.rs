@@ -1,42 +1,38 @@
+use actix::Actor;
 use std::env;
-use actix::{Actor};
-
 
 use pedidos_rust::configs::*;
 
-use pedidos_rust::repartidor::coordinator::{DeliveryCoordinator};
+use pedidos_rust::repartidor::coordinator::DeliveryCoordinator;
 use pedidos_rust::repartidor::messages::*;
 use pedidos_rust::repartidor::sync_messages::*;
 
-
-
 use pedidos_rust::deserial::resolver::ResolverBuilder;
 
-
-use pedidos_rust::common::distributed_messages::*;
 use pedidos_rust::common::distributed_manager::DistributedManager;
-
+use pedidos_rust::common::distributed_messages::*;
 
 use pedidos_rust::net::tcp_listener::MessageListener;
 use pedidos_rust::wrappers::distributed_cluster_sender::DistributedClusterSender;
-
-
 
 // cargo run --bin coord_repartidor -- 127.0.0.1:50040
 // cargo run --bin coord_repartidor -- 127.0.0.1:50041
 // cargo run --bin coord_repartidor -- 127.0.0.1:50042
 
-async fn start_listeners(address: String, dirs_registros: &Vec<DistributedNodeSpec>) -> Result<(), String>{
+async fn start_listeners(
+    address: String,
+    dirs_registros: &Vec<DistributedNodeSpec>,
+) -> Result<(), String> {
     //let dirs_registros = vec!["127.0.0.1:50040", "127.0.0.1:50041"];
 
     let (index, addresses) = parse_nodes_spec(&address, dirs_registros)?;
 
-    let main_actor = DeliveryCoordinator::new(
-        DistributedManager::new(
-            &dirs_registros[index], index,
-            DistributedClusterSender::new(addresses)
-        )
-    ).start();
+    let main_actor = DeliveryCoordinator::new(DistributedManager::new(
+        &dirs_registros[index],
+        index,
+        DistributedClusterSender::new(addresses),
+    ))
+    .start();
 
     // Set up some logic!
     //mock_data(main_actor.clone()).await;
@@ -57,41 +53,32 @@ async fn start_listeners(address: String, dirs_registros: &Vec<DistributedNodeSp
     resolver.add_message::<ForwardNewOrder>();
     resolver.add_message::<ForwardTakeOrder>();
     resolver.add_message::<ForwardFinishedOrder>();
-    
+
     resolver.add_message::<NotifyTakenOrder>();
     resolver.add_message::<NotifyDeliveryWasRemoved>();
-    
 
-    // Check alive deliveries /notify 
+    // Check alive deliveries /notify
     resolver.add_message::<DeliveryAliveResponse>();
 
     // Coordinator specific
 
-    
     resolver.add_message::<DispatchOrder>();
     resolver.add_message::<RegisterDelivery>();
     resolver.add_message::<RegisterDistributedNode>();
     resolver.add_message::<NotifyFinishOrder>();
     resolver.add_message::<AskCurrentOrders>();
 
-
-
     let listener = MessageListener::with_string(main_actor, &resolver, address);
-
 
     listener.listen_tcp().await;
 
-    return Ok(())
+    return Ok(());
 }
-
-
-
-
 
 #[actix::main]
 async fn main() {
     let args: Vec<String> = env::args().collect();
-    if args.len() <2 {
+    if args.len() < 2 {
         eprintln!("{} <IP:port>", args[0]);
         std::process::exit(1);
     }
@@ -107,28 +94,24 @@ async fn main() {
     */
 
     match get_delivery_coordinators(DEF_CONFIG_FILE.to_string()) {
+        Ok(coordinators) => match start_listeners(address, &coordinators).await {
+            Ok(_) => {
+                println!("Gracefully finished coordinator");
+            }
+            Err(err) => {
+                eprintln!("Error at run coordinator {}", err);
 
-        Ok(coordinators)=>{
-            
-            match start_listeners(address, &coordinators).await {
-                Ok(_) => {
-                    println!("Gracefully finished coordinator");
-                }, 
-                Err(err)=>{
-                    eprintln!("Error at run coordinator {}", err);
-                    
-                    let valid_ips = coordinators.iter().map(|itm| itm.ip.clone()).collect::<Vec<_>>();
-                    println!("Valid IPS {:?}", valid_ips);
-                }
+                let valid_ips = coordinators
+                    .iter()
+                    .map(|itm| itm.ip.clone())
+                    .collect::<Vec<_>>();
+                println!("Valid IPS {:?}", valid_ips);
             }
         },
 
-        Err(err)=>{
+        Err(err) => {
             eprintln!("Error loading configs {}", err);
             std::process::exit(1);
         }
-
     }
-
-
 }
