@@ -1,38 +1,29 @@
 //use crate::testing::actor_messages::*;
 //use crate::common::signal_messages::*;
 
-
 use actix::prelude::{Actor, Addr, Handler};
-
 
 use crate::wrappers::cluster_sender;
 use crate::wrappers::distributed_cluster_sender::DistributedClusterSender;
 
+use crate::common::distributed_manager::DistributedManager;
 use crate::configs::DistributedNodeSpec;
 use crate::deserial::resolver::*;
-use crate::common::distributed_manager::DistributedManager;
 
-use crate::testing::message_tracker::MessageTracker;
 use crate::testing::actor_builder::*;
+use crate::testing::message_tracker::MessageTracker;
 
-use crate::repartidor::delivery::DeliveryActor;
 use crate::repartidor::coordinator::DeliveryCoordinator;
+use crate::repartidor::delivery::DeliveryActor;
 
+use crate::common::distributed_messages::*;
 use crate::repartidor::messages::*;
 use crate::repartidor::sync_messages::*;
-use crate::common::distributed_messages::*;
-
-
-
-
-
-
-
 
 ///
-/// DeliveryActor Builder creation 
-/// 
-pub fn get_simple_delivery_builder(tracker: Addr<MessageTracker>) -> ActorBuilder<DeliveryActor>{
+/// DeliveryActor Builder creation
+///
+pub fn get_simple_delivery_builder(tracker: Addr<MessageTracker>) -> ActorBuilder<DeliveryActor> {
     let mut resolver = ResolverBuilder::new();
 
     resolver.add_message::<PreviousDeliveryState>();
@@ -44,80 +35,75 @@ pub fn get_simple_delivery_builder(tracker: Addr<MessageTracker>) -> ActorBuilde
     resolver.add_message::<DeliveryAliveCheck>();
     resolver.add_message::<NotifyPendingOrder>();
 
-
     ActorBuilder::new(tracker, resolver)
 }
 
 ///
-/// DeliveryActor creation 
-/// 
+/// DeliveryActor creation
+///
 
 pub fn recreate_delivery(
-                 index:usize, 
-                 actor: &mut NamedActor<DeliveryActor>, 
-                 builder: &mut ActorBuilder<DeliveryActor>,
-                 builder_coordinators: &mut ActorBuilder<DeliveryCoordinator>
-                 ) -> Result<(), bool>{
-
+    index: usize,
+    actor: &mut NamedActor<DeliveryActor>,
+    builder: &mut ActorBuilder<DeliveryActor>,
+    builder_coordinators: &mut ActorBuilder<DeliveryCoordinator>,
+) -> Result<(), bool> {
     let coordinator_redirector = builder_coordinators.clone_redirector();
     let name = actor.name.clone();
     let pos: i32 = index.try_into().unwrap();
 
     builder.recreate_actor(actor, |endnotifier| {
-        let sender = cluster_sender::ClusterSender::new_mock(&name, coordinator_redirector.clone(), Some(endnotifier));
+        let sender = cluster_sender::ClusterSender::new_mock(
+            &name,
+            coordinator_redirector.clone(),
+            Some(endnotifier),
+        );
         DeliveryActor::new(&name, (pos, pos), sender).start()
     })
 }
 
-
 pub fn generate_delivery_actors(
-                 delivery_names: &Vec<String>,
-                 builder: &mut ActorBuilder<DeliveryActor>,
-                 builder_coordinators: &mut ActorBuilder<DeliveryCoordinator>
-                 ) -> Result<Vec<NamedActor<DeliveryActor>>, bool>{
-
+    delivery_names: &Vec<String>,
+    builder: &mut ActorBuilder<DeliveryActor>,
+    builder_coordinators: &mut ActorBuilder<DeliveryCoordinator>,
+) -> Result<Vec<NamedActor<DeliveryActor>>, bool> {
     let coordinator_redirector = builder_coordinators.clone_redirector();
 
-    builder.gen_actors_str(|index, name, endnotifier| {
-        let sender = cluster_sender::ClusterSender::new_mock(&name, coordinator_redirector.clone(), Some(endnotifier));
-        let pos: i32 = index.try_into().unwrap();
-        DeliveryActor::new(&name, (pos, pos), sender).start()
-    }, delivery_names)
+    builder.gen_actors_str(
+        |index, name, endnotifier| {
+            let sender = cluster_sender::ClusterSender::new_mock(
+                &name,
+                coordinator_redirector.clone(),
+                Some(endnotifier),
+            );
+            let pos: i32 = index.try_into().unwrap();
+            DeliveryActor::new(&name, (pos, pos), sender).start()
+        },
+        delivery_names,
+    )
 }
 
-
-
-
 pub fn generate_n_delivery_actors(
-                 count:usize,
-                 builder: &mut ActorBuilder<DeliveryActor>,
-                 builder_coordinators: &mut ActorBuilder<DeliveryCoordinator>,
-                 ) -> Result<Vec<NamedActor<DeliveryActor>>, bool> {
-    let mut names= vec![];
+    count: usize,
+    builder: &mut ActorBuilder<DeliveryActor>,
+    builder_coordinators: &mut ActorBuilder<DeliveryCoordinator>,
+) -> Result<Vec<NamedActor<DeliveryActor>>, bool> {
+    let mut names = vec![];
 
-    for i in 1..(count+1) {
+    for i in 1..(count + 1) {
         names.push(format!("DeliveryActor-{}", i));
     }
 
     generate_delivery_actors(&names, builder, builder_coordinators)
 }
 
-
-
-
-
-
-
-
-
-
-
-
 ///
 /// Delivery Coordinator Builder Creation
 ///
 
-pub fn get_simple_coordinator_builder(tracker: Addr<MessageTracker>) -> ActorBuilder<DeliveryCoordinator>{
+pub fn get_simple_coordinator_builder(
+    tracker: Addr<MessageTracker>,
+) -> ActorBuilder<DeliveryCoordinator> {
     let mut resolver = ResolverBuilder::new();
 
     // Initialize
@@ -135,17 +121,15 @@ pub fn get_simple_coordinator_builder(tracker: Addr<MessageTracker>) -> ActorBui
     resolver.add_message::<ForwardNewOrder>();
     resolver.add_message::<ForwardTakeOrder>();
     resolver.add_message::<ForwardFinishedOrder>();
-    
+
     resolver.add_message::<NotifyTakenOrder>();
     resolver.add_message::<NotifyDeliveryWasRemoved>();
-    
 
-    // Check alive deliveries /notify 
+    // Check alive deliveries /notify
     resolver.add_message::<DeliveryAliveResponse>();
 
     // Coordinator specific
 
-    
     resolver.add_message::<DispatchOrder>();
     resolver.add_message::<RegisterDelivery>();
     resolver.add_message::<RegisterDistributedNode>();
@@ -155,72 +139,54 @@ pub fn get_simple_coordinator_builder(tracker: Addr<MessageTracker>) -> ActorBui
     ActorBuilder::new(tracker, resolver)
 }
 
-
-
-
-
 ///
-/// DeliveryActor creation 
-/// 
+/// DeliveryActor creation
+///
 
 pub fn generate_coordinator_delivery_actors(
-                 coordinator_names: &Vec<String>,
-                 builder: &mut ActorBuilder<DeliveryCoordinator>,
-                 builder_deliveries: &mut ActorBuilder<DeliveryActor>
-                 ) -> Result<Vec<NamedActor<DeliveryCoordinator>>, bool>{
-
-    
+    coordinator_names: &Vec<String>,
+    builder: &mut ActorBuilder<DeliveryCoordinator>,
+    builder_deliveries: &mut ActorBuilder<DeliveryActor>,
+) -> Result<Vec<NamedActor<DeliveryCoordinator>>, bool> {
     let coordinator_redirector = builder.clone_redirector();
     let delivery_redirector = builder_deliveries.clone_redirector();
 
-    builder.gen_actors_str(|index, name, endnotifier| {
-        // internal redirector for leader first, then a target for answering. 
-        let sender = DistributedClusterSender::new_mock(&name,
-                     coordinator_redirector.clone(), delivery_redirector.clone(), Some(endnotifier));
-        
-        let pos: i32 = index.try_into().unwrap();
+    builder.gen_actors_str(
+        |index, name, endnotifier| {
+            // internal redirector for leader first, then a target for answering.
+            let sender = DistributedClusterSender::new_mock(
+                &name,
+                coordinator_redirector.clone(),
+                delivery_redirector.clone(),
+                Some(endnotifier),
+            );
 
-        DeliveryCoordinator::new(
-            DistributedManager::new(
+            let pos: i32 = index.try_into().unwrap();
+
+            DeliveryCoordinator::new(DistributedManager::new(
                 &DistributedNodeSpec {
                     ip: name.clone(),
-                    weight: index
-                }
-                , 
+                    weight: index,
+                },
                 index,
-                sender
-            )
-        ).start()
-    }, coordinator_names)
+                sender,
+            ))
+            .start()
+        },
+        coordinator_names,
+    )
 }
 
 pub fn generate_n_coordinator_delivery_actors(
-                 count:usize,
-                 builder: &mut ActorBuilder<DeliveryCoordinator>,
-                 builder_deliveries: &mut ActorBuilder<DeliveryActor>
-                 ) -> Result<Vec<NamedActor<DeliveryCoordinator>>, bool>{
+    count: usize,
+    builder: &mut ActorBuilder<DeliveryCoordinator>,
+    builder_deliveries: &mut ActorBuilder<DeliveryActor>,
+) -> Result<Vec<NamedActor<DeliveryCoordinator>>, bool> {
+    let mut coordinator_names = vec![];
 
-    let mut coordinator_names= vec![];
-
-    for i in 1..(count+1) {
+    for i in 1..(count + 1) {
         coordinator_names.push(format!("CoordinatorDelivery-{}", i));
     }
 
     generate_coordinator_delivery_actors(&coordinator_names, builder, builder_deliveries)
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

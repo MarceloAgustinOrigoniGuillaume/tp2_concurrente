@@ -1,9 +1,7 @@
 //use crate::testing::actor_messages::*;
 //use crate::common::signal_messages::*;
 
-
 use actix::prelude::{Actor, Addr, Handler};
-
 
 use crate::wrappers::cluster_sender;
 use crate::wrappers::distributed_cluster_sender::DistributedClusterSender;
@@ -15,8 +13,8 @@ use crate::deserial::resolver::*;
 
 use crate::repartidor::coordinator::DeliveryCoordinator;
 
-use crate::testing::message_tracker::MessageTracker;
 use crate::testing::actor_builder::*;
+use crate::testing::message_tracker::MessageTracker;
 
 use crate::actors::restaurante::*;
 
@@ -27,8 +25,8 @@ use crate::actors::gateway_de_pago::*;
 
 /*
 ///
-/// Restaurant Builder creation 
-/// 
+/// Restaurant Builder creation
+///
 pub fn get_simple_restaurant_builder(tracker: Addr<MessageTracker>) -> ActorBuilder<Restaurante>{
     let mut resolver = ResolverBuilder::new();
 
@@ -45,12 +43,12 @@ pub fn get_simple_restaurant_builder(tracker: Addr<MessageTracker>) -> ActorBuil
 }
 
 ///
-/// Restaurante creation 
-/// 
+/// Restaurante creation
+///
 
 pub fn recreate_restaurant(
-                 index:usize, 
-                 actor: &mut NamedActor<Restaurante>, 
+                 index:usize,
+                 actor: &mut NamedActor<Restaurante>,
                  builder: &mut ActorBuilder<Restaurante>,
                  builder_gateway: &mut ActorBuilder<GatewayDePago>,
                  builder_coordinators: &mut ActorBuilder<DeliveryCoordinator>,
@@ -73,7 +71,7 @@ pub fn recreate_restaurant(
 
         let sender_registros = cluster_sender::ClusterSender::new_simple_mock(&name, None);
         let sender_ip = cluster_sender::ClusterSender::new_simple_mock(&name, None);
-        
+
 
         let pos: i32 = index.try_into().unwrap();
         Restaurante::new(
@@ -111,7 +109,7 @@ pub fn generate_restaurants_actors(
 
         let sender_registros = cluster_sender::ClusterSender::new_simple_mock(&name, None);
         let sender_ip = cluster_sender::ClusterSender::new_simple_mock(&name, None);
-        
+
 
         let pos: i32 = index.try_into().unwrap();
         Restaurante::new(
@@ -159,12 +157,12 @@ pub fn generate_n_restaurant_actors(
 
 
 ///
-/// GateWay 
+/// GateWay
 ///
 
 ///
-/// Restaurant Builder creation 
-/// 
+/// Restaurant Builder creation
+///
 pub fn get_simple_gateway_builder(tracker: Addr<MessageTracker>) -> ActorBuilder<GatewayDePago> {
     let mut resolver = ResolverBuilder::new();
 
@@ -177,12 +175,12 @@ pub fn get_simple_gateway_builder(tracker: Addr<MessageTracker>) -> ActorBuilder
 }
 
 ///
-/// Restaurante creation 
-/// 
+/// Restaurante creation
+///
 
 pub fn recreate_gateway(
-                 index:usize, 
-                 actor: &mut NamedActor<GatewayDePago>, 
+                 index:usize,
+                 actor: &mut NamedActor<GatewayDePago>,
                  builder: &mut ActorBuilder<GatewayDePago>,
                  builder_restaurantes: &mut ActorBuilder<Restaurante>, // Mejor q sea especifico a restaurantes? Y no mensajes comensal
                  //builder_comensals: &mut ActorBuilder<Comensal>,

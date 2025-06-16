@@ -29,30 +29,36 @@ impl MessageValidator {
         self.messages.iter()
     }
 
-    pub fn with_filter_by<K: Fn(&EventValidator)->bool>(&self, filter: K) -> Self {
+    pub fn with_filter_by<K: Fn(&EventValidator) -> bool>(&self, filter: K) -> Self {
         Self::from_iter(
-            self.messages.iter().filter(|entry| {
+            self.messages
+                .iter()
+                .filter(|entry| {
                     return (filter)(entry);
                 })
-                .cloned()
+                .cloned(),
         )
     }
 
     pub fn with_filter_src(&self, src: &String) -> Self {
         Self::from_iter(
-        self.messages.iter().filter(|entry| {
-                return entry.has_source_str(&src);
-            })
-            .cloned()
+            self.messages
+                .iter()
+                .filter(|entry| {
+                    return entry.has_source_str(&src);
+                })
+                .cloned(),
         )
     }
 
     pub fn with_filter_target(&self, target: &String) -> Self {
         Self::from_iter(
-        self.messages.iter().filter(|entry| {
-                return entry.has_target_str(target);
-            })
-            .cloned()
+            self.messages
+                .iter()
+                .filter(|entry| {
+                    return entry.has_target_str(target);
+                })
+                .cloned(),
         )
     }
 
@@ -79,7 +85,6 @@ impl MessageValidator {
     pub fn get_ref(&self, index: usize) -> &'_ EventValidator {
         &self.messages[index]
     }
-
 
     pub fn assert<K: Fn(&EventValidator)>(&self, index: usize, validator: K) {
         (validator)(&self.messages[index])

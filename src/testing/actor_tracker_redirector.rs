@@ -191,7 +191,7 @@ where
         );
 
         // Index passed is the actor themselves.. on prod you remove yourself from targets.. here you dont. So +1
-        self.send_to_all(index+1, &event);
+        self.send_to_all(index + 1, &event);
         self.tracker.do_send(EventValidator::new(
             event,
             src.to_string(),

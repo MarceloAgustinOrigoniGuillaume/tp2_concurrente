@@ -1,11 +1,10 @@
 use actix::prelude::*;
 
+use crate::wrappers::business_logic::{choose_item, should_do_something};
 use crate::wrappers::cluster_sender::ClusterSender;
-use crate::wrappers::business_logic::{should_do_something, choose_item};
 
 use crate::common::signal_messages::*;
 use crate::repartidor::messages::*;
-
 
 const DELAY_NOTIF: u64 = 1000;
 const MESSAGE_TIMEOUT: u64 = 1000;
@@ -56,7 +55,6 @@ impl Actor for DeliveryActor {
 
     fn started(&mut self, _ctx: &mut Self::Context) {}
     fn stopped(&mut self, _ctx: &mut Self::Context) {
-
         self.sender.on_stop(&self.address);
     }
 }

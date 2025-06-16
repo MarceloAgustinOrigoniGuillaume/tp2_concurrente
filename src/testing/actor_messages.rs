@@ -61,7 +61,6 @@ impl EventValidator {
         return self.timestamp < other.timestamp;
     }
 
-
     pub fn has_type<T>(&self) -> bool {
         return self.event.event_type == type_name::<T>().to_string();
     }

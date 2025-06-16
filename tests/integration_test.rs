@@ -28,8 +28,9 @@ async fn test_builder_creation_single_actor_type() {
 
     let actors = builder
         .create_actors(
-            |index, name, endnotifier,redirector| {
-                let sender = cluster_sender::ClusterSender::new_mock(&name, redirector, Some(endnotifier)); //cluster_sender::ClusterSender::new_mock(&name,redirector);
+            |index, name, endnotifier, redirector| {
+                let sender =
+                    cluster_sender::ClusterSender::new_mock(&name, redirector, Some(endnotifier)); //cluster_sender::ClusterSender::new_mock(&name,redirector);
 
                 let pos: i32 = index.try_into().unwrap();
 
@@ -62,8 +63,11 @@ async fn test_builder_creation_with_closure_extensible_to_many_types() {
     let actors = builder
         .gen_actors(
             |index, name, endnotifier| {
-                let sender =
-                    cluster_sender::ClusterSender::new_mock(&name, second_redirector.clone(), Some(endnotifier)); //cluster_sender::ClusterSender::new_mock(&name,redirector);
+                let sender = cluster_sender::ClusterSender::new_mock(
+                    &name,
+                    second_redirector.clone(),
+                    Some(endnotifier),
+                ); //cluster_sender::ClusterSender::new_mock(&name,redirector);
 
                 let pos: i32 = index.try_into().unwrap();
 
@@ -91,8 +95,11 @@ async fn test_simple_delivery_initialization_tracks_messages() {
     let delivery_actors = delivery_builder
         .gen_actors(
             |index, name, endnotifier| {
-                let sender =
-                    cluster_sender::ClusterSender::new_mock(&name, delivery_redirector.clone(),Some(endnotifier));
+                let sender = cluster_sender::ClusterSender::new_mock(
+                    &name,
+                    delivery_redirector.clone(),
+                    Some(endnotifier),
+                );
                 let pos: i32 = index.try_into().unwrap();
                 DeliveryActor::new(&name, (pos, pos), sender).start()
             },
@@ -124,8 +131,11 @@ async fn test_simple_mock_send_message_to_actor() {
     let delivery_actors = delivery_builder
         .gen_actors(
             |index, name, endnotifier| {
-                let sender =
-                    cluster_sender::ClusterSender::new_mock(&name, delivery_redirector.clone(), Some(endnotifier));
+                let sender = cluster_sender::ClusterSender::new_mock(
+                    &name,
+                    delivery_redirector.clone(),
+                    Some(endnotifier),
+                );
                 let pos: i32 = index.try_into().unwrap();
                 DeliveryActor::new(&name, (pos, pos), sender).start()
             },

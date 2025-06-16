@@ -17,7 +17,7 @@ use crate::actors::comensal::Notificar;
 use crate::common::estado_del_pedido::EstadoDelPedido::Cancelado;
 use crate::common::estado_del_pedido::EstadoDelPedido::EnCamino;
 
-use crate::wrappers::business_logic::{should_do_something};
+use crate::wrappers::business_logic::should_do_something;
 
 const DELAY_CLEAN_DELIVERIES: u64 = 1500;
 const SEND_MSG_TO_DELIVERY_AFTER: usize = 2;
@@ -301,8 +301,7 @@ impl DeliveryCoordinator {
 impl Actor for DeliveryCoordinator {
     type Context = Context<Self>; // This is the actor’s execution context
 
-    fn started(&mut self, ctx: &mut Self::Context) {
-    }
+    fn started(&mut self, ctx: &mut Self::Context) {}
 
     fn stopped(&mut self, ctx: &mut Self::Context) {
         self.manager.notify_stop();

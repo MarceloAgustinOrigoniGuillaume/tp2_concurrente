@@ -16,9 +16,9 @@ pub mod prod;
 
 #[cfg(not(feature = "test-utils"))]
 pub mod wrappers {
+    pub use crate::prod::business_logic;
     pub use crate::prod::cluster_sender;
     pub use crate::prod::distributed_cluster_sender;
-    pub use crate::prod::business_logic;
 }
 
 // On tests you wrap the test modules on the same fake module, to have same imports.
@@ -27,7 +27,7 @@ pub mod testing;
 
 #[cfg(feature = "test-utils")]
 pub mod wrappers {
+    pub use crate::testing::business_logic;
     pub use crate::testing::cluster_sender;
     pub use crate::testing::distributed_cluster_sender;
-    pub use crate::testing::business_logic;
 }
