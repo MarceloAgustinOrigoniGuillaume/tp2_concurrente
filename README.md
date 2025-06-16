@@ -17,7 +17,7 @@
     - [NodoBackup](#nodobackup)
 - Primera entrega: Diagramas
     - [Diagramas de procesos](#diagramas-de-procesos)
-    - [Diagramas](#diagramas)
+    - [Casos de Interes](#diagramas-casos-de-interes)
     - [Eleccion de lider](#eleccion-de-lider)
     - [Exclusion mutua](#exclusion-mutua)
 - Primera entrega: Preguntas
@@ -482,7 +482,7 @@ Perdida de Restaurante registrado
 23. Repartidor **=envia=>** NotificarEntrega(Comensal, ubicacion_comensal: (int, int)) **=se envia a=>** NodoCoordinador
     > el repartidor notifica al Nodo Coordinador que el pedido fue entregado
 
-# Casos de Interes
+# Diagramas Casos de Interes
 
 Para detallar a la identidad RegistroRestaurantes modelamos lo siguiente:
 
