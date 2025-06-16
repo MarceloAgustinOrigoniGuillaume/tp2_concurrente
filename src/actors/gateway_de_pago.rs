@@ -5,6 +5,9 @@ use actix::AsyncContext;
 use actix::{Actor, Context, Handler, Message};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use actix::ActorContext;
+use crate::common::signal_messages::StartActor;
+use crate::common::signal_messages::StopActor;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum EstadoDelPago {
@@ -185,5 +188,23 @@ impl Handler<Deny> for GatewayDePago {
                 solicitud
             );
         }
+    }
+}
+
+impl Handler<StartActor> for GatewayDePago {
+    type Result = ();
+
+    fn handle(&mut self, _msg: StartActor, _ctx: &mut Context<Self>) -> Self::Result {
+        println!("[GatewayDePago] iniciando gateway");
+    }
+}
+
+impl Handler<StopActor> for GatewayDePago {
+    type Result = ();
+
+    fn handle(&mut self, _msg: StopActor, ctx: &mut Context<Self>) -> Self::Result {
+        println!("[GatewayDePago] Detenido");
+
+        ctx.stop();
     }
 }
