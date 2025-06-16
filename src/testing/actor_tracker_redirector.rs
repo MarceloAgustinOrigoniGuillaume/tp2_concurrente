@@ -106,8 +106,8 @@ where
         });
     }
 
-    fn send_to_all(&self, index: usize, event: &Event) {
-        for target in self.addresses.iter().skip(index) {
+    fn send_to_all(&self,src:&String, index: usize, event: &Event) {
+        for target in self.addresses.iter().skip(index).filter(|itm| *itm != src) {
             self.with_target_from(target, |redirector| {
                 println!("[Message Tracker Redirect] SEND TO INDEX {}", target);
                 self.send_to_target(redirector, event)
@@ -175,7 +175,7 @@ where
             "[Message Tracker Redirect] GOT DO SEND ALL Event Type:: {}",
             event.event_type
         );
-        self.send_to_all(0, &event);
+        self.send_to_all(src, 0, &event);
 
         self.tracker
             .do_send(EventValidator::from::<BroadCastMessage>(
@@ -191,7 +191,7 @@ where
         );
 
         // Index passed is the actor themselves.. on prod you remove yourself from targets.. here you dont. So +1
-        self.send_to_all(index + 1, &event);
+        self.send_to_all(src, index+1, &event);
         self.tracker.do_send(EventValidator::new(
             event,
             src.to_string(),
