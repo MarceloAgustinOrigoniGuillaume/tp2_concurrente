@@ -16,6 +16,8 @@ use actix::AsyncContext;
 use actix::{Actor, Addr, Context, Handler, Message};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use crate::actors::gateway_de_pago::Deny;
+use crate::actors::gateway_de_pago::SolicitarPago;
 
 use crate::common::pedido::Pedido;
 
@@ -55,6 +57,7 @@ pub struct Restaurante {
     sender_backups: ClusterSender,
     sender_coordinators_delivery: ClusterSender,
     sender_by_ip: ClusterSender,
+    gateway: ClusterSender,
 }
 impl Restaurante {
     pub fn new(
@@ -77,6 +80,7 @@ impl Restaurante {
             sender_by_ip: sender_by_ip,
             pedidos: Vec::new(),
             pedidos_en_proceso: HashMap::new(),
+            gateway,
         }
     }
 
@@ -85,8 +89,8 @@ impl Restaurante {
             EstadoDelPedido::Tomado => self.manejar_pedido_tomado(pedido),
             EstadoDelPedido::EnPreparacion => self.manejar_pedido_en_preparacion(pedido, ctx),
             EstadoDelPedido::Listo => self.manejar_pedido_listo(pedido),
-            EstadoDelPedido::EnCamino => self.manejar_pedido_en_camino(pedido),
-            EstadoDelPedido::Entregado => self.manejar_pedido_entregado(pedido),
+            EstadoDelPedido::EnCamino => {},
+            EstadoDelPedido::Entregado => {},
             EstadoDelPedido::Cancelado => self.manejar_pedido_cancelado(pedido),
             EstadoDelPedido::Pagando => self.manejar_pedido_pagando(pedido),
             EstadoDelPedido::PagoAceptado => self.manejar_pedido_pago_aceptado(pedido),
@@ -122,11 +126,8 @@ impl Restaurante {
                 nuevo_estado_del_pedido: Tomado,
             },
         );
-        if self.stock_suficiente() {
-            self.actualizar_pedido(pedido, EstadoDelPedido::Pagando);
-        } else {
-            self.actualizar_pedido(pedido, EstadoDelPedido::Cancelado);
-        }
+
+        self.actualizar_pedido(pedido, EstadoDelPedido::Pagando);
     }
 
     pub fn manejar_pedido_en_preparacion(&mut self, pedido: PedidoTomado, ctx: &mut Context<Self>) {
@@ -134,19 +135,31 @@ impl Restaurante {
             "[Restaurante] Pedido comensal -{}- en preparacion",
             pedido.comensal
         );
-        self.guardar_pedido_en_nodo_backup(pedido.clone());
-        self.sender_by_ip.do_send_to(
-            &pedido.comensal,
-            &Notificar {
-                nuevo_estado_del_pedido: EnPreparacion,
-            },
-        );
-        ctx.address()
-            .try_send(CocinarPedido {
-                comensal: pedido.comensal.clone(),
-            })
-            .unwrap();
-        self.actualizar_pedido(pedido, EstadoDelPedido::Listo);
+
+        if self.stock_suficiente() {
+            self.guardar_pedido_en_nodo_backup(pedido.clone());
+            self.sender_by_ip.do_send_to(
+                &pedido.comensal,
+                &Notificar {
+                    nuevo_estado_del_pedido: EnPreparacion,
+                },
+            );
+            ctx.address()
+                .try_send(CocinarPedido {
+                    comensal: pedido.comensal.clone(),
+                })
+                .unwrap();
+            self.actualizar_pedido(pedido, EstadoDelPedido::Listo);
+        } else {
+            self.actualizar_pedido(pedido.clone(), EstadoDelPedido::Cancelado);
+
+            self.gateway.do_send_any(Deny {
+                restaurante: self.address.clone(),
+                comensal: pedido.comensal,
+                //cambiar timestamp
+                timestamp: 0,
+            });
+        }
     }
 
     pub fn manejar_pedido_listo(&mut self, pedido: PedidoTomado) {
@@ -170,19 +183,6 @@ impl Restaurante {
         });
     }
 
-    // este metodo probablemente no sea utilizado
-    pub fn manejar_pedido_en_camino(&self, pedido: PedidoTomado) {
-        //    println!("[Restaurante] Pedido comensal -{}- en camino", pedido.comensal);
-        //    self.guardar_pedido_en_nodo_backup(pedido.clone());
-        //    self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: EnCamino});
-    }
-
-    // este metodo probablemente no sea utilizado
-    pub fn manejar_pedido_entregado(&self, pedido: PedidoTomado) {
-        //    println!("[Restaurante] Pedido comensal -{}- entregado", pedido.comensal);
-        //    self.guardar_pedido_en_nodo_backup(pedido.clone());
-        //    self.sender_by_ip.do_send_to(&pedido.comensal, &Notificar{nuevo_estado_del_pedido: Entregado});
-    }
 
     pub fn pagado(&self, pedido: PedidoTomado) -> bool {
         true
@@ -204,11 +204,14 @@ impl Restaurante {
                 nuevo_estado_del_pedido: Pagando,
             },
         );
-        if self.pagado(pedido.clone()) {
-            self.actualizar_pedido(pedido, EstadoDelPedido::PagoAceptado);
-        } else {
-            self.actualizar_pedido(pedido, EstadoDelPedido::PagoRechazado);
-        }
+
+        self.pedidos_en_proceso.insert(pedido.comensal.clone(), pedido.clone());
+        self.gateway.do_send_any(SolicitarPago {
+            restaurante: self.address.clone(),
+            comensal: pedido.comensal,
+            //cambiar timestamp
+            timestamp: 0,
+        });
     }
 
     pub fn manejar_pedido_cancelado(&self, pedido: PedidoTomado) {
@@ -396,23 +399,22 @@ impl Message for AceptarPago {
 impl Handler<AceptarPago> for Restaurante {
     type Result = ();
     fn handle(&mut self, msg: AceptarPago, _ctx: &mut Context<Self>) {
-        if let Some(pedido) = self.pedidos_en_proceso.get_mut(&msg.comensal) {
+        if let Some(pedido) = self.pedidos_en_proceso.remove(&msg.comensal) {
             println!(
                 "[Restaurante] El pago del comensal {} fue aceptado",
                 msg.comensal
             );
-
-            pedido.estado = EstadoDelPedido::PagoAceptado;
 
             let mensaje = Guardar {
                 restaurante: self.address.clone(),
                 comensal: msg.comensal,
                 monto: pedido.id.clone(),
                 ubicacion: pedido.ubicacion_comensal.clone(),
-                estado: pedido.estado.clone(),
+                estado: EstadoDelPedido::PagoAceptado,
             };
-
+            
             self.sender_backups.do_send_any(mensaje);
+            self.actualizar_pedido(pedido, EstadoDelPedido::PagoAceptado)
         } else {
             println!(
                 "[Restaurante] No se encontro el pedido para el comensal: {}",
@@ -432,29 +434,23 @@ impl Message for RechazarPago {
 impl Handler<RechazarPago> for Restaurante {
     type Result = ();
     fn handle(&mut self, msg: RechazarPago, _ctx: &mut Context<Self>) {
-        if let Some(pedido) = self.pedidos_en_proceso.get_mut(&msg.comensal) {
+        if let Some(pedido) = self.pedidos_en_proceso.remove(&msg.comensal) {
             println!(
                 "[Restaurante] El pago del comensal {} fue rechazado",
                 msg.comensal
             );
 
-            pedido.estado = EstadoDelPedido::PagoRechazado;
 
-            let mensaje_guardar = Guardar {
+            let mensaje = Guardar {
                 restaurante: self.address.clone(),
-                comensal: msg.comensal.clone(),
+                comensal: msg.comensal,
                 monto: pedido.id.clone(),
                 ubicacion: pedido.ubicacion_comensal.clone(),
-                estado: pedido.estado.clone(),
+                estado: EstadoDelPedido::PagoRechazado,
             };
 
-            let mensaje_pago_rechazado = Notificar {
-                nuevo_estado_del_pedido: PagoRechazado,
-            };
-
-            self.sender_backups.do_send_any(mensaje_guardar);
-            self.sender_by_ip
-                .do_send_to(&msg.comensal, &mensaje_pago_rechazado);
+            self.sender_backups.do_send_any(mensaje);
+            self.actualizar_pedido(pedido, EstadoDelPedido::PagoRechazado)
         } else {
             println!(
                 "[Restaurante] No se encontro el pedido para el comensal: {}",

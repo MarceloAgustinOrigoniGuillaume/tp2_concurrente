@@ -87,9 +87,9 @@ impl Actor for GatewayDePago {
 
 #[derive(Serialize, Deserialize)]
 pub struct SolicitarPago {
-    restaurante: String,
-    comensal: String,
-    timestamp: u64,
+    pub restaurante: String,
+    pub comensal: String,
+    pub timestamp: u64,
 }
 
 impl Message for SolicitarPago {
@@ -136,9 +136,9 @@ impl Handler<ProcesarPago> for GatewayDePago {
 
 #[derive(Serialize, Deserialize)]
 pub struct Commit {
-    restaurante: String,
-    comensal: String,
-    timestamp: u64,
+    pub restaurante: String,
+    pub comensal: String,
+    pub timestamp: u64,
 }
 
 impl Message for Commit {
@@ -165,9 +165,9 @@ impl Handler<Commit> for GatewayDePago {
 
 #[derive(Serialize, Deserialize)]
 pub struct Deny {
-    restaurante: String,
-    comensal: String,
-    timestamp: u64,
+    pub restaurante: String,
+    pub comensal: String,
+    pub timestamp: u64,
 }
 
 impl Message for Deny {
