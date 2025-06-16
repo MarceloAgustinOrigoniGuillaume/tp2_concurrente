@@ -1,8 +1,5 @@
 use crate::deserial::event::Event;
 
-use serde::Serialize;
-use serde::de::DeserializeOwned;
-
 use crate::testing::redirect::cluster_event_redirector::ClusterEventRedirector;
 use crate::testing::redirect::event_redirector::EventRedirector;
 use crate::testing::redirect::redirector_all::RedirectorAll;
@@ -18,13 +15,13 @@ impl SimpleRedirector {
 impl RedirectorAll for SimpleRedirector {}
 
 impl EventRedirector for SimpleRedirector {
-    fn do_send_to_external(&self, src: &String, target: &String, event: Event) {
+    fn do_send_to_external(&self, _src: &String, target: &String, event: Event) {
         println!(
             "[Simple Redirector] GOT DO SEND EXTERNAL {} Event Type:: {}",
             target, event.event_type
         );
     }
-    fn do_send_any(&self, src: &String, event: Event) {
+    fn do_send_any(&self, _src: &String, event: Event) {
         println!(
             "[Simple Redirector] GOT DO SEND ANY Event Type:: {}",
             event.event_type
@@ -33,21 +30,21 @@ impl EventRedirector for SimpleRedirector {
 }
 
 impl ClusterEventRedirector for SimpleRedirector {
-    fn do_send_to(&self, src: &String, index: usize, event: Event) {
+    fn do_send_to(&self, _src: &String, index: usize, event: Event) {
         println!(
             "[Simple Redirector] GOT DO SEND TO {} Event Type:: {}",
             index, event.event_type
         );
     }
 
-    fn do_send_all(&self, src: &String, event: Event) {
+    fn do_send_all(&self, _src: &String, event: Event) {
         println!(
             "[Simple Redirector] GOT DO SEND ALL Event Type:: {}",
             event.event_type
         );
     }
 
-    fn do_send_higher(&self, src: &String, index: usize, event: Event) {
+    fn do_send_higher(&self, _src: &String, index: usize, event: Event) {
         println!(
             "[Simple Redirector] GOT DO SEND HIGHER {} Event Type:: {}",
             index, event.event_type

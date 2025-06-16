@@ -26,7 +26,7 @@ pub struct DistributedManager {
 impl DistributedManager {
     pub fn new(node: &DistributedNodeSpec, index: usize, sender: DistributedClusterSender) -> Self {
         DistributedManager {
-            sender: sender,
+            sender,
             address: node.ip.clone(),
             weight: node.weight,
             leader: None,

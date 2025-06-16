@@ -21,7 +21,7 @@ use pedidos_rust::wrappers::distributed_cluster_sender::DistributedClusterSender
 
 async fn start_listeners(
     address: String,
-    dirs_registros: &Vec<DistributedNodeSpec>,
+    dirs_registros: &[DistributedNodeSpec],
 ) -> Result<(), String> {
     //let dirs_registros = vec!["127.0.0.1:50040", "127.0.0.1:50041"];
 
@@ -72,7 +72,7 @@ async fn start_listeners(
 
     listener.listen_tcp().await;
 
-    return Ok(());
+    Ok(())
 }
 
 #[actix::main]

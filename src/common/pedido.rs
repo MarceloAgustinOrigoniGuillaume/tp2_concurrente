@@ -10,9 +10,9 @@ pub struct Pedido {
 impl Pedido {
     pub fn new(comensal: String, monto: i32, ubicacion_comensal: (i32, i32)) -> Self {
         Self {
-            comensal: comensal,
-            monto: monto,
-            ubicacion_comensal: ubicacion_comensal,
+            comensal,
+            monto,
+            ubicacion_comensal,
         }
     }
 

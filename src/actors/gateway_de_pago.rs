@@ -1,9 +1,8 @@
 use crate::actors::restaurante::AceptarPago;
 use crate::actors::restaurante::RechazarPago;
-use crate::deserial::event::Event;
 use crate::wrappers::cluster_sender::ClusterSender;
 use actix::AsyncContext;
-use actix::{Actor, Addr, Context, Handler, Message};
+use actix::{Actor, Context, Handler, Message};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -32,11 +31,11 @@ impl SolicitudDePago {
 }
 
 pub struct GatewayDePago {
-    address: String,
+    _address: String,
     cuentas: HashMap<SolicitudDePago, EstadoDelPago>,
     solicitudes_de_pago: Vec<SolicitudDePago>,
     registros_restaurantes: ClusterSender,
-    sender_by_ip: ClusterSender,
+    _sender_by_ip: ClusterSender,
 }
 
 impl GatewayDePago {
@@ -46,11 +45,11 @@ impl GatewayDePago {
         sender_by_ip: ClusterSender,
     ) -> Self {
         GatewayDePago {
-            address,
+            _address: address,
             cuentas: HashMap::new(),
             solicitudes_de_pago: Vec::new(),
             registros_restaurantes,
-            sender_by_ip,
+            _sender_by_ip: sender_by_ip,
         }
     }
 
@@ -124,7 +123,7 @@ impl Message for ProcesarPago {
 }
 impl Handler<ProcesarPago> for GatewayDePago {
     type Result = ();
-    fn handle(&mut self, msg: ProcesarPago, ctx: &mut Context<Self>) {
+    fn handle(&mut self, _msg: ProcesarPago, ctx: &mut Context<Self>) {
         while let Some(solicitud) = self.solicitudes_de_pago.pop() {
             self.manejar_solicitud(solicitud);
         }

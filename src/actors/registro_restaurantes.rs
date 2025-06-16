@@ -22,7 +22,7 @@ impl RegistroRestaurantes {
             address,
             nodos_registros,
             restaurantes: HashMap::new(),
-            comensal: comensal,
+            comensal,
         }
     }
 }
@@ -49,16 +49,13 @@ impl Handler<RestaurarOInicializarEstado> for RegistroRestaurantes {
     type Result = ();
     fn handle(&mut self, msg: RestaurarOInicializarEstado, _ctx: &mut Context<Self>) {
         let registro = self.nodos_registros.get_index_of(&msg.nodo_registro);
-        match registro {
-            Some(index) => {
-                self.nodos_registros.do_send_to(
-                    index,
-                    &RestaurarEstado {
-                        restaurantes: self.restaurantes.clone().into_iter().collect(),
-                    },
-                );
-            }
-            None => {}
+        if let Some(index) = registro {
+            self.nodos_registros.do_send_to(
+                index,
+                &RestaurarEstado {
+                    restaurantes: self.restaurantes.clone().into_iter().collect(),
+                },
+            );
         }
     }
 }

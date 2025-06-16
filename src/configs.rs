@@ -111,7 +111,7 @@ pub fn get_backup_and_register_restaurants(
 
 pub fn parse_nodes_spec(
     address: &String,
-    cluster_addresses: &Vec<DistributedNodeSpec>,
+    cluster_addresses: &[DistributedNodeSpec],
 ) -> Result<(usize, Vec<String>), String> {
     match cluster_addresses.iter().position(|itm| itm.ip == *address) {
         Some(index) => {

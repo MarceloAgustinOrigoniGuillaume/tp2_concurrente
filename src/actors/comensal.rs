@@ -62,7 +62,7 @@ impl Handler<InformarRestaurantesCercanosA> for Comensal {
             );
             self.restaurante_elegido = Some(restaurante_elegido.clone());
             self.restaurante.do_send_to(
-                &restaurante_elegido,
+                restaurante_elegido,
                 &PedidosDisponibles {
                     addr_comensal: self.address.clone(),
                 },
@@ -88,7 +88,7 @@ impl Handler<InformarPedidosDisponibles> for Comensal {
             );
             if let Some(ref restaurante_elegido) = self.restaurante_elegido {
                 self.restaurante.do_send_to(
-                    &restaurante_elegido,
+                    restaurante_elegido,
                     &NuevoPedido {
                         comensal: self.address.clone(),
                         monto: *monto,

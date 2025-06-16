@@ -10,7 +10,6 @@ use crate::actors::registro_restaurantes::Eliminar as EliminarRestaurante;
 use crate::actors::restaurante::PedidoTomado;
 use crate::actors::restaurante::RestaurarEstado as RestaurarEstadoRestaurante;
 use crate::common::estado_del_pedido::EstadoDelPedido;
-use crate::common::pedido::Pedido;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -36,7 +35,7 @@ impl NodoBackup {
     pub fn new(manager: DistributedManager, registro_restaurantes: ClusterSender) -> Self {
         NodoBackup {
             nodos_registro_restaurantes: registro_restaurantes,
-            manager: manager,
+            manager,
             backup: HashMap::new(),
             should_do_initial_selection: true,
             estado_restaurantes: HashMap::new(),
@@ -63,7 +62,7 @@ impl Actor for NodoBackup {
                     this.manager.do_send_all(&RegistrarNodoBackup::new(this.manager.address.clone()));
                     return true;
                 }
-                return false;
+                false
             }).then(|should_wait, this, _ctx|{
                 async move {
                     if should_wait {
@@ -74,7 +73,6 @@ impl Actor for NodoBackup {
                 if this.should_do_initial_selection {
                     println!("[NodoBackup] Asumimos que aun no hay lider, comienza la eleccion");
                     this.should_do_initial_selection = false;
-                    
                     _ctx.address().do_send(RestartLeaderElectionBackup::new());
                 }
             }),
@@ -96,10 +94,7 @@ impl Handler<RestaurarOInicializarEstado> for NodoBackup {
 
     fn handle(&mut self, msg: RestaurarOInicializarEstado, _ctx: &mut Context<Self>) {
         // Inicializar backup y estado_restaurantes si no existen
-        let estado_restaurante = self
-            .backup
-            .entry(msg.restaurante.clone())
-            .or_insert_with(Vec::new);
+        let estado_restaurante = self.backup.entry(msg.restaurante.clone()).or_default();
 
         self.estado_restaurantes
             .entry(msg.restaurante.clone())
@@ -148,10 +143,7 @@ impl Handler<Guardar> for NodoBackup {
             "[NodoBackup] Guardado el pedido de {:?} por monto {} en ubicación {:?}",
             msg.comensal, msg.monto, msg.ubicacion
         );
-        let pedido = self
-            .backup
-            .entry(msg.restaurante.clone())
-            .or_insert_with(Vec::new);
+        let pedido = self.backup.entry(msg.restaurante.clone()).or_default();
         pedido.push(PedidoTomado::new(
             msg.comensal.clone(),
             msg.monto,
@@ -254,10 +246,7 @@ pub struct InicializarRestauranteBackup {
 impl Handler<ReplicarPedido> for NodoBackup {
     type Result = ();
     fn handle(&mut self, msg: ReplicarPedido, _ctx: &mut Context<Self>) {
-        let pedido = self
-            .backup
-            .entry(msg.restaurante.clone())
-            .or_insert_with(Vec::new);
+        let pedido = self.backup.entry(msg.restaurante.clone()).or_default();
         if !pedido.iter().any(|pedido| pedido.comensal == msg.comensal) {
             let comensal = msg.comensal.clone();
             pedido.push(PedidoTomado::new(
@@ -380,14 +369,11 @@ impl Handler<RecibirEstadoBackup> for NodoBackup {
     fn handle(&mut self, msg: RecibirEstadoBackup, _ctx: &mut Context<Self>) -> Self::Result {
         self.backup = msg.backup;
         // Actualiza el líder y el flag de inicialización
-        match msg.leader {
-            Some(leader) => {
-                self.should_do_initial_selection = false;
-                if self.manager.handle_new_leader(leader.clone()) {
-                    _ctx.address().do_send(VerifyLeaderIsAliveBackup::new());
-                }
+        if let Some(leader) = msg.leader {
+            self.should_do_initial_selection = false;
+            if self.manager.handle_new_leader(leader.clone()) {
+                _ctx.address().do_send(VerifyLeaderIsAliveBackup::new());
             }
-            _ => {}
         }
         println!("[NodoBackup] Estado sincronizado desde el líder backup.");
     }

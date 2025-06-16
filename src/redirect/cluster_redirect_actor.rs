@@ -21,7 +21,6 @@ impl PeerNode {
 ///
 /// ACTOR
 ///
-
 pub struct ClusterRedirectActor {
     peers: Vec<PeerNode>,
 }

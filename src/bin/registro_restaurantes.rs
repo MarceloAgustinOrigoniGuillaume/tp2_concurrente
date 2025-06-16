@@ -44,7 +44,7 @@ async fn main() {
 
 async fn start_listeners(
     address: String,
-    nodos_registros_restaurantes: &Vec<DistributedNodeSpec>,
+    nodos_registros_restaurantes: &[DistributedNodeSpec],
 ) -> Result<(), String> {
     let (_index, addresses) = parse_nodes_spec(&address, nodos_registros_restaurantes)?;
 

@@ -1,4 +1,3 @@
-use crate::actors::comensal::Comensal;
 use crate::actors::comensal::InformarPedidosDisponibles;
 use crate::actors::comensal::Notificar;
 use crate::actors::gateway_de_pago::Deny;
@@ -9,19 +8,14 @@ use crate::actors::nodo_backup::RestaurarOInicializarEstado;
 use crate::actors::registro_restaurantes::Registrar;
 use crate::common::estado_del_pedido::EstadoDelPedido::*;
 use crate::common::estado_del_pedido::*;
-use crate::deserial::event::Event;
-use crate::redirect::messages::AnycastMessage;
-use crate::redirect::redirect_actor::RedirectActor;
 use crate::repartidor::messages::{DispatchOrder, Order};
 use crate::wrappers::cluster_sender::ClusterSender;
 use actix::AsyncContext;
-use actix::{Actor, Addr, Context, Handler, Message};
+use actix::{Actor, Context, Handler, Message};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use crate::common::pedido::Pedido;
-
-const MESSAGE_TIMEOUT: u64 = 1000;
+const _MESSAGE_TIMEOUT: u64 = 1000;
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PedidoTomado {
@@ -39,10 +33,10 @@ impl PedidoTomado {
         estado: EstadoDelPedido,
     ) -> Self {
         Self {
-            comensal: comensal,
-            id: id,
-            ubicacion_comensal: ubicacion_comensal,
-            estado: estado,
+            comensal,
+            id,
+            ubicacion_comensal,
+            estado,
         }
     }
 }
@@ -74,10 +68,10 @@ impl Restaurante {
             address,
             ubicacion,
             menu,
-            sender_registros_restaurantes: sender_registros_restaurantes,
-            sender_backups: sender_backups,
-            sender_coordinators_delivery: sender_coordinators_delivery,
-            sender_by_ip: sender_by_ip,
+            sender_registros_restaurantes,
+            sender_backups,
+            sender_coordinators_delivery,
+            sender_by_ip,
             pedidos: Vec::new(),
             pedidos_en_proceso: HashMap::new(),
             gateway,
@@ -85,7 +79,7 @@ impl Restaurante {
     }
 
     pub fn manejar_pedido(&mut self, pedido: PedidoTomado, ctx: &mut Context<Self>) {
-        let res = match pedido.estado {
+        match pedido.estado {
             EstadoDelPedido::Tomado => self.manejar_pedido_tomado(pedido),
             EstadoDelPedido::EnPreparacion => self.manejar_pedido_en_preparacion(pedido, ctx),
             EstadoDelPedido::Listo => self.manejar_pedido_listo(pedido),
@@ -102,8 +96,8 @@ impl Restaurante {
         let mensaje = Guardar {
             restaurante: self.address.clone(),
             comensal: pedido.comensal.clone(),
-            monto: pedido.id.clone(),
-            ubicacion: pedido.ubicacion_comensal.clone(),
+            monto: pedido.id,
+            ubicacion: pedido.ubicacion_comensal,
             estado: pedido.estado.clone(),
         };
 
@@ -174,7 +168,7 @@ impl Restaurante {
         self.sender_coordinators_delivery
             .do_send_any(DispatchOrder::new(Order::new(
                 &pedido.comensal,
-                pedido.ubicacion_comensal.clone(),
+                pedido.ubicacion_comensal,
                 self.ubicacion,
             )));
         self.sender_backups.do_send_any(Eliminar {
@@ -183,7 +177,7 @@ impl Restaurante {
         });
     }
 
-    pub fn pagado(&self, pedido: PedidoTomado) -> bool {
+    pub fn pagado(&self, _pedido: PedidoTomado) -> bool {
         true
     }
 
@@ -294,7 +288,7 @@ impl Message for RestaurarEstado {
 impl Handler<RestaurarEstado> for Restaurante {
     type Result = ();
     fn handle(&mut self, msg: RestaurarEstado, ctx: &mut Context<Self>) {
-        if msg.pedidos.len() > 0 {
+        if !msg.pedidos.is_empty() {
             println!("[Restaurante] Restaurando estado anterior");
             for pedido in msg.pedidos {
                 self.pedidos.push(pedido)
@@ -333,7 +327,7 @@ impl Message for ProcesarPedido {
 }
 impl Handler<ProcesarPedido> for Restaurante {
     type Result = ();
-    fn handle(&mut self, msg: ProcesarPedido, ctx: &mut Context<Self>) {
+    fn handle(&mut self, _msg: ProcesarPedido, ctx: &mut Context<Self>) {
         while let Some(pedido) = self.pedidos.pop() {
             self.manejar_pedido(pedido, ctx);
         }
@@ -359,7 +353,7 @@ impl Handler<CocinarPedido> for Restaurante {
             "[Restaurante] Cocinando medido de comensal {}",
             msg.comensal
         );
-        let pedido = &self.pedidos_en_proceso[&msg.comensal];
+        let _pedido = &self.pedidos_en_proceso[&msg.comensal];
     }
 }
 
@@ -408,8 +402,8 @@ impl Handler<AceptarPago> for Restaurante {
             let mensaje = Guardar {
                 restaurante: self.address.clone(),
                 comensal: msg.comensal,
-                monto: pedido.id.clone(),
-                ubicacion: pedido.ubicacion_comensal.clone(),
+                monto: pedido.id,
+                ubicacion: pedido.ubicacion_comensal,
                 estado: EstadoDelPedido::PagoAceptado,
             };
 
@@ -443,8 +437,8 @@ impl Handler<RechazarPago> for Restaurante {
             let mensaje = Guardar {
                 restaurante: self.address.clone(),
                 comensal: msg.comensal,
-                monto: pedido.id.clone(),
-                ubicacion: pedido.ubicacion_comensal.clone(),
+                monto: pedido.id,
+                ubicacion: pedido.ubicacion_comensal,
                 estado: EstadoDelPedido::PagoRechazado,
             };
 

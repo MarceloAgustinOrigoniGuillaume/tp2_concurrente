@@ -18,9 +18,7 @@ pub struct DirectSender {
 impl DirectSender {
     pub fn new(//target: Addr<RedirectActor>
     ) -> Self {
-        DirectSender { 
-            //target: target.clone(),
-        }
+        DirectSender {} //target: target.clone(),
     }
 }
 
