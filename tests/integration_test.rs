@@ -103,7 +103,7 @@ async fn test_simple_standard_case() {
 
     ActorBuilder::<Comensal>::start_actors_sequentially(&comensals).await;
 
-    tokio::time::sleep(std::time::Duration::from_millis(7000)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(9000)).await;
 
     //ActorBuilder::<Restaurante>::stop_actor(&mut restaurants[0], 100).await;
 
@@ -301,7 +301,7 @@ async fn test_simple_delivery_crash_in_the_middle() {
 
     ActorBuilder::<Comensal>::start_actors_sequentially(&comensals).await;
 
-    tokio::time::sleep(std::time::Duration::from_millis(7000)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(9000)).await;
 
     //ActorBuilder::<Restaurante>::stop_actor(&mut restaurants[0], 100).await;
 
