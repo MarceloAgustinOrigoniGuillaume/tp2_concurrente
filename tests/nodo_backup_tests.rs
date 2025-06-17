@@ -1,0 +1,255 @@
+use actix::prelude::*;
+
+use pedidos_rust::testing::actor_builder::*;
+use pedidos_rust::testing::message_tracker::MessageTracker;
+use pedidos_rust::testing::shortcuts::backup::*;
+use pedidos_rust::testing::shortcuts::comensal::*;
+use pedidos_rust::testing::shortcuts::restaurante::*;
+
+use pedidos_rust::common::distributed_messages::*;
+use pedidos_rust::actors::nodo_backup::*;
+use pedidos_rust::actors::nodo_backup::NodoBackup;
+use pedidos_rust::redirect::messages::UnicastMessage;
+
+#[actix_rt::test]
+async fn eleccion_de_lider() {
+    let tracker = MessageTracker::new().start();
+
+    let mut backup_builder = get_simple_backup_builder(tracker.clone());
+
+    let mut restaurant_builder = get_simple_restaurant_builder(tracker.clone());
+    let mut registro_restaurants_builder =
+        get_simple_registro_restaurantes_builder(tracker.clone());
+
+    let mut backups = generate_n_backup_actors(
+        3,
+        &mut backup_builder,
+        &mut registro_restaurants_builder,
+        &mut restaurant_builder,
+    )
+    .unwrap();
+
+    ActorBuilder::<NodoBackup>::do_start_actor(&backups[0]);
+    ActorBuilder::<NodoBackup>::do_start_actor(&backups[1]);
+    
+    ActorBuilder::<NodoBackup>::start_actor(&backups[2]).await;
+
+    tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+
+    ActorBuilder::<NodoBackup>::do_stop_actor(&mut backups[0]);
+    ActorBuilder::<NodoBackup>::do_stop_actor(&mut backups[1]);
+    ActorBuilder::<NodoBackup>::stop_actor(&mut backups[2], 100).await;
+
+    let validator = backup_builder.get_messages().await;
+
+    let first_backup_msgs = validator.with_filter_src(&backups[0].name);
+    let second_backup_msgs = validator.with_filter_src(&backups[1].name);
+    let third_backup_msgs = validator.with_filter_src(&backups[2].name);
+
+    println!("------------- FIRST BACKUP");
+    first_backup_msgs.show();
+
+    println!("------------- SECOND BACKUP");
+    second_backup_msgs.show();
+
+    println!("------------- THIRD BACKUP");
+    third_backup_msgs.show();
+
+    let count_new_leaders = validator
+        .iter()
+        .filter(|entry| entry.has_type::<NewLeaderMessage>())
+        .count();
+    assert_eq!(count_new_leaders, 1, "Only 1 NewLeaderMessage was sent.");
+
+    assert_eq!(
+        first_backup_msgs.len(),
+        2,
+        "First Backup lesser weight should have sent 2 messages, [RegisterNode, StartElection]"
+    );
+
+    assert_eq!(
+        second_backup_msgs.len(),
+        3,
+        "Second Backup should have sent 3 messages, [RegisterNode, StartElection, Ack]"
+    );
+
+    assert_eq!(
+        third_backup_msgs.len(),
+        6,
+        "First Backup lesser weight should have sent 6 messages, [RegisterNode, StartElection, 2 ACKS, NewLeader , Hearbeat]"
+    );
+
+    third_backup_msgs.assert(0, |entry| {
+        // First message from delivery
+        entry.type_is::<RegistrarNodoBackup>();
+        if let Some(msg) = entry.deserial::<RegistrarNodoBackup>() {
+            assert_eq!(
+                msg.address, backups[2].name,
+                "address/name is not right"
+            );
+        }
+    });
+
+    third_backup_msgs.assert(1, |entry| {
+        // First message from delivery
+        entry.type_is::<ElectionMessage>();
+        if let Some(msg) = entry.deserial::<ElectionMessage>() {
+            assert_eq!(
+                msg.address, backups[2].name,
+                "address/name is not right"
+            );
+            assert_eq!(msg.number, 2, "weight is not right");
+        }
+    });
+
+    let first_ack = third_backup_msgs.get_ref(2);
+    let second_ack = third_backup_msgs.get_ref(3);
+
+    first_ack.type_is::<AckMessage>();
+    second_ack.type_is::<AckMessage>();
+
+    let target_first_node = UnicastMessage::name_type(0);
+    let target_second_node = UnicastMessage::name_type(1);
+
+    assert!(
+        (first_ack.has_target_str(&target_first_node)
+            && second_ack.has_target_str(&target_second_node))
+            || (first_ack.has_target_str(&target_second_node)
+                && second_ack.has_target_str(&target_first_node)),
+        "First ack and Second ack did not give an ack to both first node and second node."
+    );
+
+    third_backup_msgs.assert(4, |entry| {
+        entry.type_is::<NewLeaderMessage>();
+        if let Some(msg) = entry.deserial::<NewLeaderMessage>() {
+            assert_eq!(
+                msg.address, backups[2].name,
+                "address/name is not right"
+            );
+        }
+    });
+
+    third_backup_msgs.assert(5, |entry| {
+        entry.type_is::<LeaderHearbeat>();
+        if let Some(msg) = entry.deserial::<LeaderHearbeat>() {
+            assert_eq!(
+                msg.address, backups[2].name,
+                "address/name is not right"
+            );
+        }
+    });
+}
+
+#[actix_rt::test]
+async fn re_eleccion_luego_de_que_se_cae_el_nodo_lider() {
+    let tracker = MessageTracker::new().start();
+
+    let mut backup_builder = get_simple_backup_builder(tracker.clone());
+
+    let mut restaurant_builder = get_simple_restaurant_builder(tracker.clone());
+    let mut registro_restaurants_builder =
+        get_simple_registro_restaurantes_builder(tracker.clone());
+
+    let mut backups = generate_n_backup_actors(
+        3,
+        &mut backup_builder,
+        &mut registro_restaurants_builder,
+        &mut restaurant_builder,
+    )
+    .unwrap();
+
+    ActorBuilder::<NodoBackup>::do_start_actor(&backups[1]);
+    ActorBuilder::<NodoBackup>::do_start_actor(&backups[0]);
+    ActorBuilder::<NodoBackup>::start_actor(&backups[2]).await;
+    
+    tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+
+    let _ = backup_builder.get_messages().await;
+
+    // Kill the actual leader.
+    ActorBuilder::<NodoBackup>::stop_actor(&mut backups[2], 100).await;
+
+    tokio::time::sleep(std::time::Duration::from_millis(6500)).await;
+
+    let validator = backup_builder.get_messages().await;
+
+    let first_backup_msgs = validator.with_filter_src(&backups[0].name);
+    let second_backup_msgs = validator.with_filter_src(&backups[1].name);
+    let third_backup_msgs = validator.with_filter_src(&backups[2].name);
+
+    println!("------------- FIRST BACKUP");
+    first_backup_msgs.show();
+
+    println!("------------- SECOND BACKUP");
+    second_backup_msgs.show();
+
+    println!("------------- THIRD BACKUP");
+    third_backup_msgs.show();
+
+    assert_eq!(
+        third_backup_msgs.len(),
+        0,
+        "Prev Leader should not have sent anything"
+    );
+
+    let count_new_leaders = validator
+        .iter()
+        .filter(|entry| entry.has_type::<NewLeaderMessage>())
+        .count();
+    assert_eq!(count_new_leaders, 1, "Only 1 NewLeaderMessage was sent.");
+
+    assert_eq!(
+        first_backup_msgs.len(),
+        1,
+        "First Backup lesser weight should have sent 1 message, [StartElection]"
+    );
+
+    assert_eq!(
+        second_backup_msgs.len(),
+        4,
+        "Second Backup should have sent 4 messages, [StartElection, Ack, NewLeaderMessage, Heartbeat]"
+    );
+
+    second_backup_msgs.assert(0, |entry| {
+        // First message from delivery
+        entry.type_is::<ElectionMessage>();
+        if let Some(msg) = entry.deserial::<ElectionMessage>() {
+            assert_eq!(
+                msg.address, backups[1].name,
+                "address/name is not right"
+            );
+            assert_eq!(msg.number, 1, "weight is not right");
+        }
+    });
+
+    let first_ack = second_backup_msgs.get_ref(1);
+
+    first_ack.type_is::<AckMessage>();
+    let target_first_node = UnicastMessage::name_type(0);
+
+    assert!(
+        first_ack.has_target_str(&target_first_node),
+        "First ack and Second ack did not give an ack to both first node and second node."
+    );
+
+
+    second_backup_msgs.assert(2, |entry| {
+        entry.type_is::<NewLeaderMessage>();
+        if let Some(msg) = entry.deserial::<NewLeaderMessage>() {
+            assert_eq!(
+                msg.address, backups[1].name,
+                "address/name is not right"
+            );
+        }
+    });
+
+    second_backup_msgs.assert(3, |entry| {
+        entry.type_is::<LeaderHearbeat>();
+        if let Some(msg) = entry.deserial::<LeaderHearbeat>() {
+            assert_eq!(
+                msg.address, backups[1].name,
+                "address/name is not right"
+            );
+        }
+    });
+}
