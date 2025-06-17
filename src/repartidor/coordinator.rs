@@ -81,7 +81,7 @@ impl DeliveryCoordinator {
             pending_orders: HashMap::new(),
             manager,
             should_do_initial_selection: true,
-            sender_comensals: sender_comensals
+            sender_comensals
         }
     }
 
@@ -240,10 +240,9 @@ impl DeliveryCoordinator {
         delivery_adr: &String,
         order: &Order,
     ) -> bool {
-        let id;
-        match self.validate_pending_order(order) {
+        let id = match self.validate_pending_order(order) {
             Some(vl) => {
-                id = vl;
+                vl
             }
             None => {
                 self.manager.do_send_to_external(
@@ -252,7 +251,7 @@ impl DeliveryCoordinator {
                 );
                 return false;
             }
-        }
+        };
 
         // Check no active order is in place.
         match self.registered_deliveries.entry(delivery_adr.to_string()) {
@@ -447,7 +446,6 @@ impl Handler<LeaderHearbeat> for DeliveryCoordinator {
 ///
 /// Coordinator specific sync handlers...
 ///
-
 impl Handler<RegisterDistributedNode> for DeliveryCoordinator {
     type Result = ();
     fn handle(&mut self, msg: RegisterDistributedNode, _ctx: &mut Context<Self>) -> Self::Result {
@@ -725,28 +723,21 @@ impl Handler<CleanupDelivery> for DeliveryCoordinator {
             return;
         }
 
-        match self.pop_delivery_state(&_msg.delivery_addr) {
-            Some(active_order) => {
-                println!(
-                    "[Coordinator Delivery] Cleaned up delivery {} ",
-                    _msg.delivery_addr
+        if let Some(active_order) = self.pop_delivery_state(&_msg.delivery_addr) {
+            println!(
+                "[Coordinator Delivery] Cleaned up delivery {} ",
+                _msg.delivery_addr
+            );
+            self.manager
+                .do_send_all(&NotifyDeliveryWasRemoved::new(&_msg.delivery_addr));
+            if let Some(order) = active_order {
+                self.sender_comensals.do_send_to(
+                    &order.client_adr,
+                    &Notificar {
+                        nuevo_estado_del_pedido: Cancelado,
+                    },
                 );
-                self.manager
-                    .do_send_all(&NotifyDeliveryWasRemoved::new(&_msg.delivery_addr));
-
-                match active_order {
-                    Some(order) => {
-                        self.sender_comensals.do_send_to(
-                            &order.client_adr,
-                            &Notificar {
-                                nuevo_estado_del_pedido: Cancelado,
-                            },
-                        );
-                    }
-                    _ => {}
-                }
             }
-            _ => {}
         };
     }
 }
