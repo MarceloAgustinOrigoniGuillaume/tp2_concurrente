@@ -88,6 +88,7 @@ pub fn recreate_restaurant(
             sender_coordinator,
             sender_gateway,
             sender_ip,
+            1.0,
         )
         .start()
     })
@@ -139,6 +140,7 @@ pub fn generate_restaurants_actors(
                 sender_coordinator,
                 sender_gateway,
                 sender_ip,
+                1.0,
             )
             .start()
         },
@@ -223,6 +225,7 @@ pub fn recreate_gateway(
             name.clone(),
             sender_registros_restaurantes,
             sender_ip_restaurant,
+            1.0
         )
         .start()
     })
@@ -254,6 +257,7 @@ pub fn generate_gateway_actors(
                 name.clone(),
                 sender_registros_restaurantes,
                 sender_ip_restaurant,
+                1.0,
             )
             .start()
         },
