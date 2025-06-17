@@ -103,11 +103,11 @@ async fn test_simple_standard_case() {
 
     ActorBuilder::<Comensal>::start_actors_sequentially(&comensals).await;
 
-    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(7000)).await;
 
     //ActorBuilder::<Restaurante>::stop_actor(&mut restaurants[0], 100).await;
 
-    ActorBuilder::<Comensal>::start_actors_sequentially(&deliveries).await;
+    ActorBuilder::<DeliveryActor>::start_actors_sequentially(&deliveries).await;
 
     tokio::time::sleep(std::time::Duration::from_millis(5000)).await;
 
@@ -121,6 +121,8 @@ async fn test_simple_standard_case() {
     });
 
     comensal_related_messages.show();
+
+    assert_eq!(comensal_related_messages.len(), 12, "Messages related to comensal should be 12.");
 
     comensal_related_messages.assert(0, |entry| {
         entry.type_is::<RestaurantesCercanosA>();
@@ -299,7 +301,7 @@ async fn test_simple_delivery_crash_in_the_middle() {
 
     ActorBuilder::<Comensal>::start_actors_sequentially(&comensals).await;
 
-    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(7000)).await;
 
     //ActorBuilder::<Restaurante>::stop_actor(&mut restaurants[0], 100).await;
 
@@ -321,9 +323,12 @@ async fn test_simple_delivery_crash_in_the_middle() {
     });
 
     //let restaurant_validator = filtered.with_filter_src(&restaurants[0].name);
-
     //filtered.show();
+
     comensal_related_messages.show();
+
+    assert_eq!(comensal_related_messages.len(), 12, "Messages related to comensal should be 12.");
+
 
     comensal_related_messages.assert(0, |entry| {
         entry.type_is::<RestaurantesCercanosA>();
