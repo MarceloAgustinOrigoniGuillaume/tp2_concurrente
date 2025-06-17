@@ -16,9 +16,21 @@ use crate::common::signal_messages::*;
 
 use std::collections::HashMap;
 
-// ACTOR: Mantener una copia del estado de los pedidos de los Restaurantes
-//        Asegurar que los pedidos tomados sean preparados dentro de un
-//        tiempo establecido o notificar al cliente en caso contrario.
+pub const TIMEOUT_FOR_LEADER_HEARTBEAT: u64 = 1500;
+
+pub const TIMEOUT_BEFORE_STARTING_ELECTION: u64 = 600;
+
+pub const TIMEOUT_BEFORE_STARTING_ELECTION_TESTING: u64 = 100;
+
+pub const ASSUME_DEAD: i32 = 4;
+
+pub const DELAY_BEFORE_CLEAN_RESTAURANTS: u64 = 1500;
+
+/// Modelo de actor para la aplicación de respaldo (backup).
+/// 
+/// Mantener una copia del estado de los pedidos de los Restaurantes.
+/// Asegurar que los pedidos tomados sean preparados dentro de un
+/// tiempo establecido o notificar al cliente en caso contrario.
 pub struct NodoBackup {
     manager: DistributedManager,
     nodos_registro_restaurantes: ClusterSender,
@@ -26,13 +38,6 @@ pub struct NodoBackup {
     should_do_initial_selection: bool,
     estado_restaurantes: HashMap<String, i32>,
 }
-
-/*
-Para mandarle a los nodos registro restaurantes fijarse en delivery.rs (DeliveryAliveCheck) la idea es la misma
-'any' es el unico metodo por ahora almenos, basicamente le envia de a uno hasta que uno le llega..
-
-    self.nodos_registro_restaurantes.do_send_any(RestaurantDied::new(restaurant_address));
-*/
 
 impl NodoBackup {
     pub fn new(manager: DistributedManager, registro_restaurantes: ClusterSender) -> Self {
@@ -76,14 +81,14 @@ impl Handler<StartActor> for NodoBackup {
             async move {
                 // Espera inicial para recibir heartbeat de un líder existente
                 if !testing {
-                    tokio::time::sleep(std::time::Duration::from_millis(1800)).await;
+                    tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_FOR_LEADER_HEARTBEAT)).await;
                 }
             }
             .into_actor(self)
             .map(|_, this, _| {
                 // Si no se recibe un heartbeat, se asume que no hay líder y se inicia una elección.
                 if  this.should_do_initial_selection {
-                    println!("[NodoBackup] No hubo heartbeat del lider, timeout de {} antes de iniciar una eleccion ms", 600);
+                    println!("[NodoBackup] No hubo heartbeat del lider, timeout de {} antes de iniciar una eleccion ms", TIMEOUT_BEFORE_STARTING_ELECTION);
                     this.manager.do_send_all(&RegistrarNodoBackup::new(this.manager.address.clone()));
                     return true;
                 }
@@ -92,10 +97,10 @@ impl Handler<StartActor> for NodoBackup {
                  async  move{
                     if should_wait {
                         if testing {
-                            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                            tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_BEFORE_STARTING_ELECTION_TESTING)).await;
                         } else{
 
-                            tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+                            tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_BEFORE_STARTING_ELECTION)).await;
                         }
                     }
                 }.into_actor(this)
@@ -112,6 +117,10 @@ impl Handler<StartActor> for NodoBackup {
 
 // MENSAJES:
 
+/// Solicita a NodoBackup que restaure o inicialice el estado de un restaurante.
+/// 
+/// Si el restaurante no tiene estado previo, se inicializa en el backup y se propaga la inicialización.
+/// Luego, NodoBackup envía el estado actual de los pedidos al actor Restaurante correspondiente.
 #[derive(Serialize, Deserialize)]
 pub struct RestaurarOInicializarEstado {
     pub restaurante: String,
@@ -144,9 +153,8 @@ impl Handler<RestaurarOInicializarEstado> for NodoBackup {
         }
 
         // Enviar el estado al restaurante
-
         let restaurar_estado_msg = RestaurarEstadoRestaurante {
-            pedidos: estado_restaurante.clone(), //.into_iter().map(|itm| Pedido::new(itm)).collect::<Vec<_>>()
+            pedidos: estado_restaurante.clone(),
         };
 
         self.manager
@@ -154,6 +162,10 @@ impl Handler<RestaurarOInicializarEstado> for NodoBackup {
     }
 }
 
+/// Solicita a NodoBackup que guarde un nuevo pedido para un restaurante.
+/// 
+/// El pedido se almacena en el backup y se replica a los demás nodos backup.
+/// Además, se reinicia el contador de actividad del restaurante.
 #[derive(Serialize, Deserialize)]
 pub struct Guardar {
     pub restaurante: String,
@@ -195,6 +207,11 @@ impl Handler<Guardar> for NodoBackup {
     }
 }
 
+/// Solicita a NodoBackup que elimine uno o todos los pedidos de un restaurante.
+/// 
+/// Si `comensal` es una cadena vacía, se eliminan todos los pedidos del restaurante.
+/// Si `comensal` tiene valor, se elimina solo el pedido correspondiente a ese comensal.
+/// La eliminación se replica a los demás nodos backup.
 #[derive(Serialize, Deserialize)]
 pub struct Eliminar {
     pub restaurante: String,
@@ -561,7 +578,7 @@ impl Handler<CleanDeadRestaurants> for NodoBackup {
                 .or_insert(0);
             *status += 1;
 
-            if *status > 4 {
+            if *status > ASSUME_DEAD {
                 restaurantes_caidos.push(restaurante.clone());
             }
         }
@@ -599,7 +616,7 @@ impl Handler<CleanDeadRestaurants> for NodoBackup {
         // Limpieza periodica
         Box::pin(
             async move {
-                tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+                tokio::time::sleep(std::time::Duration::from_millis(DELAY_BEFORE_CLEAN_RESTAURANTS)).await;
             }
             .into_actor(self)
             .map(|_, _, ctx| {
