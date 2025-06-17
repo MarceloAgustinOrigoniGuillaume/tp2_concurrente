@@ -17,6 +17,7 @@ use actix::AsyncContext;
 use actix::{Actor, Context, Handler, Message};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use rand::Rng;
 
 const _MESSAGE_TIMEOUT: u64 = 1000;
 
@@ -181,8 +182,9 @@ impl Restaurante {
         });
     }
 
-    pub fn pagado(&self, _pedido: PedidoTomado) -> bool {
-        true
+    pub fn pagado() -> bool {
+        let mut rng = rand::thread_rng();
+        rng.gen_bool(0.8)
     }
 
     pub fn stock_suficiente(&self) -> bool {
@@ -424,7 +426,7 @@ impl Message for RechazarPago {
 }
 impl Handler<RechazarPago> for Restaurante {
     type Result = ();
-    fn handle(&mut self, msg: RechazarPago, _ctx: &mut Context<Self>) {
+    fn handle(&mut self, msg: RechazarPago, ctx: &mut Context<Self>) {
         if let Some(pedido) = self.pedidos_en_proceso.remove(&msg.comensal) {
             println!(
                 "[Restaurante] El pago del comensal {} fue rechazado",
@@ -440,7 +442,8 @@ impl Handler<RechazarPago> for Restaurante {
             };
 
             self.sender_backups.do_send_any(mensaje);
-            self.actualizar_pedido(pedido, EstadoDelPedido::PagoRechazado)
+            self.actualizar_pedido(pedido, EstadoDelPedido::PagoRechazado);
+            ctx.address().try_send(ProcesarPedido {}).unwrap();
         } else {
             println!(
                 "[Restaurante] No se encontro el pedido para el comensal: {}",

@@ -8,6 +8,7 @@ use actix::AsyncContext;
 use actix::{Actor, Context, Handler, Message};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use rand::Rng;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum EstadoDelPago {
@@ -57,7 +58,8 @@ impl GatewayDePago {
     }
 
     pub fn pago_habilitado() -> bool {
-        true
+        let mut rng = rand::thread_rng();
+        rng.gen_bool(0.8)
     }
 
     pub fn manejar_solicitud(&mut self, solicitud: SolicitudDePago) {
