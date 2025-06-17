@@ -4,7 +4,6 @@ use pedidos_rust::testing::actor_builder::*;
 use pedidos_rust::testing::actor_messages::EventValidator;
 
 use pedidos_rust::testing::message_tracker::MessageTracker;
-use pedidos_rust::testing::message_validator::MessageValidator;
 use pedidos_rust::common::distributed_messages::*;
 
 
@@ -17,11 +16,8 @@ use pedidos_rust::actors::comensal::Comensal;
 use pedidos_rust::actors::registro_restaurantes::RegistroRestaurantes;
 use pedidos_rust::actors::nodo_backup::NodoBackup;
 use pedidos_rust::repartidor::coordinator::DeliveryCoordinator;
-use pedidos_rust::repartidor::delivery::DeliveryActor;
 
 use pedidos_rust::actors::restaurante::Restaurante;
-use pedidos_rust::actors::gateway_de_pago::GatewayDePago;
-use pedidos_rust::common::distributed_messages::*;
 
 
 #[actix_rt::test]
@@ -48,7 +44,7 @@ async fn test_simple_delivery_initialization_tracks_messages() {
                                                  &mut restaurant_builder).unwrap();
 
 
-    let mut restaurants = generate_n_restaurant_actors(1, 
+    let restaurants = generate_n_restaurant_actors(1, 
                                                  &mut restaurant_builder,
                                                  &mut gateway_builder,
                                                  &mut delivery_coordinator_builder,
@@ -57,7 +53,7 @@ async fn test_simple_delivery_initialization_tracks_messages() {
                                                  &mut comensal_builder).unwrap();
 
 
-    let gateways = generate_n_gateway_actors(1, &mut gateway_builder, &mut restaurant_builder,
+    let _gateways = generate_n_gateway_actors(1, &mut gateway_builder, &mut restaurant_builder,
                                                 &mut comensal_builder, &mut registro_restaurants_builder).unwrap();
 
     let registros_rest = generate_n_registro_restaurantes_actors(1,&mut registro_restaurants_builder, &mut comensal_builder).unwrap();

@@ -1,4 +1,3 @@
-use rand::Rng;
 use rand::prelude::SliceRandom;
 use rand::thread_rng;
 

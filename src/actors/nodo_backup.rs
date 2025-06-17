@@ -49,7 +49,7 @@ impl NodoBackup {
 impl Actor for NodoBackup {
     type Context = Context<Self>;
 
-    fn started(&mut self, ctx: &mut Self::Context) {
+    fn started(&mut self, _ctx: &mut Self::Context) {
         // Eleccion de lider
         println!("[NodoBackup] Iniciado, esperando heartbeat o elección de líder...");
     }

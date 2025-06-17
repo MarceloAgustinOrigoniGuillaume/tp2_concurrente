@@ -1,5 +1,4 @@
 use crate::testing::actor_messages::EventValidator;
-use std::time::Instant;
 
 #[derive(Debug)]
 pub struct MessageValidator {

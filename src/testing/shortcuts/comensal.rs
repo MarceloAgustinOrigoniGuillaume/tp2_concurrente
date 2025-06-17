@@ -1,7 +1,7 @@
 //use crate::testing::actor_messages::*;
 //use crate::common::signal_messages::*;
 
-use actix::prelude::{Actor, Addr, Handler};
+use actix::prelude::{Actor, Addr};
 
 use crate::wrappers::cluster_sender;
 use crate::wrappers::distributed_cluster_sender::DistributedClusterSender;
@@ -148,7 +148,7 @@ pub fn get_simple_registro_restaurantes_builder(
 
 
 pub fn recreate_registro_restaurantes(
-    index: usize,
+    _index: usize,
     actor: &mut NamedActor<RegistroRestaurantes>,
     builder: &mut ActorBuilder<RegistroRestaurantes>,
     builder_comensal: &mut ActorBuilder<Comensal>,
@@ -193,7 +193,7 @@ pub fn generate_registro_restaurantes_actors(
     let redirector_comensals = builder_comensal.clone_redirector();
 
     builder.gen_actors_str(
-        |index, name, endnotifier| {
+        |_index, name, endnotifier| {
             let sender_registros = DistributedClusterSender::new_mock(
                     &name,
                     redirector_registros.clone(),

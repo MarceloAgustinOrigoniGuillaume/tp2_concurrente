@@ -1,7 +1,7 @@
 //use crate::testing::actor_messages::*;
 //use crate::common::signal_messages::*;
 
-use actix::prelude::{Actor, Addr, Handler};
+use actix::prelude::{Actor, Addr};
 
 use crate::wrappers::cluster_sender;
 use crate::wrappers::distributed_cluster_sender::DistributedClusterSender;

@@ -1,12 +1,10 @@
 //use crate::testing::actor_messages::*;
 //use crate::common::signal_messages::*;
 
-use actix::prelude::{Actor, Addr, Handler};
+use actix::prelude::{Actor, Addr};
 
 use crate::wrappers::cluster_sender;
-use crate::wrappers::distributed_cluster_sender::DistributedClusterSender;
 
-use crate::configs::DistributedNodeSpec;
 use crate::deserial::resolver::*;
 //use crate::common::distributed_manager::DistributedManager;
 //use crate::common::distributed_messages::*;
@@ -17,8 +15,6 @@ use crate::testing::actor_builder::*;
 use crate::testing::message_tracker::MessageTracker;
 
 
-use crate::repartidor::messages::*;
-use crate::repartidor::sync_messages::*;
 
 use crate::actors::restaurante::*;
 use crate::actors::gateway_de_pago::*;
@@ -69,7 +65,7 @@ pub fn recreate_restaurant(
     let comensal_redirector = builder_comensals.clone_redirector();
 
     let name = actor.name.clone();
-    let pos: i32 = index.try_into().unwrap();
+    let _pos: i32 = index.try_into().unwrap();
 
     builder.recreate_actor(actor, |endnotifier| {
         let sender_gateway = cluster_sender::ClusterSender::new_mock(&name, gateway_redirector.clone(), None);
@@ -188,7 +184,7 @@ pub fn get_simple_gateway_builder(tracker: Addr<MessageTracker>) -> ActorBuilder
 ///
 
 pub fn recreate_gateway(
-                 index:usize,
+                 _index:usize,
                  actor: &mut NamedActor<GatewayDePago>,
                  builder: &mut ActorBuilder<GatewayDePago>,
                  builder_restaurantes: &mut ActorBuilder<Restaurante>, // Mejor q sea especifico a restaurantes? Y no mensajes comensal
@@ -226,7 +222,7 @@ pub fn generate_gateway_actors(
                  gateways: &Vec<String>,
                  builder: &mut ActorBuilder<GatewayDePago>,
                  builder_restaurantes: &mut ActorBuilder<Restaurante>, // Mejor q sea especifico a restaurantes? Y no mensajes comensal
-                 builder_comensals: &mut ActorBuilder<Comensal>,
+                 _builder_comensals: &mut ActorBuilder<Comensal>,
                  builder_registros_restaurantes: &mut ActorBuilder<RegistroRestaurantes>,
                  ) -> Result<Vec<NamedActor<GatewayDePago>>, bool>{
 
@@ -234,7 +230,7 @@ pub fn generate_gateway_actors(
     let restaurant_redirector = builder_restaurantes.clone_redirector();
     let registros_redirector = builder_registros_restaurantes.clone_redirector();
 
-    builder.gen_actors_str(|index, name, endnotifier| {
+    builder.gen_actors_str(|_index, name, endnotifier| {
         //let sender_gateway = cluster_sender::ClusterSender::new_mock(&name, gateway_redirector.clone(), Some(endnotifier));
         let sender_registros_restaurantes = cluster_sender::ClusterSender::new_mock(&name,registros_redirector.clone()
                                                                             , Some(endnotifier));

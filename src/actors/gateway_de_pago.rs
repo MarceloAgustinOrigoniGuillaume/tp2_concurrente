@@ -37,7 +37,7 @@ pub struct GatewayDePago {
     _address: String,
     cuentas: HashMap<SolicitudDePago, EstadoDelPago>,
     solicitudes_de_pago: Vec<SolicitudDePago>,
-    registros_restaurantes: ClusterSender,
+    _registros_restaurantes: ClusterSender,
     _sender_by_ip: ClusterSender,
 }
 
@@ -51,7 +51,7 @@ impl GatewayDePago {
             _address: address,
             cuentas: HashMap::new(),
             solicitudes_de_pago: Vec::new(),
-            registros_restaurantes,
+            _registros_restaurantes: registros_restaurantes,
             _sender_by_ip: sender_by_ip,
         }
     }

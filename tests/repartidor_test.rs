@@ -23,8 +23,6 @@ use pedidos_rust::repartidor::coordinator::{
 };
 use pedidos_rust::repartidor::delivery::DeliveryActor;
 
-use pedidos_rust::testing::message_validator::MessageValidator;
-
 use pedidos_rust::common::distributed_messages::*;
 use pedidos_rust::redirect::messages::*;
 use pedidos_rust::repartidor::messages::*;
@@ -228,7 +226,7 @@ async fn test_simple_coordinator_delivery_can_take_order_notify() {
     let mut coordinator_builder = get_simple_coordinator_builder(tracker.clone()); // Podria ser otro para separar mensajes.
     let mut comensal_builder = get_simple_comensal_builder(tracker.clone());
 
-    let mut deliveries =
+    let deliveries =
         generate_n_delivery_actors(1, &mut delivery_builder, &mut coordinator_builder).unwrap();
 
     let coordinators =

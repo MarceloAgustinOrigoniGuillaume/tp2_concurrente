@@ -4,18 +4,13 @@ use crate::configs::DistributedNodeSpec;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::redirect::messages::*;
-
 use crate::testing::actor_builder::{
-    DEF_REDIRECTOR, DelegateRedirectorType, EndNotifierType, SyncDelegateRedirectorType,
+    def_redirector, DelegateRedirectorType, EndNotifierType, SyncDelegateRedirectorType,
 };
-use crate::testing::actor_tracker_redirector::ActorTrackerRedirector;
 
 use crate::deserial::event::Event;
 use crate::deserial::message_sender::*;
 use crate::testing::redirect::direct_sender::DirectSender;
-
-use std::any::type_name;
 
 pub type ExternalSenderType = DirectSender;
 
@@ -28,18 +23,18 @@ pub struct DistributedClusterSender {
 
 impl DistributedClusterSender {
     // For compatability with real classes.
-    pub fn from_spec(cluster_addresses: Vec<DistributedNodeSpec>) -> Self {
+    pub fn from_spec(_cluster_addresses: Vec<DistributedNodeSpec>) -> Self {
         DistributedClusterSender {
-            internal_redirector: DEF_REDIRECTOR(),
-            external_redirector: DEF_REDIRECTOR(),
+            internal_redirector: def_redirector(),
+            external_redirector: def_redirector(),
             name: "".to_string(),
             endnotifier: None,
         }
     }
-    pub fn new(cluster_addresses: Vec<String>) -> Self {
+    pub fn new(_cluster_addresses: Vec<String>) -> Self {
         DistributedClusterSender {
-            internal_redirector: DEF_REDIRECTOR(),
-            external_redirector: DEF_REDIRECTOR(),
+            internal_redirector: def_redirector(),
+            external_redirector: def_redirector(),
             name: "".to_string(),
             endnotifier: None,
         }

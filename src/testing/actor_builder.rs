@@ -1,18 +1,10 @@
 use actix::dev::ToEnvelope;
-use actix::prelude::{Actor, Addr, Context, Handler};
+use actix::prelude::{Actor, Addr, Handler};
 
 use crate::deserial::resolver::*;
 
-use serde::Serialize;
-
-use crate::deserial::event::Event;
-use serde::de::DeserializeOwned;
-use std::any::type_name;
-
 use crate::testing::actor_tracker_redirector::ActorTrackerRedirector;
 use crate::testing::message_tracker::MessageTracker;
-use crate::testing::redirect::cluster_event_redirector::ClusterEventRedirector;
-use crate::testing::redirect::event_redirector::EventRedirector;
 use crate::testing::redirect::redirector_all::RedirectorAll;
 
 use crate::testing::redirect::simple_redirector::SimpleRedirector;
@@ -58,7 +50,7 @@ where
 pub type SyncDelegateRedirectorType<'a> = std::sync::RwLockReadGuard<'a, dyn RedirectorAll + Send>;
 pub type DelegateRedirectorType = Arc<RwLock<dyn RedirectorAll + Send>>;
 
-pub fn DEF_REDIRECTOR() -> DelegateRedirectorType {
+pub fn def_redirector() -> DelegateRedirectorType {
     Arc::new(RwLock::new(SimpleRedirector::new()))
 }
 
@@ -270,7 +262,7 @@ where
             actor.name
         );
 
-        actor.addr.send(StartActor { testing: true }).await;
+        let _ = actor.addr.send(StartActor { testing: true }).await;
     }
 
     pub async fn start_actors_sequentially<K>(actors: &Vec<NamedActor<K>>)
@@ -283,7 +275,7 @@ where
                 "Send Start message to actor '{}' and wait for it",
                 actor.name
             );
-            actor.addr.send(StartActor { testing: true }).await;
+            let _ = actor.addr.send(StartActor { testing: true }).await;
         }
     }
 
@@ -296,7 +288,7 @@ where
             "Send Start message to actor '{}' and wait for it",
             actor.name
         );
-        actor.addr.send(StartActor { testing: true }).await;
+        let _ = actor.addr.send(StartActor { testing: true }).await;
     }
 
     pub fn do_start_actor<K>(actor: &NamedActor<K>)
@@ -326,7 +318,7 @@ where
             "Send Stop message to actor '{}' And wait for it to be handled",
             actor.name
         );
-        actor.addr.send(StopActor {}).await;
+        let _ = actor.addr.send(StopActor {}).await;
 
         println!(
             "Await with timeout {}ms for {} graceful end notification",
