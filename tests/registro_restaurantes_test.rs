@@ -11,7 +11,7 @@ use pedidos_rust::testing::shortcuts::repartidor::*;
 use pedidos_rust::testing::shortcuts::restaurante::*;
 
 use pedidos_rust::actors::comensal::*;
-use pedidos_rust::actors::nodo_backup::{NodoBackup, DELAY_BEFORE_CLEAN_RESTAURANTS};
+use pedidos_rust::actors::nodo_backup::{DELAY_BEFORE_CLEAN_RESTAURANTS, NodoBackup};
 use pedidos_rust::actors::registro_restaurantes::RegistroRestaurantes;
 
 use pedidos_rust::actors::comensal::InformarRestaurantesCercanosA;
@@ -223,13 +223,15 @@ async fn test_4_ambos_registro_de_restaurantes_eliminan_un_restaurante_caido() {
 
     tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
     ActorBuilder::<Restaurante>::stop_actor(&mut restaurants[0], 100).await;
-    tokio::time::sleep(std::time::Duration::from_millis(DELAY_BEFORE_CLEAN_RESTAURANTS * 5)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(
+        DELAY_BEFORE_CLEAN_RESTAURANTS * 5,
+    ))
+    .await;
 
     let validator = restaurant_builder.get_messages().await;
 
     let target_for_registros_rest_0 = EventValidator::name_target(&registros_rest[0].name);
     let target_for_registros_rest_1 = EventValidator::name_target(&registros_rest[1].name);
-
 
     let registro_restaurantes_related_messages_0 = validator.with_filter_by(|entry| {
         entry.has_source_str(&registros_rest[0].name)

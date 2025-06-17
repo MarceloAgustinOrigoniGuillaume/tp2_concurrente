@@ -29,24 +29,25 @@ use pedidos_rust::repartidor::sync_messages::*;
 use pedidos_rust::actors::comensal::Notificar;
 use pedidos_rust::common::estado_del_pedido::EstadoDelPedido::*;
 
-fn is_election_message(entry: &EventValidator, name : &String, weight: usize) -> bool{
+fn is_election_message(entry: &EventValidator, name: &String, weight: usize) -> bool {
     if entry.has_type::<ElectionMessage>() {
         entry.type_is::<ElectionMessage>();
         if let Some(msg) = entry.deserial::<ElectionMessage>() {
-            assert_eq!(
-                msg.address, *name,
-                "address/name is not right"
-            );
+            assert_eq!(msg.address, *name, "address/name is not right");
             assert_eq!(msg.number, weight, "weight is not right");
-        }    
+        }
 
         return true;
     }
     return false;
 }
 
-fn verify_ack_messages(first_ack: &EventValidator, second_ack: &EventValidator,
-    target_first:usize, target_second:usize){
+fn verify_ack_messages(
+    first_ack: &EventValidator,
+    second_ack: &EventValidator,
+    target_first: usize,
+    target_second: usize,
+) {
     first_ack.type_is::<AckMessage>();
     second_ack.type_is::<AckMessage>();
 
@@ -61,9 +62,7 @@ fn verify_ack_messages(first_ack: &EventValidator, second_ack: &EventValidator,
                 && second_ack.has_target_str(&target_first_node)),
         "First ack and Second ack did not give an ack to both first node and second node."
     );
-
 }
-
 
 #[actix_rt::test]
 async fn test_simple_delivery_initialization_tracks_messages() {
@@ -641,9 +640,15 @@ async fn test_simple_leader_election() {
     messages.push(third_coord_msgs.get_ref(2));
     messages.push(third_coord_msgs.get_ref(3));
 
-    let acks = messages.iter().filter(|itm| !is_election_message(itm, &coordinators[2].name, 2)).collect::<Vec<_>>();
+    let acks = messages
+        .iter()
+        .filter(|itm| !is_election_message(itm, &coordinators[2].name, 2))
+        .collect::<Vec<_>>();
 
-    assert!(acks.len() == 2, "There should be an election message on the third coordinator first three messages");
+    assert!(
+        acks.len() == 2,
+        "There should be an election message on the third coordinator first three messages"
+    );
 
     verify_ack_messages(acks[0], acks[1], 0, 1);
 
@@ -751,7 +756,6 @@ async fn test_simple_leader_re_election_after_leader_died() {
     let election_message = second_coord_msgs.get_ref(0);
     let first_ack = second_coord_msgs.get_ref(1);
 
-
     if election_message.has_type::<ElectionMessage>() {
         // First message from coord was election
         election_message.type_is::<ElectionMessage>();
@@ -771,7 +775,6 @@ async fn test_simple_leader_re_election_after_leader_died() {
             "First ack and Second ack did not give an ack to both first node and second node."
         );
     } else {
-
         // First message from coord was election
         first_ack.type_is::<ElectionMessage>();
         if let Some(msg) = first_ack.deserial::<ElectionMessage>() {
@@ -790,8 +793,6 @@ async fn test_simple_leader_re_election_after_leader_died() {
             "First ack and Second ack did not give an ack to both first node and second node."
         );
     }
-
-
 
     second_coord_msgs.assert(2, |entry| {
         entry.type_is::<NewLeaderMessage>();

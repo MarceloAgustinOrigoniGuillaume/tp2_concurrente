@@ -13,10 +13,12 @@ use pedidos_rust::testing::shortcuts::restaurante::*;
 use pedidos_rust::actors::comensal::*;
 use pedidos_rust::actors::nodo_backup::NodoBackup;
 use pedidos_rust::actors::registro_restaurantes::RegistroRestaurantes;
-use pedidos_rust::repartidor::coordinator::{DeliveryCoordinator, DELAY_CLEAN_DELIVERIES, TIMEOUT_REGISTER, TIMEOUT_ELECTION};
+use pedidos_rust::repartidor::coordinator::{
+    DELAY_CLEAN_DELIVERIES, DeliveryCoordinator, TIMEOUT_ELECTION, TIMEOUT_REGISTER,
+};
 
 use pedidos_rust::actors::restaurante::Restaurante;
-use pedidos_rust::repartidor::delivery::{DeliveryActor, DELAY_NOTIF,INIT_TIMEOUT};
+use pedidos_rust::repartidor::delivery::{DELAY_NOTIF, DeliveryActor, INIT_TIMEOUT};
 
 use pedidos_rust::common::estado_del_pedido::EstadoDelPedido::*;
 
@@ -24,11 +26,10 @@ use pedidos_rust::actors::registro_restaurantes::RestaurantesCercanosA;
 use pedidos_rust::actors::restaurante::NuevoPedido;
 use pedidos_rust::actors::restaurante::PedidosDisponibles;
 
-const TIME_RESTAURANT_PREP:u64 = 1000;
-const DELIVERY_TIME:u64 = 5*DELAY_NOTIF + INIT_TIMEOUT;
-const CLEAN_DEAD_DELIVERY_TIME : u64 = DELAY_CLEAN_DELIVERIES * 5; // 4 for assume dead
-const DELIVERY_COORD_INIT_TIME:u64 = TIMEOUT_REGISTER + TIMEOUT_ELECTION;
-
+const TIME_RESTAURANT_PREP: u64 = 1000;
+const DELIVERY_TIME: u64 = 5 * DELAY_NOTIF + INIT_TIMEOUT;
+const CLEAN_DEAD_DELIVERY_TIME: u64 = DELAY_CLEAN_DELIVERIES * 5; // 4 for assume dead
+const DELIVERY_COORD_INIT_TIME: u64 = TIMEOUT_REGISTER + TIMEOUT_ELECTION;
 
 #[actix_rt::test]
 async fn test_simple_standard_case() {
@@ -317,7 +318,7 @@ async fn test_simple_delivery_crash_in_the_middle() {
 
     ActorBuilder::<DeliveryActor>::start_actors_sequentially(&deliveries).await;
 
-    tokio::time::sleep(std::time::Duration::from_millis(DELIVERY_TIME/2)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(DELIVERY_TIME / 2)).await;
 
     ActorBuilder::<DeliveryActor>::stop_actor(&mut deliveries[0], 100).await;
 

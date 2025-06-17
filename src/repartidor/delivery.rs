@@ -17,7 +17,6 @@ pub const DELAY_NOTIF: u64 = 100;
 #[cfg(feature = "test-utils")]
 pub const INIT_TIMEOUT: u64 = 100;
 
-
 pub struct DeliveryActor {
     address: String,
     location: Location,

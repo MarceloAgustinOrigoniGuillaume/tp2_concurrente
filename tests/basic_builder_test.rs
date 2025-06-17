@@ -11,7 +11,7 @@ use pedidos_rust::testing::message_tracker::MessageTracker;
 use pedidos_rust::testing::shortcuts::repartidor::*;
 //use pedidos_rust::testing::message_validator::MessageValidator;
 
-use pedidos_rust::repartidor::delivery::{DeliveryActor};
+use pedidos_rust::repartidor::delivery::DeliveryActor;
 use pedidos_rust::repartidor::messages::*;
 
 #[actix_rt::test]

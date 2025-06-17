@@ -69,7 +69,6 @@ impl PedidoTomado {
 /// de cada uno, coordina con otros actores del sistema para guardar el estado de
 /// cada pedido, solicitar pagos, etc
 ///
-
 pub struct Restaurante {
     /// Dirección del restaurante
     address: String,
@@ -231,7 +230,7 @@ impl Restaurante {
 
     pub fn stock_suficiente(&self) -> bool {
         let mut rng = rand::thread_rng();
-        rng.gen_bool(self.probabilidad_exito_stock.into())
+        rng.gen_bool(self.probabilidad_exito_stock)
     }
 
     pub fn manejar_pedido_pagando(&mut self, pedido: PedidoTomado) {

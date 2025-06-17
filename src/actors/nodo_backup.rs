@@ -16,13 +16,11 @@ use crate::common::signal_messages::*;
 
 use std::collections::HashMap;
 
-
 pub const TIMEOUT_BEFORE_STARTING_ELECTION: u64 = 600;
 
 pub const TIMEOUT_BEFORE_STARTING_ELECTION_TESTING: u64 = 100;
 
 pub const ASSUME_DEAD: i32 = 4;
-
 
 #[cfg(not(feature = "test-utils"))]
 pub const DELAY_FOR_LEADER_HEARTBEAT: u64 = 1000;
@@ -463,7 +461,7 @@ impl Handler<RecibirEstadoBackup> for NodoBackup {
 impl Handler<ElectionMessage> for NodoBackup {
     type Result = ();
     fn handle(&mut self, msg: ElectionMessage, _ctx: &mut Context<Self>) {
-        println!("[NodoBackup] RECIBIENDO ELECCION");        
+        println!("[NodoBackup] RECIBIENDO ELECCION");
         self.manager.handle_election(&msg);
     }
 }
@@ -471,7 +469,6 @@ impl Handler<ElectionMessage> for NodoBackup {
 impl Handler<AckMessage> for NodoBackup {
     type Result = ();
     fn handle(&mut self, msg: AckMessage, _ctx: &mut Context<Self>) {
-
         self.manager.handle_ack(&msg);
     }
 }
@@ -509,7 +506,10 @@ impl Handler<RestartLeaderElectionBackup> for NodoBackup {
         println!("[NodoBackup] MANDANDO ELECCION");
         self.manager.send_election();
         let fut = async move {
-            tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_BEFORE_STARTING_ELECTION_TESTING)).await;
+            tokio::time::sleep(std::time::Duration::from_millis(
+                TIMEOUT_BEFORE_STARTING_ELECTION_TESTING,
+            ))
+            .await;
         };
         Box::pin(fut.into_actor(self).map(|_, actor, _ctx| {
             let ack = actor.manager.received_ack();
@@ -532,7 +532,8 @@ impl Handler<NotifyAliveBackup> for NodoBackup {
         self.manager.send_heartbeat();
         Box::pin(
             async move {
-                tokio::time::sleep(std::time::Duration::from_millis(DELAY_FOR_LEADER_HEARTBEAT)).await;
+                tokio::time::sleep(std::time::Duration::from_millis(DELAY_FOR_LEADER_HEARTBEAT))
+                    .await;
             }
             .into_actor(self)
             .map(|_, _actor, ctx| {
@@ -551,7 +552,10 @@ impl Handler<VerifyLeaderIsAliveBackup> for NodoBackup {
     ) -> Self::Result {
         Box::pin(
             async move {
-                tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_FOR_LEADER_HEARTBEAT)).await;
+                tokio::time::sleep(std::time::Duration::from_millis(
+                    TIMEOUT_FOR_LEADER_HEARTBEAT,
+                ))
+                .await;
             }
             .into_actor(self)
             .map(|_, actor, ctx| {

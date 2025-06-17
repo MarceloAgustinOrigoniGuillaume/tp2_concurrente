@@ -6,30 +6,31 @@ use pedidos_rust::testing::shortcuts::backup::*;
 use pedidos_rust::testing::shortcuts::comensal::*;
 use pedidos_rust::testing::shortcuts::restaurante::*;
 
-use pedidos_rust::common::distributed_messages::*;
 use pedidos_rust::actors::nodo_backup::*;
 use pedidos_rust::actors::nodo_backup::{NodoBackup, TIMEOUT_FOR_LEADER_HEARTBEAT};
+use pedidos_rust::common::distributed_messages::*;
 use pedidos_rust::redirect::messages::UnicastMessage;
 use pedidos_rust::testing::actor_messages::EventValidator;
 
-fn is_election_message(entry: &EventValidator, name : &String, weight: usize) -> bool{
+fn is_election_message(entry: &EventValidator, name: &String, weight: usize) -> bool {
     if entry.has_type::<ElectionMessage>() {
         entry.type_is::<ElectionMessage>();
         if let Some(msg) = entry.deserial::<ElectionMessage>() {
-            assert_eq!(
-                msg.address, *name,
-                "address/name is not right"
-            );
+            assert_eq!(msg.address, *name, "address/name is not right");
             assert_eq!(msg.number, weight, "weight is not right");
-        }    
+        }
 
         return true;
     }
     return false;
 }
 
-fn verify_ack_messages(first_ack: &EventValidator, second_ack: &EventValidator,
-    target_first:usize, target_second:usize){
+fn verify_ack_messages(
+    first_ack: &EventValidator,
+    second_ack: &EventValidator,
+    target_first: usize,
+    target_second: usize,
+) {
     first_ack.type_is::<AckMessage>();
     second_ack.type_is::<AckMessage>();
 
@@ -44,9 +45,7 @@ fn verify_ack_messages(first_ack: &EventValidator, second_ack: &EventValidator,
                 && second_ack.has_target_str(&target_first_node)),
         "First ack and Second ack did not give an ack to both first node and second node."
     );
-
 }
-
 
 #[actix_rt::test]
 async fn eleccion_de_lider() {
@@ -68,7 +67,7 @@ async fn eleccion_de_lider() {
 
     ActorBuilder::<NodoBackup>::do_start_actor(&backups[0]);
     ActorBuilder::<NodoBackup>::do_start_actor(&backups[1]);
-    
+
     ActorBuilder::<NodoBackup>::start_actor(&backups[2]).await;
 
     tokio::time::sleep(std::time::Duration::from_millis(600)).await;
@@ -84,11 +83,10 @@ async fn eleccion_de_lider() {
     let mut third_backup_msgs = validator.with_filter_src(&backups[2].name);
 
     let mut hearbeats_count = third_backup_msgs.len();
-    third_backup_msgs = third_backup_msgs.with_filter_by(|entry| !entry.has_type::<LeaderHearbeat>());
+    third_backup_msgs =
+        third_backup_msgs.with_filter_by(|entry| !entry.has_type::<LeaderHearbeat>());
 
-    hearbeats_count = hearbeats_count -third_backup_msgs.len();
-
-
+    hearbeats_count = hearbeats_count - third_backup_msgs.len();
 
     println!("------------- FIRST BACKUP");
     first_backup_msgs.show();
@@ -118,23 +116,20 @@ async fn eleccion_de_lider() {
     );
 
     assert_eq!(
-        third_backup_msgs.len(), 5,
+        third_backup_msgs.len(),
+        5,
         "First Backup lesser weight should have sent 6 messages, [RegisterNode, StartElection, 2 ACKS, NewLeader]"
     );
 
-    assert!(hearbeats_count> 0 , "Leader sent a heartbeat");
+    assert!(hearbeats_count > 0, "Leader sent a heartbeat");
 
     third_backup_msgs.assert(0, |entry| {
         // First message from delivery
         entry.type_is::<RegistrarNodoBackup>();
         if let Some(msg) = entry.deserial::<RegistrarNodoBackup>() {
-            assert_eq!(
-                msg.address, backups[2].name,
-                "address/name is not right"
-            );
+            assert_eq!(msg.address, backups[2].name, "address/name is not right");
         }
     });
-
 
     let mut messages = Vec::new();
 
@@ -142,19 +137,22 @@ async fn eleccion_de_lider() {
     messages.push(third_backup_msgs.get_ref(2));
     messages.push(third_backup_msgs.get_ref(3));
 
-    let acks = messages.iter().filter(|itm| !is_election_message(itm, &backups[2].name, 2)).collect::<Vec<_>>();
+    let acks = messages
+        .iter()
+        .filter(|itm| !is_election_message(itm, &backups[2].name, 2))
+        .collect::<Vec<_>>();
 
-    assert!(acks.len() == 2, "There should be an election message on the third backup first three messages");
+    assert!(
+        acks.len() == 2,
+        "There should be an election message on the third backup first three messages"
+    );
 
     verify_ack_messages(acks[0], acks[1], 0, 1);
 
     third_backup_msgs.assert(4, |entry| {
         entry.type_is::<NewLeaderMessage>();
         if let Some(msg) = entry.deserial::<NewLeaderMessage>() {
-            assert_eq!(
-                msg.address, backups[2].name,
-                "address/name is not right"
-            );
+            assert_eq!(msg.address, backups[2].name, "address/name is not right");
         }
     });
 }
@@ -180,7 +178,7 @@ async fn re_eleccion_luego_de_que_se_cae_el_nodo_lider() {
     ActorBuilder::<NodoBackup>::do_start_actor(&backups[1]);
     ActorBuilder::<NodoBackup>::do_start_actor(&backups[0]);
     ActorBuilder::<NodoBackup>::start_actor(&backups[2]).await;
-    
+
     tokio::time::sleep(std::time::Duration::from_millis(600)).await;
 
     let _ = backup_builder.get_messages().await;
@@ -188,14 +186,18 @@ async fn re_eleccion_luego_de_que_se_cae_el_nodo_lider() {
     // Kill the actual leader.
     ActorBuilder::<NodoBackup>::stop_actor(&mut backups[2], 100).await;
 
-    tokio::time::sleep(std::time::Duration::from_millis(TIMEOUT_FOR_LEADER_HEARTBEAT* 6)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(
+        TIMEOUT_FOR_LEADER_HEARTBEAT * 6,
+    ))
+    .await;
 
     let validator = backup_builder.get_messages().await;
 
     let first_backup_msgs = validator.with_filter_src(&backups[0].name);
     let second_backup_msgs = validator.with_filter_src(&backups[1].name);
     let mut third_backup_msgs = validator.with_filter_src(&backups[2].name);
-    third_backup_msgs = third_backup_msgs.with_filter_by(|entry| !entry.has_type::<LeaderHearbeat>());
+    third_backup_msgs =
+        third_backup_msgs.with_filter_by(|entry| !entry.has_type::<LeaderHearbeat>());
 
     println!("------------- FIRST BACKUP");
     first_backup_msgs.show();
@@ -236,10 +238,7 @@ async fn re_eleccion_luego_de_que_se_cae_el_nodo_lider() {
     if election_message.has_type::<ElectionMessage>() {
         election_message.type_is::<ElectionMessage>();
         if let Some(msg) = election_message.deserial::<ElectionMessage>() {
-            assert_eq!(
-                msg.address, backups[1].name,
-                "address/name is not right"
-            );
+            assert_eq!(msg.address, backups[1].name, "address/name is not right");
             assert_eq!(msg.number, 1, "weight is not right");
         }
 
@@ -253,10 +252,7 @@ async fn re_eleccion_luego_de_que_se_cae_el_nodo_lider() {
     } else {
         first_ack.type_is::<ElectionMessage>();
         if let Some(msg) = first_ack.deserial::<ElectionMessage>() {
-            assert_eq!(
-                msg.address, backups[1].name,
-                "address/name is not right"
-            );
+            assert_eq!(msg.address, backups[1].name, "address/name is not right");
             assert_eq!(msg.number, 1, "weight is not right");
         }
 
@@ -267,28 +263,19 @@ async fn re_eleccion_luego_de_que_se_cae_el_nodo_lider() {
             election_message.has_target_str(&target_first_node),
             "First ack and Second ack did not give an ack to both first node and second node."
         );
-
     }
-
-
 
     second_backup_msgs.assert(2, |entry| {
         entry.type_is::<NewLeaderMessage>();
         if let Some(msg) = entry.deserial::<NewLeaderMessage>() {
-            assert_eq!(
-                msg.address, backups[1].name,
-                "address/name is not right"
-            );
+            assert_eq!(msg.address, backups[1].name, "address/name is not right");
         }
     });
 
     second_backup_msgs.assert(3, |entry| {
         entry.type_is::<LeaderHearbeat>();
         if let Some(msg) = entry.deserial::<LeaderHearbeat>() {
-            assert_eq!(
-                msg.address, backups[1].name,
-                "address/name is not right"
-            );
+            assert_eq!(msg.address, backups[1].name, "address/name is not right");
         }
     });
 }
