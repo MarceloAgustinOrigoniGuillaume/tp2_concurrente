@@ -36,7 +36,7 @@ const TIMEOUT_REGISTER: u64 = 2 * TIMEOUT_MESSAGE;
 
 pub const TIMEOUT_MESSAGE_TESTING: u64 = 100;
 
-const MAX_MISSED_HEARTBEAT: usize = 4;
+pub const MAX_MISSED_HEARTBEAT: usize = 2;
 
 type TypeID = u64;
 
