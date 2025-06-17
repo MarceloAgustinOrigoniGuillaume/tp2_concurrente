@@ -11,13 +11,20 @@ use pedidos_rust::testing::shortcuts::comensal::*;
 use pedidos_rust::testing::shortcuts::repartidor::*;
 use pedidos_rust::testing::shortcuts::restaurante::*;
 
-use pedidos_rust::actors::comensal::Comensal;
+use pedidos_rust::actors::comensal::*;
 use pedidos_rust::actors::nodo_backup::NodoBackup;
 use pedidos_rust::actors::registro_restaurantes::RegistroRestaurantes;
 use pedidos_rust::repartidor::coordinator::DeliveryCoordinator;
 
 use pedidos_rust::actors::restaurante::Restaurante;
 use pedidos_rust::repartidor::delivery::DeliveryActor;
+
+use pedidos_rust::common::estado_del_pedido::EstadoDelPedido::*;
+use pedidos_rust::common::estado_del_pedido::*;
+
+use pedidos_rust::actors::restaurante::NuevoPedido;
+use pedidos_rust::actors::restaurante::PedidosDisponibles;
+use pedidos_rust::actors::registro_restaurantes::RestaurantesCercanosA;
 
 #[actix_rt::test]
 async fn test_simple_standard_case() {
@@ -108,29 +115,105 @@ async fn test_simple_standard_case() {
 
     let validator = restaurant_builder.get_messages().await;
 
-    let filtered = validator.with_filter_by(|entry| {
-        return !entry.has_type::<LeaderHearbeat>()
-            && !entry.has_type::<NewLeaderMessage>()
-            && !entry.has_type::<ElectionMessage>();
-    });
-
     let target_for_comensal = EventValidator::name_target(&comensals[0].name);
 
-    let comensal_related_messages = filtered.with_filter_by(|entry| {
+    let comensal_related_messages = validator.with_filter_by(|entry| {
         return entry.has_source_str(&comensals[0].name)
             || entry.has_target_str(&target_for_comensal);
     });
 
-    println!("Comensal");
-
-    //let restaurant_validator = filtered.with_filter_src(&restaurants[0].name);
-
-    filtered.show();
     comensal_related_messages.show();
 
-    //restaurant_validator.show();
-    //assert!(false);
-    //ActorBuilder::<DeliveryCoordinator>::start_actors_sequentially(&backups).await;
+    comensal_related_messages.assert(0, |entry| {
+        entry.type_is::<RestaurantesCercanosA>();
+    });
+
+    comensal_related_messages.assert(1, |entry| {
+        entry.type_is::<InformarRestaurantesCercanosA>();
+    });
+
+    comensal_related_messages.assert(2, |entry| {
+        entry.type_is::<PedidosDisponibles>();
+    });
+
+    comensal_related_messages.assert(3, |entry| {
+        entry.type_is::<InformarPedidosDisponibles>();
+    });
+
+    comensal_related_messages.assert(4, |entry| {
+        entry.type_is::<NuevoPedido>();
+    });
+
+    comensal_related_messages.assert(5, |entry| {
+        entry.type_is::<Notificar>();
+        if let Some(msg) = entry.deserial::<Notificar>() {
+            assert_eq!(
+                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Tomado),
+                "New State of order is not right! should be Tomado"
+            );
+        }
+    });
+
+    comensal_related_messages.assert(6, |entry| {
+        entry.type_is::<Notificar>();
+        if let Some(msg) = entry.deserial::<Notificar>() {
+            assert_eq!(
+                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Pagando),
+                "New State of order is not right! should be Pagando"
+            );
+        }
+    });
+
+    comensal_related_messages.assert(7, |entry| {
+        entry.type_is::<Notificar>();
+        if let Some(msg) = entry.deserial::<Notificar>() {
+            assert_eq!(
+                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",PagoAceptado),
+                "New State of order is not right! should be PagoAceptado"
+            );
+        }
+    });
+
+    comensal_related_messages.assert(8, |entry| {
+        entry.type_is::<Notificar>();
+        if let Some(msg) = entry.deserial::<Notificar>() {
+            assert_eq!(
+                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",EnPreparacion),
+                "New State of order is not right! should be EnPreparacion"
+            );
+        }
+    });
+
+    comensal_related_messages.assert(9, |entry| {
+        entry.type_is::<Notificar>();
+        if let Some(msg) = entry.deserial::<Notificar>() {
+            assert_eq!(
+                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Listo),
+                "New State of order is not right! should be Listo"
+            );
+        }
+    });
+
+    comensal_related_messages.assert(10, |entry| {
+        entry.type_is::<Notificar>();
+        if let Some(msg) = entry.deserial::<Notificar>() {
+            assert_eq!(
+                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",EnCamino),
+                "New State of order is not right! should be EnCamino"
+            );
+        }
+    });
+
+    comensal_related_messages.assert(11, |entry| {
+        entry.type_is::<Notificar>();
+        if let Some(msg) = entry.deserial::<Notificar>() {
+            assert_eq!(
+                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Entregado),
+                "New State of order is not right! should be Entregado"
+            );
+        }
+    });
+
 }
 
 #[actix_rt::test]
@@ -226,28 +309,106 @@ async fn test_simple_delivery_crash_in_the_middle() {
 
     let validator = restaurant_builder.get_messages().await;
 
-    let filtered = validator.with_filter_by(|entry| {
-        return !entry.has_type::<LeaderHearbeat>()
-            && !entry.has_type::<NewLeaderMessage>()
-            && !entry.has_type::<ElectionMessage>();
-    });
-
     let target_for_comensal = EventValidator::name_target(&comensals[0].name);
 
-    let comensal_related_messages = filtered.with_filter_by(|entry| {
+    let comensal_related_messages = validator.with_filter_by(|entry| {
         return entry.has_source_str(&comensals[0].name)
             || entry.has_target_str(&target_for_comensal);
     });
 
-    println!("Comensal");
-
     //let restaurant_validator = filtered.with_filter_src(&restaurants[0].name);
 
-    filtered.show();
+    //filtered.show();
     comensal_related_messages.show();
 
-    assert!(false);
-    //restaurant_validator.show();
-    //assert!(false);
-    //ActorBuilder::<DeliveryCoordinator>::start_actors_sequentially(&backups).await;
+
+    comensal_related_messages.assert(0, |entry| {
+        entry.type_is::<RestaurantesCercanosA>();
+    });
+
+    comensal_related_messages.assert(1, |entry| {
+        entry.type_is::<InformarRestaurantesCercanosA>();
+    });
+
+    comensal_related_messages.assert(2, |entry| {
+        entry.type_is::<PedidosDisponibles>();
+    });
+
+    comensal_related_messages.assert(3, |entry| {
+        entry.type_is::<InformarPedidosDisponibles>();
+    });
+
+    comensal_related_messages.assert(4, |entry| {
+        entry.type_is::<NuevoPedido>();
+    });
+
+    comensal_related_messages.assert(5, |entry| {
+        entry.type_is::<Notificar>();
+        if let Some(msg) = entry.deserial::<Notificar>() {
+            assert_eq!(
+                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Tomado),
+                "New State of order is not right! should be Tomado"
+            );
+        }
+    });
+
+    comensal_related_messages.assert(6, |entry| {
+        entry.type_is::<Notificar>();
+        if let Some(msg) = entry.deserial::<Notificar>() {
+            assert_eq!(
+                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Pagando),
+                "New State of order is not right! should be Pagando"
+            );
+        }
+    });
+
+    comensal_related_messages.assert(7, |entry| {
+        entry.type_is::<Notificar>();
+        if let Some(msg) = entry.deserial::<Notificar>() {
+            assert_eq!(
+                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",PagoAceptado),
+                "New State of order is not right! should be PagoAceptado"
+            );
+        }
+    });
+
+    comensal_related_messages.assert(8, |entry| {
+        entry.type_is::<Notificar>();
+        if let Some(msg) = entry.deserial::<Notificar>() {
+            assert_eq!(
+                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",EnPreparacion),
+                "New State of order is not right! should be EnPreparacion"
+            );
+        }
+    });
+
+    comensal_related_messages.assert(9, |entry| {
+        entry.type_is::<Notificar>();
+        if let Some(msg) = entry.deserial::<Notificar>() {
+            assert_eq!(
+                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Listo),
+                "New State of order is not right! should be Listo"
+            );
+        }
+    });
+
+    comensal_related_messages.assert(10, |entry| {
+        entry.type_is::<Notificar>();
+        if let Some(msg) = entry.deserial::<Notificar>() {
+            assert_eq!(
+                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",EnCamino),
+                "New State of order is not right! should be EnCamino"
+            );
+        }
+    });
+
+    comensal_related_messages.assert(11, |entry| {
+        entry.type_is::<Notificar>();
+        if let Some(msg) = entry.deserial::<Notificar>() {
+            assert_eq!(
+                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Cancelado),
+                "New State of order is not right! should be Cancelado"
+            );
+        }
+    });
 }
