@@ -12,7 +12,7 @@ impl ClusterNode {
     pub fn new(item: &String) -> Self {
         ClusterNode {
             reachable: true,
-            addr: item.clone(),
+            addr: item.to_string(),
         }
     }
 }
@@ -33,7 +33,7 @@ impl ClusterLoadBalancer {
         }
     }
 
-    pub fn from_str(cluster_addresses: Vec<String>) -> Self {
+    pub fn from_string(cluster_addresses: Vec<String>) -> Self {
         ClusterLoadBalancer {
             cluster_nodes: cluster_addresses
                 .iter()

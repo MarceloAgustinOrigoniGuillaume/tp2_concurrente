@@ -76,24 +76,25 @@ pub fn get_register_restaurants_nodes(file: String) -> Result<Vec<DistributedNod
     })
 }
 
+
+pub struct AllNodesSpec{
+    pub backups: Vec<DistributedNodeSpec>,
+    pub restaurantes: Vec<DistributedNodeSpec>,
+    pub deliveries: Vec<DistributedNodeSpec>,
+    pub gateway_pago: Vec<DistributedNodeSpec>,    
+}
+
+//#[allow(clippy::type_complexity)]
 pub fn get_all_nodes(
     file: String,
-) -> Result<
-    (
-        Vec<DistributedNodeSpec>,
-        Vec<DistributedNodeSpec>,
-        Vec<DistributedNodeSpec>,
-        Vec<DistributedNodeSpec>,
-    ),
-    String,
-> {
+) -> Result<AllNodesSpec,String> {
     get_configs(file, |config| {
-        let backups = parse_delivery_coordinators(config.get(KEY_BACKUPS_COORDINATORS))?;
-        let restaurantes = parse_delivery_coordinators(config.get(KEY_REG_RESTUARANTES))?;
-        let deliveries = parse_delivery_coordinators(config.get(KEY_DELIVERY_COORDINATORS))?;
-        let gateway_pago = parse_delivery_coordinators(config.get(KEY_GATEWAY_PAGO))?;
-
-        Ok((backups, restaurantes, deliveries, gateway_pago))
+        Ok(AllNodesSpec{
+            backups: parse_delivery_coordinators(config.get(KEY_BACKUPS_COORDINATORS))?,
+            restaurantes: parse_delivery_coordinators(config.get(KEY_REG_RESTUARANTES))?,
+            deliveries: parse_delivery_coordinators(config.get(KEY_DELIVERY_COORDINATORS))?,
+            gateway_pago: parse_delivery_coordinators(config.get(KEY_GATEWAY_PAGO))?,
+        })
     })
 }
 

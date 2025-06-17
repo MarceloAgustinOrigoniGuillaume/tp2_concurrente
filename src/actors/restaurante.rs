@@ -57,6 +57,7 @@ pub struct Restaurante {
     gateway: ClusterSender,
 }
 impl Restaurante {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         address: String,
         ubicacion: (i32, i32),

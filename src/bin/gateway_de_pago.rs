@@ -48,7 +48,7 @@ async fn main() {
 
     match get_all_nodes(DEF_CONFIG_FILE.to_string()) {
         Ok(res) => {
-            start_listeners(address, res.1).await;
+            start_listeners(address, res.restaurantes).await;
         }
         Err(err) => {
             eprintln!("Error loading configs {}", err);

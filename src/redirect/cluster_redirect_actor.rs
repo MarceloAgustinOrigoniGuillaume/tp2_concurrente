@@ -13,7 +13,7 @@ impl PeerNode {
     pub fn new(item: &String) -> Self {
         PeerNode {
             reachable: true,
-            addr: item.clone(),
+            addr: item.to_string(),
         }
     }
 }

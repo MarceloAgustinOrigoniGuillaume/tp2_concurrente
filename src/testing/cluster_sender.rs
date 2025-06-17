@@ -12,11 +12,6 @@ use crate::deserial::message_sender::*;
 
 use crate::testing::actor_builder::{def_redirector, DelegateRedirectorType, EndNotifierType};
 
-use serde_json;
-fn to_json_string<T: Serialize>(val: &T) -> serde_json::Result<String> {
-    serde_json::to_string(val)
-}
-
 pub type ExternalSenderType = DirectSender;
 
 pub struct ClusterSender {

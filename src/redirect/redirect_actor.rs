@@ -17,7 +17,7 @@ impl RedirectActor {
 
     pub fn new_string(target: &String) -> Self {
         RedirectActor {
-            target_addr: target.clone(),
+            target_addr: target.to_string(),
         }
     }
     pub fn new(target: &str) -> Self {

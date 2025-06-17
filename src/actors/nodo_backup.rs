@@ -328,6 +328,12 @@ impl Handler<InicializarRestauranteBackup> for NodoBackup {
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct RestartLeaderElectionBackup;
+impl Default for RestartLeaderElectionBackup {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl RestartLeaderElectionBackup {
     pub fn new() -> Self {
         Self {}
@@ -337,6 +343,12 @@ impl RestartLeaderElectionBackup {
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct NotifyAliveBackup;
+impl Default for NotifyAliveBackup {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl NotifyAliveBackup {
     pub fn new() -> Self {
         Self {}
@@ -346,6 +358,12 @@ impl NotifyAliveBackup {
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct VerifyLeaderIsAliveBackup;
+impl Default for VerifyLeaderIsAliveBackup {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl VerifyLeaderIsAliveBackup {
     pub fn new() -> Self {
         Self {}
@@ -518,6 +536,12 @@ impl Handler<VerifyLeaderIsAliveBackup> for NodoBackup {
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct CleanDeadRestaurants;
+impl Default for CleanDeadRestaurants {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl CleanDeadRestaurants {
     pub fn new() -> Self {
         CleanDeadRestaurants {}

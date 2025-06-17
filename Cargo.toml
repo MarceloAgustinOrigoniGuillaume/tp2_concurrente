@@ -6,6 +6,7 @@ edition = "2024"
 [features]
 test-utils = []
 verbose = []
+test-verbose = []
 
 [dependencies]
 async-trait = "0.1"
