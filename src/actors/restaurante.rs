@@ -28,8 +28,14 @@ use tokio::time::sleep;
 #[cfg(not(feature = "test-utils"))]
 pub const DELAY_ATENDIENDO_PEDIDO: u64 = 2;
 
+#[cfg(feature = "test-utils")]
+pub const DELAY_ATENDIENDO_PEDIDO: u64 = 0;
+
 #[cfg(not(feature = "test-utils"))]
 pub const DELAY_COCINANDO_PEDIDO: u64 = 4;
+
+#[cfg(feature = "test-utils")]
+pub const DELAY_COCINANDO_PEDIDO: u64 = 0;
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PedidoTomado {

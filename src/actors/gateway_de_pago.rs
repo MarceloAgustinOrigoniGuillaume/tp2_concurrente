@@ -18,8 +18,14 @@ use tokio::time::sleep;
 #[cfg(not(feature = "test-utils"))]
 pub const DELAY_COMMIT: u64 = 2;
 
+#[cfg(feature = "test-utils")]
+pub const DELAY_COMMIT: u64 = 0;
+
 #[cfg(not(feature = "test-utils"))]
 pub const DELAY_SOLICITUD: u64 = 3;
+
+#[cfg(feature = "test-utils")]
+pub const DELAY_SOLICITUD: u64 = 0;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum EstadoDelPago {
