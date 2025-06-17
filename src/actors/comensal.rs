@@ -3,7 +3,7 @@ use crate::actors::restaurante::{NuevoPedido, PedidosDisponibles};
 use crate::common::estado_del_pedido::EstadoDelPedido;
 use crate::common::signal_messages::{StartActor, StopActor};
 use crate::wrappers::cluster_sender::ClusterSender;
-use actix::{Actor, Context, Handler, Message,ActorContext};
+use actix::{Actor, ActorContext, Context, Handler, Message};
 use rand::seq::SliceRandom;
 use rand::thread_rng;
 use serde::{Deserialize, Serialize};
@@ -38,7 +38,6 @@ impl Actor for Comensal {
     fn stopped(&mut self, _ctx: &mut Self::Context) {
         self.registros_restaurantes.on_stop(&self.address);
     }
-
 }
 impl Handler<StartActor> for Comensal {
     type Result = ();
@@ -57,8 +56,6 @@ impl Handler<StopActor> for Comensal {
         ctx.stop();
     }
 }
-
-
 
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]

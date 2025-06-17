@@ -10,7 +10,7 @@ use crate::testing::redirect::direct_sender::DirectSender;
 //use crate::deserial::message_sender::MessageSender;
 use crate::deserial::message_sender::*;
 
-use crate::testing::actor_builder::{def_redirector, DelegateRedirectorType, EndNotifierType};
+use crate::testing::actor_builder::{DelegateRedirectorType, EndNotifierType, def_redirector};
 
 pub type ExternalSenderType = DirectSender;
 

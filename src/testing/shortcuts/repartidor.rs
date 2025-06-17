@@ -16,10 +16,10 @@ use crate::testing::message_tracker::MessageTracker;
 use crate::repartidor::coordinator::DeliveryCoordinator;
 use crate::repartidor::delivery::DeliveryActor;
 
+use crate::actors::comensal::Comensal;
 use crate::common::distributed_messages::*;
 use crate::repartidor::messages::*;
 use crate::repartidor::sync_messages::*;
-use crate::actors::comensal::Comensal;
 
 ///
 /// DeliveryActor Builder creation
@@ -148,7 +148,7 @@ pub fn generate_coordinator_delivery_actors(
     coordinator_names: &Vec<String>,
     builder: &mut ActorBuilder<DeliveryCoordinator>,
     builder_deliveries: &mut ActorBuilder<DeliveryActor>,
-    builder_comensals: &mut ActorBuilder<Comensal>
+    builder_comensals: &mut ActorBuilder<Comensal>,
 ) -> Result<Vec<NamedActor<DeliveryCoordinator>>, bool> {
     let coordinator_redirector = builder.clone_redirector();
     let delivery_redirector = builder_deliveries.clone_redirector();
@@ -164,23 +164,21 @@ pub fn generate_coordinator_delivery_actors(
                 Some(endnotifier),
             );
 
-            let sender_comensals = cluster_sender::ClusterSender::new_mock(
-                &name,
-                comensal_redirector.clone(),
-                None,
-            );
+            let sender_comensals =
+                cluster_sender::ClusterSender::new_mock(&name, comensal_redirector.clone(), None);
 
             let _pos: i32 = index.try_into().unwrap();
 
-            DeliveryCoordinator::new(DistributedManager::new(
-                &DistributedNodeSpec {
-                    ip: name.clone(),
-                    weight: index,
-                },
-                index,
-                sender,
-            ),
-            sender_comensals
+            DeliveryCoordinator::new(
+                DistributedManager::new(
+                    &DistributedNodeSpec {
+                        ip: name.clone(),
+                        weight: index,
+                    },
+                    index,
+                    sender,
+                ),
+                sender_comensals,
             )
             .start()
         },
@@ -200,5 +198,10 @@ pub fn generate_n_coordinator_delivery_actors(
         coordinator_names.push(format!("CoordinatorDelivery-{}", i));
     }
 
-    generate_coordinator_delivery_actors(&coordinator_names, builder, builder_deliveries, builder_comensals)
+    generate_coordinator_delivery_actors(
+        &coordinator_names,
+        builder,
+        builder_deliveries,
+        builder_comensals,
+    )
 }

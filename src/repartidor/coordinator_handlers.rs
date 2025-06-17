@@ -135,7 +135,6 @@ impl Handler<TakeOrder> for DeliveryCoordinator {
             self.manager
                 .do_send_all(&NotifyTakenOrder::new(&msg.delivery_adr, &msg.order));
         }
-
     }
 }
 

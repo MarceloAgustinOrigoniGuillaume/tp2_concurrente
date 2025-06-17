@@ -271,8 +271,6 @@ impl Actor for Restaurante {
     fn started(&mut self, _ctx: &mut Self::Context) {
         println!("[Restaurante] Registrando");
     }
-
-    
 }
 
 #[derive(Serialize, Deserialize)]

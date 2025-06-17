@@ -76,20 +76,17 @@ pub fn get_register_restaurants_nodes(file: String) -> Result<Vec<DistributedNod
     })
 }
 
-
-pub struct AllNodesSpec{
+pub struct AllNodesSpec {
     pub backups: Vec<DistributedNodeSpec>,
     pub restaurantes: Vec<DistributedNodeSpec>,
     pub deliveries: Vec<DistributedNodeSpec>,
-    pub gateway_pago: Vec<DistributedNodeSpec>,    
+    pub gateway_pago: Vec<DistributedNodeSpec>,
 }
 
 //#[allow(clippy::type_complexity)]
-pub fn get_all_nodes(
-    file: String,
-) -> Result<AllNodesSpec,String> {
+pub fn get_all_nodes(file: String) -> Result<AllNodesSpec, String> {
     get_configs(file, |config| {
-        Ok(AllNodesSpec{
+        Ok(AllNodesSpec {
             backups: parse_delivery_coordinators(config.get(KEY_BACKUPS_COORDINATORS))?,
             restaurantes: parse_delivery_coordinators(config.get(KEY_REG_RESTUARANTES))?,
             deliveries: parse_delivery_coordinators(config.get(KEY_DELIVERY_COORDINATORS))?,

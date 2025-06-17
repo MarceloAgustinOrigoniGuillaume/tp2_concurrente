@@ -5,7 +5,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::testing::actor_builder::{
-    def_redirector, DelegateRedirectorType, EndNotifierType, SyncDelegateRedirectorType,
+    DelegateRedirectorType, EndNotifierType, SyncDelegateRedirectorType, def_redirector,
 };
 
 use crate::deserial::event::Event;

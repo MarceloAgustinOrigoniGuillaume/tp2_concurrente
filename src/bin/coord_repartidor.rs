@@ -13,8 +13,8 @@ use pedidos_rust::common::distributed_manager::DistributedManager;
 use pedidos_rust::common::distributed_messages::*;
 
 use pedidos_rust::net::tcp_listener::MessageListener;
-use pedidos_rust::wrappers::distributed_cluster_sender::DistributedClusterSender;
 use pedidos_rust::wrappers::cluster_sender::ClusterSender;
+use pedidos_rust::wrappers::distributed_cluster_sender::DistributedClusterSender;
 
 // cargo run --bin coord_repartidor -- 127.0.0.1:50040
 // cargo run --bin coord_repartidor -- 127.0.0.1:50041
@@ -28,12 +28,13 @@ async fn start_listeners(
 
     let (index, addresses) = parse_nodes_spec(&address, dirs_registros)?;
 
-    let main_actor = DeliveryCoordinator::new(DistributedManager::new(
-        &dirs_registros[index],
-        index,
-        DistributedClusterSender::new(addresses),
-    )
-    , ClusterSender::new(Vec::new())
+    let main_actor = DeliveryCoordinator::new(
+        DistributedManager::new(
+            &dirs_registros[index],
+            index,
+            DistributedClusterSender::new(addresses),
+        ),
+        ClusterSender::new(Vec::new()),
     )
     .start();
 

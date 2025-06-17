@@ -56,7 +56,6 @@ impl Actor for NodoBackup {
     fn stopped(&mut self, _ctx: &mut Self::Context) {
         self.manager.notify_stop();
     }
-
 }
 
 impl Handler<StopActor> for NodoBackup {
@@ -106,8 +105,8 @@ impl Handler<StartActor> for NodoBackup {
                     this.should_do_initial_selection = false;
                     _ctx.address().do_send(RestartLeaderElectionBackup::new());
                 }
-            })   
-        )     
+            })
+        )
     }
 }
 

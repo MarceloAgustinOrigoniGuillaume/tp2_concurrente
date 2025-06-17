@@ -16,7 +16,6 @@ use crate::actors::comensal::*;
 use crate::actors::registro_restaurantes::*;
 use crate::actors::restaurante::Restaurante;
 
-
 ///
 /// DeliveryActor Builder creation
 ///
@@ -41,7 +40,6 @@ pub fn recreate_comensal(
     builder_registros_restaurantes: &mut ActorBuilder<RegistroRestaurantes>,
     builder_restaurantes: &mut ActorBuilder<Restaurante>,
 ) -> Result<(), bool> {
-    
     let redirector_registros = builder_registros_restaurantes.clone_redirector();
     let redirector_restaurantes = builder_restaurantes.clone_redirector();
 
@@ -55,15 +53,12 @@ pub fn recreate_comensal(
             Some(endnotifier),
         );
 
-        let sender_restaurantes = cluster_sender::ClusterSender::new_mock(
-            &name,
-            redirector_restaurantes.clone(),
-            None,
-        );
+        let sender_restaurantes =
+            cluster_sender::ClusterSender::new_mock(&name, redirector_restaurantes.clone(), None);
 
         Comensal::new(
             name.clone(),
-            (pos , pos),
+            (pos, pos),
             sender_registros,
             sender_restaurantes,
         )
@@ -80,11 +75,10 @@ pub fn generate_comensal_actors(
     let redirector_registros = builder_registros_restaurantes.clone_redirector();
     let redirector_restaurantes = builder_restaurantes.clone_redirector();
 
-
     builder.gen_actors_str(
         |index, name, endnotifier| {
             let pos: i32 = index.try_into().unwrap();
-            
+
             let sender_registros = cluster_sender::ClusterSender::new_mock(
                 &name,
                 redirector_registros.clone(),
@@ -99,7 +93,7 @@ pub fn generate_comensal_actors(
 
             Comensal::new(
                 name.clone(),
-                (pos , pos),
+                (pos, pos),
                 sender_registros,
                 sender_restaurantes,
             )
@@ -121,7 +115,12 @@ pub fn generate_n_comensal_actors(
         names.push(format!("Comensal-{}", i));
     }
 
-    generate_comensal_actors(&names, builder, builder_registros_restaurantes, builder_restaurantes)
+    generate_comensal_actors(
+        &names,
+        builder,
+        builder_registros_restaurantes,
+        builder_restaurantes,
+    )
 }
 
 ///
@@ -138,7 +137,6 @@ pub fn get_simple_registro_restaurantes_builder(
     resolver.add_message::<Eliminar>();
     resolver.add_message::<RestaurantesCercanosA>();
 
-
     ActorBuilder::new(tracker, resolver)
 }
 
@@ -146,14 +144,12 @@ pub fn get_simple_registro_restaurantes_builder(
 /// RegistroRestaurante creation
 ///
 
-
 pub fn recreate_registro_restaurantes(
     _index: usize,
     actor: &mut NamedActor<RegistroRestaurantes>,
     builder: &mut ActorBuilder<RegistroRestaurantes>,
     builder_comensal: &mut ActorBuilder<Comensal>,
 ) -> Result<(), bool> {
-    
     let redirector_registros = builder.clone_redirector();
     let redirector_comensals = builder_comensal.clone_redirector();
 
@@ -161,28 +157,17 @@ pub fn recreate_registro_restaurantes(
 
     builder.recreate_actor(actor, |endnotifier| {
         let sender_registros = DistributedClusterSender::new_mock(
-                &name,
-                redirector_registros.clone(),
-                redirector_comensals.clone(),
-                Some(endnotifier),
-            );
-
-        let sender_ip = cluster_sender::ClusterSender::new_mock(
             &name,
+            redirector_registros.clone(),
             redirector_comensals.clone(),
-            None,
+            Some(endnotifier),
         );
-        RegistroRestaurantes::new(
-                name.clone(),
-                sender_registros,
-                sender_ip,
-            )
-        .start()
+
+        let sender_ip =
+            cluster_sender::ClusterSender::new_mock(&name, redirector_comensals.clone(), None);
+        RegistroRestaurantes::new(name.clone(), sender_registros, sender_ip).start()
     })
 }
-
-
-
 
 pub fn generate_registro_restaurantes_actors(
     registros_names: &Vec<String>,
@@ -195,22 +180,15 @@ pub fn generate_registro_restaurantes_actors(
     builder.gen_actors_str(
         |_index, name, endnotifier| {
             let sender_registros = DistributedClusterSender::new_mock(
-                    &name,
-                    redirector_registros.clone(),
-                    redirector_comensals.clone(),
-                    Some(endnotifier),
-                );
-
-            let sender_ip = cluster_sender::ClusterSender::new_mock(
                 &name,
+                redirector_registros.clone(),
                 redirector_comensals.clone(),
-                None,
+                Some(endnotifier),
             );
-            RegistroRestaurantes::new(
-                    name.clone(),
-                    sender_registros,
-                    sender_ip,
-                ).start()
+
+            let sender_ip =
+                cluster_sender::ClusterSender::new_mock(&name, redirector_comensals.clone(), None);
+            RegistroRestaurantes::new(name.clone(), sender_registros, sender_ip).start()
         },
         registros_names,
     )

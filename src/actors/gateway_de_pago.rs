@@ -1,13 +1,13 @@
 use crate::actors::restaurante::AceptarPago;
 use crate::actors::restaurante::RechazarPago;
+use crate::common::signal_messages::StartActor;
+use crate::common::signal_messages::StopActor;
 use crate::wrappers::cluster_sender::ClusterSender;
+use actix::ActorContext;
 use actix::AsyncContext;
 use actix::{Actor, Context, Handler, Message};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use actix::ActorContext;
-use crate::common::signal_messages::StartActor;
-use crate::common::signal_messages::StopActor;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum EstadoDelPago {

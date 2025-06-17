@@ -98,9 +98,12 @@ impl MessageValidator {
         for message in &self.messages {
             println!("{} => from: {} to: {}", ind, message.src, message.target);
             println!("=> At '{:?}'", message.timestamp);
-            println!("=> Message type: {} Data: {}", message.event.event_type, message.event.data);
+            println!(
+                "=> Message type: {} Data: {}",
+                message.event.event_type, message.event.data
+            );
             println!("");
-            ind+=1;
+            ind += 1;
         }
         println!("----------SHOW VALIDATOR MESSAGES END\n");
     }

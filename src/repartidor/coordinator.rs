@@ -15,8 +15,8 @@ use crate::repartidor::sync_messages::*;
 
 use crate::actors::comensal::Notificar;
 use crate::common::estado_del_pedido::EstadoDelPedido::Cancelado;
-use crate::common::estado_del_pedido::EstadoDelPedido::Entregado;
 use crate::common::estado_del_pedido::EstadoDelPedido::EnCamino;
+use crate::common::estado_del_pedido::EstadoDelPedido::Entregado;
 use crate::wrappers::cluster_sender::ClusterSender;
 
 use crate::wrappers::business_logic::should_do_something;
@@ -81,7 +81,7 @@ impl DeliveryCoordinator {
             pending_orders: HashMap::new(),
             manager,
             should_do_initial_selection: true,
-            sender_comensals
+            sender_comensals,
         }
     }
 
@@ -241,9 +241,7 @@ impl DeliveryCoordinator {
         order: &Order,
     ) -> bool {
         let id = match self.validate_pending_order(order) {
-            Some(vl) => {
-                vl
-            }
+            Some(vl) => vl,
             None => {
                 self.manager.do_send_to_external(
                     delivery_adr,

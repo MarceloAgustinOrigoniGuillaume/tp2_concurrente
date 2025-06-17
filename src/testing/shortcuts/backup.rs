@@ -15,8 +15,8 @@ use crate::testing::actor_builder::*;
 use crate::testing::message_tracker::MessageTracker;
 
 use crate::actors::nodo_backup::*;
-use crate::actors::restaurante::Restaurante;
 use crate::actors::registro_restaurantes::RegistroRestaurantes;
+use crate::actors::restaurante::Restaurante;
 
 use crate::common::distributed_messages::*;
 
@@ -25,7 +25,6 @@ use crate::common::distributed_messages::*;
 ///
 pub fn get_simple_backup_builder(tracker: Addr<MessageTracker>) -> ActorBuilder<NodoBackup> {
     let mut resolver = ResolverBuilder::new();
-
 
     // Inicializacion de nodos
     resolver.add_message::<RegistrarNodoBackup>();
@@ -70,23 +69,19 @@ pub fn recreate_backup(
     let redirector_registros = builder_registros_restaurantes.clone_redirector();
     let redirector_restaurantes = builder_restaurantes.clone_redirector();
 
-    
     let name = actor.name.clone();
     let index_clone = index;
 
     builder.recreate_actor(actor, |endnotifier| {
-        let sender_registros = cluster_sender::ClusterSender::new_mock(
-            &name,
-            redirector_registros.clone(),
-            None,
-        );
+        let sender_registros =
+            cluster_sender::ClusterSender::new_mock(&name, redirector_registros.clone(), None);
 
         let sender_backups = DistributedClusterSender::new_mock(
-                &name,
-                redirector_backups.clone(),
-                redirector_restaurantes.clone(),
-                Some(endnotifier),
-            );        
+            &name,
+            redirector_backups.clone(),
+            redirector_restaurantes.clone(),
+            Some(endnotifier),
+        );
 
         NodoBackup::new(
             DistributedManager::new(
@@ -98,7 +93,8 @@ pub fn recreate_backup(
                 sender_backups,
             ),
             sender_registros,
-        ).start()
+        )
+        .start()
     })
 }
 
@@ -114,18 +110,15 @@ pub fn generate_backup_actors(
 
     builder.gen_actors_str(
         |index, name, endnotifier| {
-            let sender_registros = cluster_sender::ClusterSender::new_mock(
-                &name,
-                redirector_registros.clone(),
-                None,
-            );
+            let sender_registros =
+                cluster_sender::ClusterSender::new_mock(&name, redirector_registros.clone(), None);
 
             let sender_backups = DistributedClusterSender::new_mock(
-                    &name,
-                    redirector_backups.clone(),
-                    redirector_restaurantes.clone(),
-                    Some(endnotifier),
-                );        
+                &name,
+                redirector_backups.clone(),
+                redirector_restaurantes.clone(),
+                Some(endnotifier),
+            );
 
             NodoBackup::new(
                 DistributedManager::new(
@@ -137,7 +130,8 @@ pub fn generate_backup_actors(
                     sender_backups,
                 ),
                 sender_registros,
-            ).start()
+            )
+            .start()
         },
         backup_names,
     )
@@ -155,5 +149,10 @@ pub fn generate_n_backup_actors(
         names.push(format!("BackupNode-{}", i));
     }
 
-    generate_backup_actors(&names, builder, builder_registros_restaurantes, builder_restaurantes)
+    generate_backup_actors(
+        &names,
+        builder,
+        builder_registros_restaurantes,
+        builder_restaurantes,
+    )
 }
