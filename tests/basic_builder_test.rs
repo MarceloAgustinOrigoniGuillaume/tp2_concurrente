@@ -144,10 +144,7 @@ async fn test_simple_mock_send_message_to_actor() {
         .unwrap();
 
     ActorBuilder::<DeliveryActor>::do_start_actor(&delivery_actors[0]);
-    ActorBuilder::<DeliveryActor>::do_start_actor(&delivery_actors[1]);
-
-    // No es ideal.. se deberia hacer algun wait por alguna variable? con timeout
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    ActorBuilder::<DeliveryActor>::start_actor(&delivery_actors[1]).await;
 
     let mut validator = delivery_builder.get_messages().await;
 

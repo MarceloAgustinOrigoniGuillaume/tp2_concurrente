@@ -14,16 +14,28 @@ use crate::common::signal_messages::StopActor;
 use crate::repartidor::messages::{DispatchOrder, Order};
 use crate::wrappers::cluster_sender::ClusterSender;
 use actix::ActorContext;
+use actix::ActorFutureExt;
 use actix::AsyncContext;
+use actix::ResponseActFuture;
+use actix::WrapFuture;
 use actix::{Actor, Context, Handler, Message};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::time::Duration;
 use tokio::time::sleep;
-use actix::ResponseActFuture;
-use actix::WrapFuture;
-use actix::ActorFutureExt;
+
+#[cfg(not(feature = "test-utils"))]
+pub const DELAY_ATENDIENDO_PEDIDO: u64 = 2;
+
+#[cfg(feature = "test-utils")]
+pub const DELAY_ATENDIENDO_PEDIDO: u64 = 0;
+
+#[cfg(not(feature = "test-utils"))]
+pub const DELAY_COCINANDO_PEDIDO: u64 = 4;
+
+#[cfg(feature = "test-utils")]
+pub const DELAY_COCINANDO_PEDIDO: u64 = 0;
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PedidoTomado {
@@ -51,17 +63,44 @@ impl PedidoTomado {
     }
 }
 
+/// Representa una instancia de un restaurante dentro del sistema
+///
+/// Cada restaurante mantiene una cola de pedidos a procesar, maneja el estado
+/// de cada uno, coordina con otros actores del sistema para guardar el estado de
+/// cada pedido, solicitar pagos, etc
+///
 pub struct Restaurante {
+    /// Dirección del restaurante
     address: String,
+
+    /// Ubicacion del restaurante
     ubicacion: (i32, i32),
+
+    /// Menu del restaurante, representado por identificadores de platos
     menu: Vec<i32>,
+
+    /// Cola de pedidos pendientes a procesar
     pedidos: Vec<PedidoTomado>,
+
+    /// Pedidos que estan actualmente en proceso
     pedidos_en_proceso: HashMap<String, PedidoTomado>,
+
+    /// Canal para registrar el restaurante en el sistema
     sender_registros_restaurantes: ClusterSender,
+
+    /// Canal para guardar estados de los pedidos
     sender_backups: ClusterSender,
+
+    /// Canal para comunicarse con el delivery
     sender_coordinators_delivery: ClusterSender,
+
+    /// Canal para enviar mensajes a comensales
     sender_by_ip: ClusterSender,
+
+    /// Canal para comunicarse con el gateway de pagos
     gateway: ClusterSender,
+
+    /// Probabilidad que simula disponibilidad de stock de un pedido
     probabilidad_exito_stock: f64,
 }
 impl Restaurante {
@@ -191,7 +230,7 @@ impl Restaurante {
 
     pub fn stock_suficiente(&self) -> bool {
         let mut rng = rand::thread_rng();
-        rng.gen_bool(self.probabilidad_exito_stock.into())
+        rng.gen_bool(self.probabilidad_exito_stock)
     }
 
     pub fn manejar_pedido_pagando(&mut self, pedido: PedidoTomado) {
@@ -264,12 +303,6 @@ impl Restaurante {
         self.sender_backups.do_send_any(Eliminar {
             restaurante: self.address.clone(),
             comensal: pedido.comensal,
-        });
-    }
-
-    pub fn cocinar_pedido_concurrentemente(&self) {
-        actix::spawn(async {
-            sleep(Duration::from_secs(5)).await;
         });
     }
 }
@@ -358,7 +391,7 @@ impl Handler<CocinarPedido> for Restaurante {
 
         Box::pin(
             async move {
-                sleep(Duration::from_secs(4)).await;
+                sleep(Duration::from_secs(DELAY_COCINANDO_PEDIDO)).await;
                 pedido
             }
             .into_actor(self)
@@ -390,7 +423,10 @@ impl Handler<NuevoPedido> for Restaurante {
             Tomado,
         );
 
-        println!("[Restaurante] Tomando pedido de comensal {}", pedido.comensal);
+        println!(
+            "[Restaurante] Tomando pedido de comensal {}",
+            pedido.comensal
+        );
         self.pedidos.push(pedido.clone());
 
         let addr = ctx.address();
@@ -398,7 +434,7 @@ impl Handler<NuevoPedido> for Restaurante {
 
         Box::pin(
             async move {
-                sleep(Duration::from_secs(2)).await;
+                sleep(Duration::from_secs(DELAY_ATENDIENDO_PEDIDO)).await;
                 (debe_procesar, addr)
             }
             .into_actor(self)
@@ -410,7 +446,6 @@ impl Handler<NuevoPedido> for Restaurante {
         )
     }
 }
-
 
 #[derive(Serialize, Deserialize)]
 pub struct AceptarPago {

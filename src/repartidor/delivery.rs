@@ -5,9 +5,17 @@ use crate::wrappers::cluster_sender::ClusterSender;
 
 use crate::common::signal_messages::*;
 use crate::repartidor::messages::*;
+#[cfg(not(feature = "test-utils"))]
+pub const DELAY_NOTIF: u64 = 1000;
 
-const DELAY_NOTIF: u64 = 1000;
-const MESSAGE_TIMEOUT: u64 = 1000;
+#[cfg(not(feature = "test-utils"))]
+pub const INIT_TIMEOUT: u64 = 1000;
+
+#[cfg(feature = "test-utils")]
+pub const DELAY_NOTIF: u64 = 100;
+
+#[cfg(feature = "test-utils")]
+pub const INIT_TIMEOUT: u64 = 100;
 
 pub struct DeliveryActor {
     address: String,
@@ -92,7 +100,7 @@ impl Handler<AttemptJoinMessage> for DeliveryActor {
 
         Box::pin(
             async move {
-                tokio::time::sleep(std::time::Duration::from_millis(MESSAGE_TIMEOUT)).await;
+                tokio::time::sleep(std::time::Duration::from_millis(INIT_TIMEOUT)).await;
                 count + 1
             }
             .into_actor(self)

@@ -4,16 +4,28 @@ use crate::common::signal_messages::StartActor;
 use crate::common::signal_messages::StopActor;
 use crate::wrappers::cluster_sender::ClusterSender;
 use actix::ActorContext;
+use actix::ActorFutureExt;
 use actix::AsyncContext;
+use actix::ResponseActFuture;
+use actix::WrapFuture;
 use actix::{Actor, Context, Handler, Message};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::time::Duration;
 use tokio::time::sleep;
-use actix::ResponseActFuture;
-use actix::WrapFuture;
-use actix::ActorFutureExt;
+
+#[cfg(not(feature = "test-utils"))]
+pub const DELAY_COMMIT: u64 = 2;
+
+#[cfg(feature = "test-utils")]
+pub const DELAY_COMMIT: u64 = 0;
+
+#[cfg(not(feature = "test-utils"))]
+pub const DELAY_SOLICITUD: u64 = 3;
+
+#[cfg(feature = "test-utils")]
+pub const DELAY_SOLICITUD: u64 = 0;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum EstadoDelPago {
@@ -39,12 +51,29 @@ impl SolicitudDePago {
     }
 }
 
+/// Representa un gateway de pagos dentro del sistema
+///
+/// Se encarga de autorizar o rechazar pagos al momento de realizar un pedido
+/// y confirmar o abortar el cobro efectivo al momento de la entrega del pedido
+///
+/// El gateway lleva un registro de todas las solicitudes y su estado.
 pub struct GatewayDePago {
+    /// Dirección del gateway
     _address: String,
+
+    /// Solicitudes de pago y su estado actual.
     cuentas: HashMap<SolicitudDePago, EstadoDelPago>,
+
+    /// Cola de solicitudes de pago pendientes
     solicitudes_de_pago: Vec<SolicitudDePago>,
+
+    /// Canal para acceder al registro de restaurantes
     _registros_restaurantes: ClusterSender,
+
+    /// Canal para enviar mensajes a los comensales
     _sender_by_ip: ClusterSender,
+
+    /// Probabilidad de pago exitoso
     probabilidad_exito_pago: f64,
 }
 
@@ -129,7 +158,7 @@ impl Handler<SolicitarPago> for GatewayDePago {
 
         Box::pin(
             async move {
-                sleep(Duration::from_secs(3)).await;
+                sleep(Duration::from_secs(DELAY_SOLICITUD)).await;
                 debe_procesar
             }
             .into_actor(self)
@@ -141,7 +170,6 @@ impl Handler<SolicitarPago> for GatewayDePago {
         )
     }
 }
-
 
 #[derive(Serialize, Deserialize)]
 pub struct ProcesarPago {}
@@ -179,7 +207,7 @@ impl Handler<Commit> for GatewayDePago {
 
         Box::pin(
             async move {
-                sleep(Duration::from_secs(2)).await;
+                sleep(Duration::from_secs(DELAY_COMMIT)).await;
                 solicitud
             }
             .into_actor(self)

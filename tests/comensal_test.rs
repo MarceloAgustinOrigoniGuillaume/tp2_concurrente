@@ -13,7 +13,10 @@ use pedidos_rust::testing::shortcuts::restaurante::*;
 use pedidos_rust::actors::comensal::*;
 use pedidos_rust::actors::nodo_backup::NodoBackup;
 use pedidos_rust::actors::registro_restaurantes::RegistroRestaurantes;
-use pedidos_rust::repartidor::coordinator::DeliveryCoordinator;
+use pedidos_rust::repartidor::coordinator::{
+    DeliveryCoordinator, TIMEOUT_ELECTION, TIMEOUT_REGISTER,
+};
+use pedidos_rust::repartidor::delivery::{DELAY_NOTIF, INIT_TIMEOUT};
 
 use pedidos_rust::actors::restaurante::Restaurante;
 
@@ -22,6 +25,9 @@ use pedidos_rust::actors::restaurante::NuevoPedido;
 use pedidos_rust::actors::restaurante::PedidosDisponibles;
 
 use pedidos_rust::testing::message_validator::MessageValidator;
+
+const DELIVERY_TIME: u64 = 5 * DELAY_NOTIF + INIT_TIMEOUT;
+const DELIVERY_COORD_INIT_TIME: u64 = TIMEOUT_REGISTER + TIMEOUT_ELECTION;
 
 pub async fn setup() -> MessageValidator {
     let tracker = MessageTracker::new().start();
@@ -97,11 +103,11 @@ pub async fn setup() -> MessageValidator {
     ActorBuilder::<Restaurante>::start_actors_sequentially(&restaurants).await;
     ActorBuilder::<DeliveryCoordinator>::start_actors_sequentially(&coordinators).await;
 
-    tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(DELIVERY_COORD_INIT_TIME)).await;
     ActorBuilder::<Comensal>::start_actors_sequentially(&comensals).await;
-    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     ActorBuilder::<Comensal>::start_actors_sequentially(&deliveries).await;
-    tokio::time::sleep(std::time::Duration::from_millis(5000)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(DELIVERY_TIME)).await;
 
     let validator = restaurant_builder.get_messages().await;
 

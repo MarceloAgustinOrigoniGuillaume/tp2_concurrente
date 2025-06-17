@@ -21,20 +21,36 @@ use crate::wrappers::cluster_sender::ClusterSender;
 
 use crate::wrappers::business_logic::should_do_something;
 
-const DELAY_CLEAN_DELIVERIES: u64 = 1500;
-const SEND_MSG_TO_DELIVERY_AFTER: usize = 2;
-const ASSUME_DEAD_AFTER: usize = 4;
+// On prod
+#[cfg(not(feature = "test-utils"))]
+pub const TIMEOUT_MESSAGE: u64 = 300;
 
-const DELAY_HEARBEAT: u64 = 1000;
-const TIMEOUT_MESSAGE: u64 = 300;
+#[cfg(not(feature = "test-utils"))]
+pub const DELAY_CLEAN_DELIVERIES: u64 = 1500;
+
+#[cfg(not(feature = "test-utils"))]
+pub const DELAY_HEARBEAT: u64 = 1000;
+
+// On test
+#[cfg(feature = "test-utils")]
+pub const TIMEOUT_MESSAGE: u64 = 50;
+
+#[cfg(feature = "test-utils")]
+pub const DELAY_CLEAN_DELIVERIES: u64 = 200;
+
+#[cfg(feature = "test-utils")]
+pub const DELAY_HEARBEAT: u64 = 100;
+
+const SEND_MSG_TO_DELIVERY_AFTER: usize = 2;
+pub const ASSUME_DEAD_AFTER: usize = 4;
 
 pub const TIMEOUT_ELECTION: u64 = TIMEOUT_MESSAGE;
 
 pub const TIMEOUT_HEARTBEAT: u64 = DELAY_HEARBEAT + TIMEOUT_MESSAGE;
 
-const TIMEOUT_REGISTER: u64 = 2 * TIMEOUT_MESSAGE;
+pub const TIMEOUT_REGISTER: u64 = 2 * TIMEOUT_MESSAGE;
 
-pub const TIMEOUT_MESSAGE_TESTING: u64 = 100;
+pub const TIMEOUT_MESSAGE_TESTING: u64 = 50;
 
 pub const MAX_MISSED_HEARTBEAT: usize = 2;
 
@@ -62,7 +78,7 @@ impl DeliveryStatus {
 }
 
 /// El `DeliveryCoordinator` en un Actix actor responsable de coordinar
-/// el registro de pedidos en proceso de despachado. 
+/// el registro de pedidos en proceso de despachado.
 ///
 /// Sus responsabilidades son:
 /// - Registrar los repartidores y mantener sus estados (`registered_deliveries`)
@@ -86,9 +102,7 @@ pub struct DeliveryCoordinator {
     should_do_initial_selection: bool,
 }
 
-
 impl DeliveryCoordinator {
-
     /// Constructor para una `DeliveryCoordinator`.
     ///
     /// # Arguments
@@ -164,7 +178,6 @@ impl DeliveryCoordinator {
         );
     }
 
-
     /// Attempts to register a delivery agent if not already registered.
     ///
     /// # Arguments
@@ -197,7 +210,6 @@ impl DeliveryCoordinator {
         }
     }
 
-
     /// Adds a new order to the list of pending orders.
     ///
     /// # Arguments
@@ -207,7 +219,6 @@ impl DeliveryCoordinator {
         self.pending_orders
             .insert(DeliveryCoordinator::get_order_id(order), order.clone());
     }
-
 
     /// Marks an order as delivered by the corresponding delivery agent.
     ///
@@ -371,7 +382,6 @@ impl DeliveryCoordinator {
             }
         }
     }
-
 
     /// Generates a unique ID for an order by hashing selected fields.
     ///
