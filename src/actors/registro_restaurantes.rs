@@ -6,6 +6,9 @@ use actix::{Actor, ActorContext, Context, Handler, Message};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+static N_CERCANOS: usize = 2;
+
+/// Informa restaurantes disponibles por ubicacion.
 pub struct RegistroRestaurantes {
     address: String,
     nodos_registros: DistributedClusterSender,
@@ -50,6 +53,7 @@ impl Handler<StopActor> for RegistroRestaurantes {
     }
 }
 
+/// Recibe la una solicitud de un nodo recien inicializado para copiar su estado.
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct RestaurarOInicializarEstado {
@@ -70,6 +74,7 @@ impl Handler<RestaurarOInicializarEstado> for RegistroRestaurantes {
     }
 }
 
+/// Recibe el estado de otro nodo para inicializar su estado.
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct RestaurarEstado {
@@ -84,15 +89,19 @@ impl Handler<RestaurarEstado> for RegistroRestaurantes {
         }
         if self.restaurantes.len() > n_registros {
             println!(
-                "[RegistroRestaurantes] Se restauro el registro de restaurantes a: {:?}",
-                self.restaurantes
+                "[RegistroRestaurantes | {:?}] Se restauro el registro de restaurantes a: {:?}",
+                self.address, self.restaurantes
             );
         } else {
-            println!("[RegistroRestaurantes] No hay registros de restaurantes para recuperar.");
+            println!(
+                "[RegistroRestaurantes | {:?}] No hay registros de restaurantes para recuperar.",
+                self.address
+            );
         }
     }
 }
 
+/// Recibe la notificacion de un nuevo restaurante, si no lo tenia lo agrega e informa al resto de nodos, si ya o tenia no hace nada.
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct Registrar {
@@ -110,8 +119,8 @@ impl Handler<Registrar> for RegistroRestaurantes {
         self.restaurantes
             .insert(msg.restaurante.clone(), msg.ubicacion);
         println!(
-            "[RegistroRestaurantes] Se registró el restaurante: {} en la ubicación: {}, {}",
-            msg.restaurante, msg.ubicacion.0, msg.ubicacion.1
+            "[RegistroRestaurantes | {:?}] Se registró el restaurante: {} en la ubicación: {}, {}",
+            self.address, msg.restaurante, msg.ubicacion.0, msg.ubicacion.1
         );
         self.nodos_registros.do_send_all(&Registrar {
             restaurante: msg.restaurante.clone(),
@@ -120,6 +129,7 @@ impl Handler<Registrar> for RegistroRestaurantes {
     }
 }
 
+/// Recibe la notificacion de eliminar un restaurante, si lo tenia lo elimina e informa al resto de nodos, si no lo tenia no hace nada.
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct Eliminar {
@@ -135,8 +145,8 @@ impl Handler<Eliminar> for RegistroRestaurantes {
 
         self.restaurantes.remove(&msg.restaurante);
         println!(
-            "[RegistroRestaurantes] Se borro el restaurante: {}",
-            msg.restaurante
+            "[RegistroRestaurantes | {:?}] Se borro el restaurante: {}",
+            self.address, msg.restaurante
         );
 
         self.nodos_registros.do_send_all(&Eliminar {
@@ -145,6 +155,7 @@ impl Handler<Eliminar> for RegistroRestaurantes {
     }
 }
 
+/// Recibe la un comensal y su ubicacion, le informa al comensal sus restaurantes cercanos.
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct RestaurantesCercanosA {
@@ -156,10 +167,29 @@ impl Handler<RestaurantesCercanosA> for RegistroRestaurantes {
 
     fn handle(&mut self, msg: RestaurantesCercanosA, _ctx: &mut Context<Self>) {
         println!(
-            "[RegistroRestaurantes] El comensal: {} quiere conocer sus restaurantes mas cercanos",
-            msg.comensal
+            "[RegistroRestaurantes | {:?}] El comensal: {} quiere conocer sus restaurantes mas cercanos",
+            self.address, msg.comensal
         );
-        let restaurantes_cercanos: Vec<String> = self.restaurantes.keys().cloned().collect();
+        let comensal_ubicacion = msg.ubicacion;
+
+        let mut restaurantes_con_distancia: Vec<(String, i32)> = self
+            .restaurantes
+            .iter()
+            .map(|(nombre, restaurante)| {
+                let dx = restaurante.0 - comensal_ubicacion.0;
+                let dy = restaurante.1 - comensal_ubicacion.1;
+                let distancia = dx * dx + dy * dy;
+                (nombre.clone(), distancia)
+            })
+            .collect();
+
+        restaurantes_con_distancia.sort_by_key(|(_, distancia)| *distancia);
+
+        let restaurantes_cercanos: Vec<String> = restaurantes_con_distancia
+            .into_iter()
+            .take(N_CERCANOS)
+            .map(|(nombre, _)| nombre)
+            .collect();
 
         self.comensal.do_send_to(
             &msg.comensal,

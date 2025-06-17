@@ -8,6 +8,9 @@ use rand::seq::SliceRandom;
 use rand::thread_rng;
 use serde::{Deserialize, Serialize};
 
+/// Modelará la app para los comensales.
+///
+/// Solicita pedidos y recibe notificaciones de estado.
 pub struct Comensal {
     address: String,
     ubicacion: (i32, i32),
@@ -57,6 +60,7 @@ impl Handler<StopActor> for Comensal {
     }
 }
 
+/// Recibe la lista de restaurantes cercanos a el de un registro al que se consulto.
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct InformarRestaurantesCercanosA {
@@ -67,8 +71,8 @@ impl Handler<InformarRestaurantesCercanosA> for Comensal {
     fn handle(&mut self, msg: InformarRestaurantesCercanosA, _ctx: &mut Context<Self>) {
         if let Some(restaurante_elegido) = msg.restaurantes_cercanos.choose(&mut thread_rng()) {
             println!(
-                "[Comensal] Los restaurantes cercanos son: {:?}, el comensal eligio: {:?}",
-                msg.restaurantes_cercanos, restaurante_elegido
+                "[Comensal | {:?}] Los restaurantes cercanos son: {:?}, el comensal eligio: {:?}",
+                self.address, msg.restaurantes_cercanos, restaurante_elegido
             );
             self.restaurante_elegido = Some(restaurante_elegido.clone());
             self.restaurante.do_send_to(
@@ -78,11 +82,12 @@ impl Handler<InformarRestaurantesCercanosA> for Comensal {
                 },
             );
         } else {
-            println!("[Comensal] No hay restaurantes");
+            println!("[Comensal | {:?}] No hay restaurantes", self.address);
         }
     }
 }
 
+/// Recibe la lista de pedidos disponibles de un restaurante al que se consulto.
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct InformarPedidosDisponibles {
@@ -93,8 +98,8 @@ impl Handler<InformarPedidosDisponibles> for Comensal {
     fn handle(&mut self, msg: InformarPedidosDisponibles, _ctx: &mut Context<Self>) {
         if let Some(monto) = msg.menu.choose(&mut thread_rng()) {
             println!(
-                "[Comensal] El menu disponible es: {:?}, el comensal eligio: {:?}",
-                msg.menu, monto
+                "[Comensal | {:?}] El menu disponible es: {:?}, el comensal eligio: {:?}",
+                self.address, msg.menu, monto
             );
             if let Some(ref restaurante_elegido) = self.restaurante_elegido {
                 self.restaurante.do_send_to(
@@ -111,11 +116,15 @@ impl Handler<InformarPedidosDisponibles> for Comensal {
                 );
             }
         } else {
-            println!("[Comensal] El menu del restaurante elegido esta vacio");
+            println!(
+                "[Comensal | {:?}] El menu del restaurante elegido esta vacio",
+                self.address
+            );
         }
     }
 }
 
+/// Recibe el actualizaciones del estado de su pedido y lo muestra por pantalla.
 #[derive(Message, Serialize, Deserialize)]
 #[rtype(result = "()")]
 pub struct Notificar {
@@ -126,7 +135,8 @@ impl Handler<Notificar> for Comensal {
     fn handle(&mut self, msg: Notificar, _ctx: &mut Context<Self>) {
         self.estado_del_pedido = Some(msg.nuevo_estado_del_pedido);
         println!(
-            "[Comensal] El pedido está {}",
+            "[Comensal | {:?}] El pedido está {}",
+            self.address,
             self.estado_del_pedido.as_ref().unwrap()
         );
     }
