@@ -17,7 +17,7 @@ use pedidos_rust::testing::shortcuts::comensal::get_simple_comensal_builder;
 use pedidos_rust::testing::shortcuts::repartidor::*;
 
 use pedidos_rust::repartidor::coordinator::{
-    DeliveryCoordinator, TIMEOUT_ELECTION, TIMEOUT_HEARTBEAT, TIMEOUT_MESSAGE_TESTING,
+    DeliveryCoordinator, TIMEOUT_ELECTION, TIMEOUT_HEARTBEAT, TIMEOUT_REGISTER,
 };
 use pedidos_rust::repartidor::delivery::DeliveryActor;
 
@@ -133,7 +133,7 @@ async fn test_simple_coordinator_delivery_initialization() {
 
     ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]).await;
     tokio::time::sleep(std::time::Duration::from_millis(
-        2 * TIMEOUT_MESSAGE_TESTING + TIMEOUT_ELECTION,
+        TIMEOUT_REGISTER + TIMEOUT_ELECTION,
     ))
     .await; // Wait for timeouts on register and set leader
 
@@ -245,7 +245,7 @@ async fn test_simple_coordinator_delivery_can_take_order_notify() {
 
     ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]).await;
     tokio::time::sleep(std::time::Duration::from_millis(
-        2 * TIMEOUT_MESSAGE_TESTING + TIMEOUT_ELECTION,
+        TIMEOUT_REGISTER + TIMEOUT_ELECTION,
     ))
     .await; // Wait for timeouts on register and set leader
 
@@ -263,7 +263,7 @@ async fn test_simple_coordinator_delivery_can_take_order_notify() {
         .await;
 
     // Wait for some time to give time for delivery to send take order
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
 
     //NotifyPendingOrder
 
@@ -360,7 +360,7 @@ async fn test_simple_coordinator_delivery_reinitialization_after_delivery_shutdo
 
     ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]).await;
     tokio::time::sleep(std::time::Duration::from_millis(
-        2 * TIMEOUT_MESSAGE_TESTING + TIMEOUT_ELECTION,
+        TIMEOUT_REGISTER + TIMEOUT_ELECTION,
     ))
     .await; // Wait for timeouts on register and set leader
 
@@ -377,7 +377,7 @@ async fn test_simple_coordinator_delivery_reinitialization_after_delivery_shutdo
         .await;
 
     // Wait for some time to give time for delivery to send take order , may or not be needed.
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     let _ = coordinator_builder.get_messages().await;
 
     ActorBuilder::<DeliveryActor>::stop_actor(&mut deliveries[0], 100).await;
@@ -395,7 +395,7 @@ async fn test_simple_coordinator_delivery_reinitialization_after_delivery_shutdo
     ActorBuilder::<DeliveryActor>::start_actor(&deliveries[0]).await;
 
     // Wait for some time to give time for delivery to send take order , may or not be needed.
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
 
     let validator = coordinator_builder.get_messages().await;
 
@@ -480,7 +480,7 @@ async fn test_simple_delivery_integration_with_coordinator_initialization() {
 
     ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[0]).await;
     tokio::time::sleep(std::time::Duration::from_millis(
-        2 * TIMEOUT_MESSAGE_TESTING + TIMEOUT_ELECTION,
+        TIMEOUT_REGISTER + TIMEOUT_ELECTION,
     ))
     .await; // Wait for timeouts on register and set leader
 
@@ -532,7 +532,7 @@ async fn test_simple_leader_election() {
 
     ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[2]).await;
     tokio::time::sleep(std::time::Duration::from_millis(
-        2 * TIMEOUT_MESSAGE_TESTING + TIMEOUT_ELECTION,
+        TIMEOUT_REGISTER + TIMEOUT_ELECTION,
     ))
     .await; // Wait for timeouts on register and set leader
 
@@ -583,8 +583,8 @@ async fn test_simple_leader_election() {
 
     assert_eq!(
         third_coord_msgs.len(),
-        7,
-        "First Coordinator lesser weight should have sent 6 messages, [RegisterNode, StartElection, 2 ACKS, NewLeader , Hearbeat,Hearbeat]"
+        6,
+        "First Coordinator lesser weight should have sent 6 messages, [RegisterNode, StartElection, 2 ACKS, NewLeader , Hearbeat]"
     );
 
     // Only verify third coord?
@@ -672,7 +672,7 @@ async fn test_simple_leader_re_election_after_leader_died() {
 
     ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[2]).await;
     tokio::time::sleep(std::time::Duration::from_millis(
-        2 * TIMEOUT_MESSAGE_TESTING + TIMEOUT_ELECTION,
+        TIMEOUT_REGISTER + TIMEOUT_ELECTION,
     ))
     .await; // Wait for timeouts on register and set leader
 
@@ -723,8 +723,8 @@ async fn test_simple_leader_re_election_after_leader_died() {
 
     assert_eq!(
         second_coord_msgs.len(),
-        5,
-        "Second Coordinator should have sent 4 messages, [StartElection, Ack, NewLeaderMessage, Heartbeat,Heartbeat]"
+        4,
+        "Second Coordinator should have sent 4 messages, [StartElection, Ack, NewLeaderMessage, Heartbeat]"
     );
 
     // Only verify third coord?
@@ -795,7 +795,7 @@ async fn test_simple_forwards_new_delivery_and_new_order() {
 
     ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[2]).await;
     tokio::time::sleep(std::time::Duration::from_millis(
-        2 * TIMEOUT_MESSAGE_TESTING + TIMEOUT_ELECTION,
+        TIMEOUT_REGISTER + TIMEOUT_ELECTION,
     ))
     .await; // Wait for timeouts on register and set leader
 
@@ -943,7 +943,7 @@ async fn test_simple_double_take_order_protocol_to_leader() {
 
     ActorBuilder::<DeliveryCoordinator>::start_actor(&coordinators[2]).await;
     tokio::time::sleep(std::time::Duration::from_millis(
-        2 * TIMEOUT_MESSAGE_TESTING + TIMEOUT_ELECTION,
+        TIMEOUT_REGISTER + TIMEOUT_ELECTION,
     ))
     .await; // Wait for timeouts on register and set leader
 
@@ -974,7 +974,7 @@ async fn test_simple_double_take_order_protocol_to_leader() {
         .send(RegisterDelivery::new(&delivery2, (0, 0)))
         .await;
 
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await; // Just in case to let things process
+    tokio::time::sleep(std::time::Duration::from_millis(20)).await; // Just in case to let things process
 
     let _ = coordinator_builder.get_messages().await; // Ignore Messages since already tested
 

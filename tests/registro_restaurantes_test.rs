@@ -85,7 +85,7 @@ pub async fn setup() -> (MessageValidator, MessageValidator) {
 
     tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
     ActorBuilder::<Comensal>::start_actors_sequentially(&comensals).await;
-    tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
 
     let validator = restaurant_builder.get_messages().await;
 
@@ -230,6 +230,7 @@ async fn test_4_ambos_registro_de_restaurantes_eliminan_un_restaurante_caido() {
     let target_for_registros_rest_0 = EventValidator::name_target(&registros_rest[0].name);
     let target_for_registros_rest_1 = EventValidator::name_target(&registros_rest[1].name);
 
+
     let registro_restaurantes_related_messages_0 = validator.with_filter_by(|entry| {
         entry.has_source_str(&registros_rest[0].name)
             || entry.has_target_str(&target_for_registros_rest_0)
@@ -238,6 +239,8 @@ async fn test_4_ambos_registro_de_restaurantes_eliminan_un_restaurante_caido() {
         entry.has_source_str(&registros_rest[1].name)
             || entry.has_target_str(&target_for_registros_rest_1)
     });
+    registro_restaurantes_related_messages_0.show();
+    registro_restaurantes_related_messages_1.show();
 
     registro_restaurantes_related_messages_0.assert(3, |entry| {
         entry.type_is::<Eliminar>();
