@@ -21,6 +21,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::time::Duration;
 use tokio::time::sleep;
+use actix::ResponseActFuture;
+use actix::WrapFuture;
+use actix::ActorFutureExt;
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PedidoTomado {
@@ -151,7 +154,7 @@ impl Restaurante {
             );
             ctx.address()
                 .try_send(CocinarPedido {
-                    comensal: pedido.comensal.clone(),
+                    pedido: pedido.clone(),
                 })
                 .unwrap();
             self.actualizar_pedido(pedido, EstadoDelPedido::Listo);
@@ -188,9 +191,6 @@ impl Restaurante {
     }
 
     pub fn stock_suficiente(&self) -> bool {
-        actix::spawn(async {
-            sleep(Duration::from_secs(2)).await;
-        });
         let mut rng = rand::thread_rng();
         rng.gen_bool(self.probabilidad_exito_stock.into())
     }
@@ -344,7 +344,7 @@ impl Handler<ProcesarPedido> for Restaurante {
 
 #[derive(Serialize, Deserialize)]
 pub struct CocinarPedido {
-    comensal: String,
+    pedido: PedidoTomado,
 }
 
 impl Message for CocinarPedido {
@@ -352,13 +352,22 @@ impl Message for CocinarPedido {
 }
 
 impl Handler<CocinarPedido> for Restaurante {
-    type Result = ();
-    fn handle(&mut self, msg: CocinarPedido, _ctx: &mut Context<Self>) {
-        println!(
-            "[Restaurante] Cocinando medido de comensal {}",
-            msg.comensal
-        );
-        let _pedido = &self.pedidos_en_proceso[&msg.comensal];
+    type Result = ResponseActFuture<Self, ()>;
+
+    fn handle(&mut self, msg: CocinarPedido, _ctx: &mut Context<Self>) -> Self::Result {
+        let pedido = msg.pedido.clone();
+
+        Box::pin(
+            async move {
+                sleep(Duration::from_secs(4)).await;
+                pedido
+            }
+            .into_actor(self)
+            .map(|pedido, actor, ctx| {
+                actor.actualizar_pedido(pedido, EstadoDelPedido::Listo);
+                ctx.address().do_send(ProcesarPedido {});
+            }),
+        )
     }
 }
 
@@ -372,21 +381,37 @@ impl Message for NuevoPedido {
     type Result = ();
 }
 impl Handler<NuevoPedido> for Restaurante {
-    type Result = ();
-    fn handle(&mut self, msg: NuevoPedido, ctx: &mut Context<Self>) {
+    type Result = ResponseActFuture<Self, ()>;
+
+    fn handle(&mut self, msg: NuevoPedido, ctx: &mut Context<Self>) -> Self::Result {
         let pedido = PedidoTomado::new(
             msg.comensal.clone(),
             msg.monto,
             msg.ubicacion_comensal,
             Tomado,
         );
-        println!("[Restaurante] Pedido Tomado");
+
+        println!("[Restaurante] Tomando pedido de comensal {}", pedido.comensal);
         self.pedidos.push(pedido.clone());
-        if self.pedidos.len() == 1 {
-            ctx.address().try_send(ProcesarPedido {}).unwrap();
-        }
+
+        let addr = ctx.address();
+        let debe_procesar = self.pedidos.len() == 1;
+
+        Box::pin(
+            async move {
+                sleep(Duration::from_secs(2)).await;
+                (debe_procesar, addr)
+            }
+            .into_actor(self)
+            .map(|(debe_procesar, addr), _actor, _ctx| {
+                if debe_procesar {
+                    let _ = addr.try_send(ProcesarPedido {});
+                }
+            }),
+        )
     }
 }
+
 
 #[derive(Serialize, Deserialize)]
 pub struct AceptarPago {

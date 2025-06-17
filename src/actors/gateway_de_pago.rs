@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::time::Duration;
 use tokio::time::sleep;
+use actix::ResponseActFuture;
+use actix::WrapFuture;
+use actix::ActorFutureExt;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum EstadoDelPago {
@@ -63,9 +66,6 @@ impl GatewayDePago {
     }
 
     pub fn pago_habilitado(&self) -> bool {
-        actix::spawn(async {
-            sleep(Duration::from_secs(3)).await;
-        });
         let mut rng = rand::thread_rng();
         rng.gen_bool(self.probabilidad_exito_pago)
     }
@@ -108,25 +108,40 @@ impl Message for SolicitarPago {
     type Result = ();
 }
 impl Handler<SolicitarPago> for GatewayDePago {
-    type Result = ();
-    fn handle(&mut self, msg: SolicitarPago, ctx: &mut Context<Self>) {
-        let solicitud = SolicitudDePago::new(msg.restaurante, msg.comensal, msg.timestamp);
+    type Result = ResponseActFuture<Self, ()>;
 
-        if self.cuentas.contains_key(&solicitud) {
+    fn handle(&mut self, msg: SolicitarPago, ctx: &mut Context<Self>) -> Self::Result {
+        let solicitud = SolicitudDePago::new(msg.restaurante, msg.comensal, msg.timestamp);
+        let ya_existe = self.cuentas.contains_key(&solicitud);
+        let addr = ctx.address();
+
+        let debe_procesar = !ya_existe && self.solicitudes_de_pago.is_empty();
+
+        if !ya_existe {
+            println!("[GatewayDePago] Solicitud de pago tomada {:?}", solicitud);
+            self.solicitudes_de_pago.push(solicitud.clone());
+        } else {
             println!(
                 "[GatewayDePago] La solicitud {:?} ya existe en el HashMap",
                 solicitud
             );
-        } else {
-            println!("[GatewayDePago] Solicitud de pago tomada {:?}", solicitud);
-
-            self.solicitudes_de_pago.push(solicitud);
-            if self.solicitudes_de_pago.len() == 1 {
-                ctx.address().try_send(ProcesarPago {}).unwrap();
-            }
         }
+
+        Box::pin(
+            async move {
+                sleep(Duration::from_secs(3)).await;
+                debe_procesar
+            }
+            .into_actor(self)
+            .map(move |debe_procesar, _actor, _ctx| {
+                if debe_procesar {
+                    let _ = addr.try_send(ProcesarPago {});
+                }
+            }),
+        )
     }
 }
+
 
 #[derive(Serialize, Deserialize)]
 pub struct ProcesarPago {}
@@ -157,21 +172,32 @@ impl Message for Commit {
     type Result = ();
 }
 impl Handler<Commit> for GatewayDePago {
-    type Result = ();
-    fn handle(&mut self, msg: Commit, _ctx: &mut Context<Self>) {
+    type Result = ResponseActFuture<Self, ()>;
+
+    fn handle(&mut self, msg: Commit, _ctx: &mut Context<Self>) -> Self::Result {
         let solicitud = SolicitudDePago::new(msg.restaurante, msg.comensal, msg.timestamp);
-        if let Some(estado) = self.cuentas.get_mut(&solicitud) {
-            *estado = EstadoDelPago::Confirmado;
-            println!(
-                "[GatewayDePago] La solicitud {:?} fue confirmada",
+
+        Box::pin(
+            async move {
+                sleep(Duration::from_secs(2)).await;
                 solicitud
-            );
-        } else {
-            println!(
-                "[GatewayDePago] La solicitud {:?} no existe en el Log",
-                solicitud
-            );
-        }
+            }
+            .into_actor(self)
+            .map(|solicitud, actor, _ctx| {
+                if let Some(estado) = actor.cuentas.get_mut(&solicitud) {
+                    *estado = EstadoDelPago::Confirmado;
+                    println!(
+                        "[GatewayDePago] La solicitud {:?} fue confirmada",
+                        solicitud
+                    );
+                } else {
+                    println!(
+                        "[GatewayDePago] La solicitud {:?} no existe en el Log",
+                        solicitud
+                    );
+                }
+            }),
+        )
     }
 }
 
