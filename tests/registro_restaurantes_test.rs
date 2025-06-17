@@ -83,7 +83,7 @@ pub async fn setup() -> (MessageValidator, MessageValidator) {
     ActorBuilder::<NodoBackup>::start_actors_sequentially(&backups).await;
     ActorBuilder::<Restaurante>::start_actors_sequentially(&restaurants).await;
 
-    tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     ActorBuilder::<Comensal>::start_actors_sequentially(&comensals).await;
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
 

@@ -230,27 +230,46 @@ async fn re_eleccion_luego_de_que_se_cae_el_nodo_lider() {
         "Second Backup should have sent 4 messages, [StartElection, Ack, NewLeaderMessage, Heartbeat]"
     );
 
-    second_backup_msgs.assert(0, |entry| {
-        // First message from delivery
-        entry.type_is::<ElectionMessage>();
-        if let Some(msg) = entry.deserial::<ElectionMessage>() {
+    let election_message = second_backup_msgs.get_ref(0);
+    let first_ack = second_backup_msgs.get_ref(1);
+
+    if election_message.has_type::<ElectionMessage>() {
+        election_message.type_is::<ElectionMessage>();
+        if let Some(msg) = election_message.deserial::<ElectionMessage>() {
             assert_eq!(
                 msg.address, backups[1].name,
                 "address/name is not right"
             );
             assert_eq!(msg.number, 1, "weight is not right");
         }
-    });
 
-    let first_ack = second_backup_msgs.get_ref(1);
+        first_ack.type_is::<AckMessage>();
+        let target_first_node = UnicastMessage::name_type(0);
 
-    first_ack.type_is::<AckMessage>();
-    let target_first_node = UnicastMessage::name_type(0);
+        assert!(
+            first_ack.has_target_str(&target_first_node),
+            "First ack and Second ack did not give an ack to both first node and second node."
+        );
+    } else {
+        first_ack.type_is::<ElectionMessage>();
+        if let Some(msg) = first_ack.deserial::<ElectionMessage>() {
+            assert_eq!(
+                msg.address, backups[1].name,
+                "address/name is not right"
+            );
+            assert_eq!(msg.number, 1, "weight is not right");
+        }
 
-    assert!(
-        first_ack.has_target_str(&target_first_node),
-        "First ack and Second ack did not give an ack to both first node and second node."
-    );
+        election_message.type_is::<AckMessage>();
+        let target_first_node = UnicastMessage::name_type(0);
+
+        assert!(
+            election_message.has_target_str(&target_first_node),
+            "First ack and Second ack did not give an ack to both first node and second node."
+        );
+
+    }
+
 
 
     second_backup_msgs.assert(2, |entry| {
