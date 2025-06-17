@@ -6,9 +6,11 @@ use crate::wrappers::cluster_sender::ClusterSender;
 use actix::ActorContext;
 use actix::AsyncContext;
 use actix::{Actor, Context, Handler, Message};
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use rand::Rng;
+use tokio::time::Duration;
+use tokio::time::sleep;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum EstadoDelPago {
@@ -58,6 +60,9 @@ impl GatewayDePago {
     }
 
     pub fn pago_habilitado() -> bool {
+        actix::spawn(async {
+            sleep(Duration::from_secs(3)).await;
+        });
         let mut rng = rand::thread_rng();
         rng.gen_bool(0.8)
     }

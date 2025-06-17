@@ -15,11 +15,12 @@ use crate::wrappers::cluster_sender::ClusterSender;
 use actix::ActorContext;
 use actix::AsyncContext;
 use actix::{Actor, Context, Handler, Message};
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use rand::Rng;
-
-const _MESSAGE_TIMEOUT: u64 = 1000;
+use tokio::time::Duration;
+use tokio::time::sleep;
+use crate::actors::gateway_de_pago::Commit;
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PedidoTomado {
@@ -27,6 +28,7 @@ pub struct PedidoTomado {
     pub comensal: String,
     pub ubicacion_comensal: (i32, i32),
     pub estado: EstadoDelPedido,
+    pub timestamp: u64,
 }
 
 impl PedidoTomado {
@@ -41,6 +43,7 @@ impl PedidoTomado {
             id,
             ubicacion_comensal,
             estado,
+            timestamp: rand::thread_rng().r#gen(),
         }
     }
 }
@@ -155,8 +158,7 @@ impl Restaurante {
             self.gateway.do_send_any(Deny {
                 restaurante: self.address.clone(),
                 comensal: pedido.comensal,
-                //cambiar timestamp
-                timestamp: 0,
+                timestamp: pedido.timestamp,
             });
         }
     }
@@ -182,13 +184,12 @@ impl Restaurante {
         });
     }
 
-    pub fn pagado() -> bool {
+    pub fn stock_suficiente(&self) -> bool {
+        actix::spawn(async {
+            sleep(Duration::from_secs(2)).await;
+        });
         let mut rng = rand::thread_rng();
         rng.gen_bool(0.8)
-    }
-
-    pub fn stock_suficiente(&self) -> bool {
-        true
     }
 
     pub fn manejar_pedido_pagando(&mut self, pedido: PedidoTomado) {
@@ -209,8 +210,7 @@ impl Restaurante {
         self.gateway.do_send_any(SolicitarPago {
             restaurante: self.address.clone(),
             comensal: pedido.comensal,
-            //cambiar timestamp
-            timestamp: 0,
+            timestamp: pedido.timestamp,
         });
     }
 
@@ -265,7 +265,11 @@ impl Restaurante {
         });
     }
 
-    pub fn cocinar_pedido_concurrentemente(&self) {}
+    pub fn cocinar_pedido_concurrentemente(&self) {
+        actix::spawn(async {
+            sleep(Duration::from_secs(5)).await;
+        });
+    }
 }
 impl Actor for Restaurante {
     type Context = Context<Self>;
@@ -367,12 +371,12 @@ impl Message for NuevoPedido {
 impl Handler<NuevoPedido> for Restaurante {
     type Result = ();
     fn handle(&mut self, msg: NuevoPedido, ctx: &mut Context<Self>) {
-        let pedido = PedidoTomado {
-            comensal: msg.comensal.clone(),
-            id: msg.monto,
-            ubicacion_comensal: msg.ubicacion_comensal,
-            estado: Tomado,
-        };
+        let pedido = PedidoTomado::new(
+            msg.comensal.clone(),
+            msg.monto,
+            msg.ubicacion_comensal,
+            Tomado,
+        );
         println!("[Restaurante] Pedido Tomado");
         self.pedidos.push(pedido.clone());
         if self.pedidos.len() == 1 {
@@ -406,7 +410,12 @@ impl Handler<AceptarPago> for Restaurante {
             };
 
             self.sender_backups.do_send_any(mensaje);
-            self.actualizar_pedido(pedido, EstadoDelPedido::PagoAceptado);
+            self.actualizar_pedido(pedido.clone(), EstadoDelPedido::PagoAceptado);
+            self.gateway.do_send_any(Commit {
+                restaurante: self.address.clone(),
+                comensal: pedido.comensal,
+                timestamp: pedido.timestamp,
+            });
             ctx.address().try_send(ProcesarPedido {}).unwrap();
         } else {
             println!(
