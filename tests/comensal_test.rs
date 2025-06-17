@@ -14,9 +14,9 @@ use pedidos_rust::actors::comensal::*;
 use pedidos_rust::actors::nodo_backup::NodoBackup;
 use pedidos_rust::actors::registro_restaurantes::RegistroRestaurantes;
 use pedidos_rust::repartidor::coordinator::{
-    DELAY_CLEAN_DELIVERIES, DeliveryCoordinator, TIMEOUT_ELECTION, TIMEOUT_REGISTER,
+    DeliveryCoordinator, TIMEOUT_ELECTION, TIMEOUT_REGISTER,
 };
-use pedidos_rust::repartidor::delivery::{DELAY_NOTIF, DeliveryActor, INIT_TIMEOUT};
+use pedidos_rust::repartidor::delivery::{DELAY_NOTIF, INIT_TIMEOUT};
 
 use pedidos_rust::actors::restaurante::Restaurante;
 
@@ -26,9 +26,7 @@ use pedidos_rust::actors::restaurante::PedidosDisponibles;
 
 use pedidos_rust::testing::message_validator::MessageValidator;
 
-const TIME_RESTAURANT_PREP: u64 = 1000;
 const DELIVERY_TIME: u64 = 5 * DELAY_NOTIF + INIT_TIMEOUT;
-const CLEAN_DEAD_DELIVERY_TIME: u64 = DELAY_CLEAN_DELIVERIES * 5; // 4 for assume dead
 const DELIVERY_COORD_INIT_TIME: u64 = TIMEOUT_REGISTER + TIMEOUT_ELECTION;
 
 pub async fn setup() -> MessageValidator {
