@@ -583,8 +583,8 @@ async fn test_simple_leader_election() {
 
     assert_eq!(
         third_coord_msgs.len(),
-        6,
-        "First Coordinator lesser weight should have sent 6 messages, [RegisterNode, StartElection, 2 ACKS, NewLeader , Hearbeat]"
+        7,
+        "First Coordinator lesser weight should have sent 6 messages, [RegisterNode, StartElection, 2 ACKS, NewLeader , Hearbeat,Hearbeat]"
     );
 
     // Only verify third coord?
@@ -728,8 +728,8 @@ async fn test_simple_leader_re_election_after_leader_died() {
 
     assert_eq!(
         second_coord_msgs.len(),
-        4,
-        "Second Coordinator should have sent 4 messages, [StartElection, Ack, NewLeaderMessage, Heartbeat]"
+        5,
+        "Second Coordinator should have sent 4 messages, [StartElection, Ack, NewLeaderMessage, Heartbeat,Heartbeat]"
     );
 
 

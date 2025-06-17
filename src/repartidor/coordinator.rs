@@ -21,12 +21,29 @@ use crate::wrappers::cluster_sender::ClusterSender;
 
 use crate::wrappers::business_logic::should_do_something;
 
-const DELAY_CLEAN_DELIVERIES: u64 = 1500;
+// On prod
+#[cfg(not(feature = "test-utils"))]
+pub const TIMEOUT_MESSAGE: u64 = 300;
+
+#[cfg(not(feature = "test-utils"))]
+pub const DELAY_CLEAN_DELIVERIES: u64 = 1500;
+
+#[cfg(not(feature = "test-utils"))]
+pub const DELAY_HEARBEAT: u64 = 1000;
+
+// On test
+#[cfg(feature = "test-utils")]
+pub const TIMEOUT_MESSAGE: u64 = 50;
+
+#[cfg(feature = "test-utils")]
+pub const DELAY_CLEAN_DELIVERIES: u64 = 200;
+
+#[cfg(feature = "test-utils")]
+pub const DELAY_HEARBEAT: u64 = 100;
+
+
 const SEND_MSG_TO_DELIVERY_AFTER: usize = 2;
 const ASSUME_DEAD_AFTER: usize = 4;
-
-const DELAY_HEARBEAT: u64 = 1000;
-const TIMEOUT_MESSAGE: u64 = 300;
 
 pub const TIMEOUT_ELECTION: u64 = TIMEOUT_MESSAGE;
 
