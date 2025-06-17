@@ -42,6 +42,7 @@ pub struct GatewayDePago {
     solicitudes_de_pago: Vec<SolicitudDePago>,
     _registros_restaurantes: ClusterSender,
     _sender_by_ip: ClusterSender,
+    probabilidad_exito_pago: f64,
 }
 
 impl GatewayDePago {
@@ -49,6 +50,7 @@ impl GatewayDePago {
         address: String,
         registros_restaurantes: ClusterSender,
         sender_by_ip: ClusterSender,
+        probabilidad_exito_pago: f64,
     ) -> Self {
         GatewayDePago {
             _address: address,
@@ -56,19 +58,20 @@ impl GatewayDePago {
             solicitudes_de_pago: Vec::new(),
             _registros_restaurantes: registros_restaurantes,
             _sender_by_ip: sender_by_ip,
+            probabilidad_exito_pago,
         }
     }
 
-    pub fn pago_habilitado() -> bool {
+    pub fn pago_habilitado(&self) -> bool {
         actix::spawn(async {
             sleep(Duration::from_secs(3)).await;
         });
         let mut rng = rand::thread_rng();
-        rng.gen_bool(0.8)
+        rng.gen_bool(self.probabilidad_exito_pago)
     }
 
     pub fn manejar_solicitud(&mut self, solicitud: SolicitudDePago) {
-        if Self::pago_habilitado() {
+        if self.pago_habilitado() {
             self.cuentas
                 .insert(solicitud.clone(), EstadoDelPago::Preparado);
             self._sender_by_ip.do_send_to(

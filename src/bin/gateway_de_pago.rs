@@ -22,6 +22,7 @@ async fn start_listeners(address: String, registros_restaurantes: Vec<Distribute
         address.clone(),
         ClusterSender::new(registros_restaurantes.clone()),
         ClusterSender::new(Vec::new()),
+        0.8,
     )
     .start();
 

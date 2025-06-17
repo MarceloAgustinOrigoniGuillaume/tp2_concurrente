@@ -1,5 +1,6 @@
 use crate::actors::comensal::InformarPedidosDisponibles;
 use crate::actors::comensal::Notificar;
+use crate::actors::gateway_de_pago::Commit;
 use crate::actors::gateway_de_pago::Deny;
 use crate::actors::gateway_de_pago::SolicitarPago;
 use crate::actors::nodo_backup::Eliminar;
@@ -20,7 +21,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::time::Duration;
 use tokio::time::sleep;
-use crate::actors::gateway_de_pago::Commit;
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PedidoTomado {
@@ -59,6 +59,7 @@ pub struct Restaurante {
     sender_coordinators_delivery: ClusterSender,
     sender_by_ip: ClusterSender,
     gateway: ClusterSender,
+    probabilidad_exito_stock: f64,
 }
 impl Restaurante {
     #[allow(clippy::too_many_arguments)]
@@ -71,6 +72,7 @@ impl Restaurante {
         sender_coordinators_delivery: ClusterSender,
         gateway: ClusterSender,
         sender_by_ip: ClusterSender,
+        probabilidad_exito_stock: f64,
     ) -> Self {
         Self {
             address,
@@ -83,6 +85,7 @@ impl Restaurante {
             pedidos: Vec::new(),
             pedidos_en_proceso: HashMap::new(),
             gateway,
+            probabilidad_exito_stock,
         }
     }
 
@@ -189,7 +192,7 @@ impl Restaurante {
             sleep(Duration::from_secs(2)).await;
         });
         let mut rng = rand::thread_rng();
-        rng.gen_bool(0.8)
+        rng.gen_bool(self.probabilidad_exito_stock.into())
     }
 
     pub fn manejar_pedido_pagando(&mut self, pedido: PedidoTomado) {

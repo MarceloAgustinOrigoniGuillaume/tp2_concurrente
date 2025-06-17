@@ -36,6 +36,7 @@ async fn start_listeners(
         ClusterSender::new(coordinators_delivery.clone()),
         ClusterSender::new(gateway.clone()),
         ClusterSender::new(Vec::new()),
+        0.8,
     )
     .start();
 
