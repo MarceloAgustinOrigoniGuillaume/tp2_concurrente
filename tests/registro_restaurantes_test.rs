@@ -11,7 +11,7 @@ use pedidos_rust::testing::shortcuts::repartidor::*;
 use pedidos_rust::testing::shortcuts::restaurante::*;
 
 use pedidos_rust::actors::comensal::*;
-use pedidos_rust::actors::nodo_backup::NodoBackup;
+use pedidos_rust::actors::nodo_backup::{NodoBackup, DELAY_BEFORE_CLEAN_RESTAURANTS};
 use pedidos_rust::actors::registro_restaurantes::RegistroRestaurantes;
 
 use pedidos_rust::actors::comensal::InformarRestaurantesCercanosA;
@@ -223,7 +223,7 @@ async fn test_4_ambos_registro_de_restaurantes_eliminan_un_restaurante_caido() {
 
     tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
     ActorBuilder::<Restaurante>::stop_actor(&mut restaurants[0], 100).await;
-    tokio::time::sleep(std::time::Duration::from_millis(6500)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(DELAY_BEFORE_CLEAN_RESTAURANTS * 5)).await;
 
     let validator = restaurant_builder.get_messages().await;
 
