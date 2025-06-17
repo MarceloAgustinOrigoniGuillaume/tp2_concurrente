@@ -2,7 +2,7 @@ use rand::Rng;
 use rand::prelude::SliceRandom;
 use rand::thread_rng;
 
-pub fn choose_item<T>(vec: &Vec<T>) -> Option<&T> {
+pub fn choose_item<T>(vec: &[T]) -> Option<&T> {
     vec.choose(&mut thread_rng())
 }
 
