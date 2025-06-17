@@ -3,30 +3,71 @@
 ## Índice
 
 - [Como correr el Proyecto](#como-correr-el-proyecto)
-- Primera entrega: Diseño
-    - [Supuestos](#supuestos)
-    - [Protolos de Transporte](#protolos-de-transporte)
-    - [Herramientas de Concurrencia Distribuida](#herramientas-de-concurrencia-distribuida)
-    - [Comensal](#comensal)
-    - [Enum: EstadoDelPedido](#enum-estadodelpedido)
-    - [Restaurante](#restaurante)
-    - [Repartidor](#repartidor)
-    - [GatewayDePago](#gatewaydepago)
-    - [NodoCoordinador](#nodocoordinador)
-    - [RegistroRestaurantes](#registrorestaurantes)
-    - [NodoBackup](#nodobackup)
-- Primera entrega: Diagramas
-    - [Diagramas de procesos](#diagramas-de-procesos)
-    - [Casos de Interes](#diagramas-casos-de-interes)
-    - [Eleccion de lider](#eleccion-de-lider)
-    - [Exclusion mutua](#exclusion-mutua)
-- Primera entrega: Preguntas
-    - [Preguntas](#preguntas)
+- [Primera entrega: Diseño](#primera-entrega-diseño)
+  - [Supuestos](#supuestos)
+  - [Protocolos de Transporte](#protocolos-de-transporte)
+  - [Herramientas de Concurrencia Distribuida](#herramientas-de-concurrencia-distribuida)
+  - [Comensal](#comensal)
+    - [Finalidad general](#finalidad-general)
+    - [Estado Interno](#estado-interno)
+    - [Mensajes que Envia](#mensajes-que-envia)
+    - [Mensajes que Recibe](#mensajes-que-recibe)
+    - [Casos de Interes](#casos-de-interes)
+  - [Enum: EstadoDelPedido](#enum-estadodelpedido)
+  - [Restaurante](#restaurante)
+    - [Finalidad general](#finalidad-general-1)
+    - [Estado Interno](#estado-interno-1)
+    - [Mensajes que Envia](#mensajes-que-envia-1)
+    - [Mensajes que Recibe](#mensajes-que-recibe-1)
+    - [Casos de Interes](#casos-de-interes-1)
+  - [Repartidor](#repartidor)
+    - [Finalidad General](#finalidad-general-2)
+    - [Estado Interno](#estado-interno-2)
+    - [Mensajes que Envia](#mensajes-que-envia-2)
+    - [Mensajes que Recibe](#mensajes-que-recibe-2)
+    - [Casos de Interes](#casos-de-interes-2)
+  - [GatewayDePago](#gatewaydepago)
+    - [Finalidad general](#finalidad-general-3)
+    - [Estado Interno](#estado-interno-3)
+    - [Mensajes que Envia](#mensajes-que-envia-3)
+    - [Mensajes que Recibe](#mensajes-que-recibe-3)
+    - [Casos de Interes](#casos-de-interes-3)
+  - [NodoCoordinador](#nodocoordinador)
+    - [Finalidad general](#finalidad-general-4)
+    - [Estado Interno](#estado-interno-4)
+    - [Mensajes que Envia](#mensajes-que-envia-4)
+    - [Mensajes que Recibe](#mensajes-que-recibe-4)
+    - [Casos de Interes](#casos-de-interes-4)
+  - [RegistroRestaurantes](#registrorestaurantes)
+    - [Finalidad general](#finalidad-general-5)
+    - [Estado Interno](#estado-interno-5)
+    - [Mensajes que Envia](#mensajes-que-envia-5)
+    - [Mensajes que Recibe](#mensajes-que-recibe-5)
+    - [Casos de Interes](#casos-de-interes-5)
+  - [NodoBackup](#nodobackup)
+    - [Finalidad general](#finalidad-general-6)
+    - [Estado Interno](#estado-interno-6)
+    - [Mensajes que Envia](#mensajes-que-envia-6)
+    - [Mensajes que Recibe](#mensajes-que-recibe-6)
+    - [Casos de Interes](#casos-de-interes-6)
+  - [Diagramas de procesos](#diagramas-de-procesos)
+- [Diagramas Casos de Interes](#diagramas-casos-de-interes)
+  - [Eleccion de lider](#eleccion-de-lider)
+  - [Exclusion mutua](#exclusion-mutua)
+  - [Preguntas](#preguntas)
+- [Segunda entrega: Cambios](#segunda-entrega-cambios)
+  - [Enum: EstadoDelPedido 2](#enum-estadodelpedido-2)
+    - [Motivación de los cambios](#motivación-de-los-cambios)
+  - [RegistroRestaurantes 2](#registrorestaurantes-2)
+    - [Motivación de los cambios](#motivación-de-los-cambios-1)
+    - [Mensajes que Envia](#mensajes-que-envia-7)
+    - [Mensajes que Recibe](#mensajes-que-recibe-7)
 
-- Segunda entrega: Cambios
-    - [Enum: EstadoDelPedido](#enum-estadodelpedido-2)
-    - [RegistroRestaurantes](#registrorestaurantes-2)
 
+
+
+
+---
 
 # Como correr el Proyecto
 
@@ -56,9 +97,9 @@ cargo test --features test-utils
 - Un Repartidor solo puedo tomar un pedido a la vez
 - El Gateway de pago es resiliente
 
-## Protolos de Transporte
+## Protocolos de Transporte
 
-Se utlizara TPC como protocolo de transporte y JSON para definir la sintaxis de los campos
+Se utlizara TCP como protocolo de transporte y JSON para definir la sintaxis de los campos
 
 ## Herramientas de Concurrencia Distribuida
 1. Commits de dos fases para validar pagos en GatewayDePago
