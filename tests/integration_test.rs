@@ -3,7 +3,6 @@ use actix::prelude::*;
 use pedidos_rust::testing::actor_builder::*;
 use pedidos_rust::testing::actor_messages::EventValidator;
 
-use pedidos_rust::common::distributed_messages::*;
 use pedidos_rust::testing::message_tracker::MessageTracker;
 
 use pedidos_rust::testing::shortcuts::backup::*;
@@ -20,7 +19,6 @@ use pedidos_rust::actors::restaurante::Restaurante;
 use pedidos_rust::repartidor::delivery::DeliveryActor;
 
 use pedidos_rust::common::estado_del_pedido::EstadoDelPedido::*;
-use pedidos_rust::common::estado_del_pedido::*;
 
 use pedidos_rust::actors::registro_restaurantes::RestaurantesCercanosA;
 use pedidos_rust::actors::restaurante::NuevoPedido;
