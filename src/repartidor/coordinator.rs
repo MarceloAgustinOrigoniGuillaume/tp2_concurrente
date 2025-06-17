@@ -61,20 +61,44 @@ impl DeliveryStatus {
     }
 }
 
-// Define the actor
+/// El `DeliveryCoordinator` en un Actix actor responsable de coordinar
+/// el registro de pedidos en proceso de despachado. 
+///
+/// Sus responsabilidades son:
+/// - Registrar los repartidores y mantener sus estados (`registered_deliveries`)
+/// - Registrar y mantener las ordenes pendientes a despachar (`pending_orders`)
+/// - Notificar a repartidores de nuevos pedidos y comensales de los cambios de estado en su pedido
+///
+/// Se encarga de decidir quien toma que pedido y notificar los cambios,
 pub struct DeliveryCoordinator {
+    /// Internal map of delivery agent addresses to their current delivery status.
     pub(in crate::repartidor) registered_deliveries: HashMap<String, DeliveryStatus>,
 
-    //pending_orders_indexs: HashMap<TypeID, usize>,
-    pub(in crate::repartidor) pending_orders: HashMap<TypeID, Order>, //Vec<Order>,
+    /// Map of pending orders keyed by a hashed `TypeID`.
+    pub(in crate::repartidor) pending_orders: HashMap<TypeID, Order>,
 
+    /// Manages communication with other nodes in the distributed system.
     pub(in crate::repartidor) manager: DistributedManager,
+
+    /// Used to send messages to comensals (end users).
     pub(in crate::repartidor) sender_comensals: ClusterSender,
 
     should_do_initial_selection: bool,
 }
 
+
 impl DeliveryCoordinator {
+
+    /// Constructor para una `DeliveryCoordinator`.
+    ///
+    /// # Arguments
+    ///
+    /// * `manager` - El manager para  coordinar mensajes internos, como la eleccion del lider. Y para responder a deliveries
+    /// * `sender_comensals` - Sender que mapea a comensales, para notificarles cambios
+    ///
+    /// # Returns
+    ///
+    /// Una instancia del actor DeliveryCoordinator
     pub fn new(manager: DistributedManager, sender_comensals: ClusterSender) -> Self {
         DeliveryCoordinator {
             registered_deliveries: HashMap::new(),
@@ -93,6 +117,12 @@ impl DeliveryCoordinator {
         );
     }
 
+    /// Registers a delivery agent with a new `DeliveryStatus`. From a forward
+    ///
+    /// # Arguments
+    ///
+    /// * `delivery_addr` - The unique string address of the delivery agent.
+    /// * `state` - The current state of the delivery agent.
     pub(in crate::repartidor) fn add_register(
         &mut self,
         delivery_addr: &String,
@@ -107,7 +137,12 @@ impl DeliveryCoordinator {
         );
     }
 
-    // Lets not check, just override! Since its supposed to be from the leader!
+    /// Registers an order as taken by a delivery agent, removing it from the pending list.
+    ///
+    /// # Arguments
+    ///
+    /// * `delivery_adr` - The delivery agent's address.
+    /// * `order` - The order that was taken.
     pub(in crate::repartidor) fn register_taken_order(
         &mut self,
         delivery_adr: &String,
@@ -129,6 +164,17 @@ impl DeliveryCoordinator {
         );
     }
 
+
+    /// Attempts to register a delivery agent if not already registered.
+    ///
+    /// # Arguments
+    ///
+    /// * `delivery_addr` - The delivery agent's address.
+    ///
+    /// # Returns
+    ///
+    /// An optional `DeliveryState`. If the agent was already registered, returns their state.
+    /// If it was newly registered, returns `None`.
     pub(in crate::repartidor) fn new_register(
         &mut self,
         delivery_addr: &String,
@@ -151,11 +197,30 @@ impl DeliveryCoordinator {
         }
     }
 
+
+    /// Adds a new order to the list of pending orders.
+    ///
+    /// # Arguments
+    ///
+    /// * `order` - The order to add.
     pub(in crate::repartidor) fn add_pending(&mut self, order: &Order) {
         self.pending_orders
             .insert(DeliveryCoordinator::get_order_id(order), order.clone());
     }
 
+
+    /// Marks an order as delivered by the corresponding delivery agent.
+    ///
+    /// Notifies the comensal (client) that the order has been delivered.
+    ///
+    /// # Arguments
+    ///
+    /// * `delivery_adr` - The delivery agent's address.
+    /// * `order` - The completed order.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the order matched and was successfully marked as delivered, else `false`.
     pub(in crate::repartidor) fn finish_order(
         &mut self,
         delivery_adr: &String,
@@ -224,6 +289,12 @@ impl DeliveryCoordinator {
         }
     }
 
+    /// Sends a notification to all available (not currently active) delivery agents
+    /// about a new pending order.
+    ///
+    /// # Arguments
+    ///
+    /// * `order` - The new pending order.
     pub(in crate::repartidor) fn notify_deliveries_new_order(&self, order: &Order) {
         let msg = NotifyPendingOrder::new(order);
         self.registered_deliveries
@@ -235,6 +306,19 @@ impl DeliveryCoordinator {
             });
     }
 
+    /// Handles a delivery agent's request to take an order.
+    ///
+    /// Verifies that the order is still available and that the agent doesn't have
+    /// an active order already. Notifies success or failure accordingly.
+    ///
+    /// # Arguments
+    ///
+    /// * `delivery_adr` - Address of the delivery agent attempting to take the order.
+    /// * `order` - The order to take.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the order was successfully taken, `false` otherwise.
     pub(in crate::repartidor) fn handle_take_order(
         &mut self,
         delivery_adr: &String,
@@ -288,6 +372,16 @@ impl DeliveryCoordinator {
         }
     }
 
+
+    /// Generates a unique ID for an order by hashing selected fields.
+    ///
+    /// # Arguments
+    ///
+    /// * `order` - The order to hash.
+    ///
+    /// # Returns
+    ///
+    /// A `TypeID` representing the unique identity of the order. That is a u64
     pub fn get_order_id(order: &Order) -> TypeID {
         let mut hasher = DefaultHasher::new();
 
