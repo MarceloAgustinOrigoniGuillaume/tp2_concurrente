@@ -225,7 +225,7 @@ pub fn recreate_gateway(
             name.clone(),
             sender_registros_restaurantes,
             sender_ip_restaurant,
-            1.0
+            1.0,
         )
         .start()
     })

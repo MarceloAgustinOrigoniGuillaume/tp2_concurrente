@@ -122,7 +122,11 @@ async fn test_simple_standard_case() {
 
     comensal_related_messages.show();
 
-    assert_eq!(comensal_related_messages.len(), 12, "Messages related to comensal should be 12.");
+    assert_eq!(
+        comensal_related_messages.len(),
+        12,
+        "Messages related to comensal should be 12."
+    );
 
     comensal_related_messages.assert(0, |entry| {
         entry.type_is::<RestaurantesCercanosA>();
@@ -327,8 +331,11 @@ async fn test_simple_delivery_crash_in_the_middle() {
 
     comensal_related_messages.show();
 
-    assert_eq!(comensal_related_messages.len(), 12, "Messages related to comensal should be 12.");
-
+    assert_eq!(
+        comensal_related_messages.len(),
+        12,
+        "Messages related to comensal should be 12."
+    );
 
     comensal_related_messages.assert(0, |entry| {
         entry.type_is::<RestaurantesCercanosA>();

@@ -4,16 +4,16 @@ use crate::common::signal_messages::StartActor;
 use crate::common::signal_messages::StopActor;
 use crate::wrappers::cluster_sender::ClusterSender;
 use actix::ActorContext;
+use actix::ActorFutureExt;
 use actix::AsyncContext;
+use actix::ResponseActFuture;
+use actix::WrapFuture;
 use actix::{Actor, Context, Handler, Message};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::time::Duration;
 use tokio::time::sleep;
-use actix::ResponseActFuture;
-use actix::WrapFuture;
-use actix::ActorFutureExt;
 
 #[cfg(not(feature = "test-utils"))]
 pub const DELAY_COMMIT: u64 = 2;
@@ -164,7 +164,6 @@ impl Handler<SolicitarPago> for GatewayDePago {
         )
     }
 }
-
 
 #[derive(Serialize, Deserialize)]
 pub struct ProcesarPago {}

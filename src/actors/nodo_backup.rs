@@ -27,7 +27,7 @@ pub const ASSUME_DEAD: i32 = 4;
 pub const DELAY_BEFORE_CLEAN_RESTAURANTS: u64 = 1500;
 
 /// Modelo de actor para la aplicación de respaldo (backup).
-/// 
+///
 /// Mantener una copia del estado de los pedidos de los Restaurantes.
 /// Asegurar que los pedidos tomados sean preparados dentro de un
 /// tiempo establecido o notificar al cliente en caso contrario.
@@ -118,7 +118,7 @@ impl Handler<StartActor> for NodoBackup {
 // MENSAJES:
 
 /// Solicita a NodoBackup que restaure o inicialice el estado de un restaurante.
-/// 
+///
 /// Si el restaurante no tiene estado previo, se inicializa en el backup y se propaga la inicialización.
 /// Luego, NodoBackup envía el estado actual de los pedidos al actor Restaurante correspondiente.
 #[derive(Serialize, Deserialize)]
@@ -163,7 +163,7 @@ impl Handler<RestaurarOInicializarEstado> for NodoBackup {
 }
 
 /// Solicita a NodoBackup que guarde un nuevo pedido para un restaurante.
-/// 
+///
 /// El pedido se almacena en el backup y se replica a los demás nodos backup.
 /// Además, se reinicia el contador de actividad del restaurante.
 #[derive(Serialize, Deserialize)]
@@ -208,7 +208,7 @@ impl Handler<Guardar> for NodoBackup {
 }
 
 /// Solicita a NodoBackup que elimine uno o todos los pedidos de un restaurante.
-/// 
+///
 /// Si `comensal` es una cadena vacía, se eliminan todos los pedidos del restaurante.
 /// Si `comensal` tiene valor, se elimina solo el pedido correspondiente a ese comensal.
 /// La eliminación se replica a los demás nodos backup.
@@ -616,7 +616,10 @@ impl Handler<CleanDeadRestaurants> for NodoBackup {
         // Limpieza periodica
         Box::pin(
             async move {
-                tokio::time::sleep(std::time::Duration::from_millis(DELAY_BEFORE_CLEAN_RESTAURANTS)).await;
+                tokio::time::sleep(std::time::Duration::from_millis(
+                    DELAY_BEFORE_CLEAN_RESTAURANTS,
+                ))
+                .await;
             }
             .into_actor(self)
             .map(|_, _, ctx| {

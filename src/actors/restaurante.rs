@@ -14,17 +14,16 @@ use crate::common::signal_messages::StopActor;
 use crate::repartidor::messages::{DispatchOrder, Order};
 use crate::wrappers::cluster_sender::ClusterSender;
 use actix::ActorContext;
+use actix::ActorFutureExt;
 use actix::AsyncContext;
+use actix::ResponseActFuture;
+use actix::WrapFuture;
 use actix::{Actor, Context, Handler, Message};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::time::Duration;
 use tokio::time::sleep;
-use actix::ResponseActFuture;
-use actix::WrapFuture;
-use actix::ActorFutureExt;
-
 
 #[cfg(not(feature = "test-utils"))]
 pub const DELAY_ATENDIENDO_PEDIDO: u64 = 2;
@@ -301,7 +300,6 @@ impl Restaurante {
             comensal: pedido.comensal,
         });
     }
-
 }
 impl Actor for Restaurante {
     type Context = Context<Self>;
@@ -420,7 +418,10 @@ impl Handler<NuevoPedido> for Restaurante {
             Tomado,
         );
 
-        println!("[Restaurante] Tomando pedido de comensal {}", pedido.comensal);
+        println!(
+            "[Restaurante] Tomando pedido de comensal {}",
+            pedido.comensal
+        );
         self.pedidos.push(pedido.clone());
 
         let addr = ctx.address();
@@ -440,7 +441,6 @@ impl Handler<NuevoPedido> for Restaurante {
         )
     }
 }
-
 
 #[derive(Serialize, Deserialize)]
 pub struct AceptarPago {

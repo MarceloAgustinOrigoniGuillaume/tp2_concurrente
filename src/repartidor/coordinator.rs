@@ -41,7 +41,6 @@ pub const DELAY_CLEAN_DELIVERIES: u64 = 200;
 #[cfg(feature = "test-utils")]
 pub const DELAY_HEARBEAT: u64 = 100;
 
-
 const SEND_MSG_TO_DELIVERY_AFTER: usize = 2;
 const ASSUME_DEAD_AFTER: usize = 4;
 
@@ -79,7 +78,7 @@ impl DeliveryStatus {
 }
 
 /// El `DeliveryCoordinator` en un Actix actor responsable de coordinar
-/// el registro de pedidos en proceso de despachado. 
+/// el registro de pedidos en proceso de despachado.
 ///
 /// Sus responsabilidades son:
 /// - Registrar los repartidores y mantener sus estados (`registered_deliveries`)
@@ -103,9 +102,7 @@ pub struct DeliveryCoordinator {
     should_do_initial_selection: bool,
 }
 
-
 impl DeliveryCoordinator {
-
     /// Constructor para una `DeliveryCoordinator`.
     ///
     /// # Arguments
@@ -181,7 +178,6 @@ impl DeliveryCoordinator {
         );
     }
 
-
     /// Attempts to register a delivery agent if not already registered.
     ///
     /// # Arguments
@@ -214,7 +210,6 @@ impl DeliveryCoordinator {
         }
     }
 
-
     /// Adds a new order to the list of pending orders.
     ///
     /// # Arguments
@@ -224,7 +219,6 @@ impl DeliveryCoordinator {
         self.pending_orders
             .insert(DeliveryCoordinator::get_order_id(order), order.clone());
     }
-
 
     /// Marks an order as delivered by the corresponding delivery agent.
     ///
@@ -388,7 +382,6 @@ impl DeliveryCoordinator {
             }
         }
     }
-
 
     /// Generates a unique ID for an order by hashing selected fields.
     ///
