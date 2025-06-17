@@ -22,9 +22,9 @@ use pedidos_rust::repartidor::delivery::DeliveryActor;
 use pedidos_rust::common::estado_del_pedido::EstadoDelPedido::*;
 use pedidos_rust::common::estado_del_pedido::*;
 
+use pedidos_rust::actors::registro_restaurantes::RestaurantesCercanosA;
 use pedidos_rust::actors::restaurante::NuevoPedido;
 use pedidos_rust::actors::restaurante::PedidosDisponibles;
-use pedidos_rust::actors::registro_restaurantes::RestaurantesCercanosA;
 
 #[actix_rt::test]
 async fn test_simple_standard_case() {
@@ -148,7 +148,8 @@ async fn test_simple_standard_case() {
         entry.type_is::<Notificar>();
         if let Some(msg) = entry.deserial::<Notificar>() {
             assert_eq!(
-                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Tomado),
+                format!("{}", msg.nuevo_estado_del_pedido),
+                format!("{}", Tomado),
                 "New State of order is not right! should be Tomado"
             );
         }
@@ -158,7 +159,8 @@ async fn test_simple_standard_case() {
         entry.type_is::<Notificar>();
         if let Some(msg) = entry.deserial::<Notificar>() {
             assert_eq!(
-                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Pagando),
+                format!("{}", msg.nuevo_estado_del_pedido),
+                format!("{}", Pagando),
                 "New State of order is not right! should be Pagando"
             );
         }
@@ -168,7 +170,8 @@ async fn test_simple_standard_case() {
         entry.type_is::<Notificar>();
         if let Some(msg) = entry.deserial::<Notificar>() {
             assert_eq!(
-                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",PagoAceptado),
+                format!("{}", msg.nuevo_estado_del_pedido),
+                format!("{}", PagoAceptado),
                 "New State of order is not right! should be PagoAceptado"
             );
         }
@@ -178,7 +181,8 @@ async fn test_simple_standard_case() {
         entry.type_is::<Notificar>();
         if let Some(msg) = entry.deserial::<Notificar>() {
             assert_eq!(
-                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",EnPreparacion),
+                format!("{}", msg.nuevo_estado_del_pedido),
+                format!("{}", EnPreparacion),
                 "New State of order is not right! should be EnPreparacion"
             );
         }
@@ -188,7 +192,8 @@ async fn test_simple_standard_case() {
         entry.type_is::<Notificar>();
         if let Some(msg) = entry.deserial::<Notificar>() {
             assert_eq!(
-                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Listo),
+                format!("{}", msg.nuevo_estado_del_pedido),
+                format!("{}", Listo),
                 "New State of order is not right! should be Listo"
             );
         }
@@ -198,7 +203,8 @@ async fn test_simple_standard_case() {
         entry.type_is::<Notificar>();
         if let Some(msg) = entry.deserial::<Notificar>() {
             assert_eq!(
-                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",EnCamino),
+                format!("{}", msg.nuevo_estado_del_pedido),
+                format!("{}", EnCamino),
                 "New State of order is not right! should be EnCamino"
             );
         }
@@ -208,12 +214,12 @@ async fn test_simple_standard_case() {
         entry.type_is::<Notificar>();
         if let Some(msg) = entry.deserial::<Notificar>() {
             assert_eq!(
-                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Entregado),
+                format!("{}", msg.nuevo_estado_del_pedido),
+                format!("{}", Entregado),
                 "New State of order is not right! should be Entregado"
             );
         }
     });
-
 }
 
 #[actix_rt::test]
@@ -321,7 +327,6 @@ async fn test_simple_delivery_crash_in_the_middle() {
     //filtered.show();
     comensal_related_messages.show();
 
-
     comensal_related_messages.assert(0, |entry| {
         entry.type_is::<RestaurantesCercanosA>();
     });
@@ -346,7 +351,8 @@ async fn test_simple_delivery_crash_in_the_middle() {
         entry.type_is::<Notificar>();
         if let Some(msg) = entry.deserial::<Notificar>() {
             assert_eq!(
-                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Tomado),
+                format!("{}", msg.nuevo_estado_del_pedido),
+                format!("{}", Tomado),
                 "New State of order is not right! should be Tomado"
             );
         }
@@ -356,7 +362,8 @@ async fn test_simple_delivery_crash_in_the_middle() {
         entry.type_is::<Notificar>();
         if let Some(msg) = entry.deserial::<Notificar>() {
             assert_eq!(
-                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Pagando),
+                format!("{}", msg.nuevo_estado_del_pedido),
+                format!("{}", Pagando),
                 "New State of order is not right! should be Pagando"
             );
         }
@@ -366,7 +373,8 @@ async fn test_simple_delivery_crash_in_the_middle() {
         entry.type_is::<Notificar>();
         if let Some(msg) = entry.deserial::<Notificar>() {
             assert_eq!(
-                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",PagoAceptado),
+                format!("{}", msg.nuevo_estado_del_pedido),
+                format!("{}", PagoAceptado),
                 "New State of order is not right! should be PagoAceptado"
             );
         }
@@ -376,7 +384,8 @@ async fn test_simple_delivery_crash_in_the_middle() {
         entry.type_is::<Notificar>();
         if let Some(msg) = entry.deserial::<Notificar>() {
             assert_eq!(
-                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",EnPreparacion),
+                format!("{}", msg.nuevo_estado_del_pedido),
+                format!("{}", EnPreparacion),
                 "New State of order is not right! should be EnPreparacion"
             );
         }
@@ -386,7 +395,8 @@ async fn test_simple_delivery_crash_in_the_middle() {
         entry.type_is::<Notificar>();
         if let Some(msg) = entry.deserial::<Notificar>() {
             assert_eq!(
-                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Listo),
+                format!("{}", msg.nuevo_estado_del_pedido),
+                format!("{}", Listo),
                 "New State of order is not right! should be Listo"
             );
         }
@@ -396,7 +406,8 @@ async fn test_simple_delivery_crash_in_the_middle() {
         entry.type_is::<Notificar>();
         if let Some(msg) = entry.deserial::<Notificar>() {
             assert_eq!(
-                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",EnCamino),
+                format!("{}", msg.nuevo_estado_del_pedido),
+                format!("{}", EnCamino),
                 "New State of order is not right! should be EnCamino"
             );
         }
@@ -406,7 +417,8 @@ async fn test_simple_delivery_crash_in_the_middle() {
         entry.type_is::<Notificar>();
         if let Some(msg) = entry.deserial::<Notificar>() {
             assert_eq!(
-                format!("{}",msg.nuevo_estado_del_pedido), format!("{}",Cancelado),
+                format!("{}", msg.nuevo_estado_del_pedido),
+                format!("{}", Cancelado),
                 "New State of order is not right! should be Cancelado"
             );
         }
