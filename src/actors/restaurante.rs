@@ -157,7 +157,6 @@ impl Restaurante {
                     pedido: pedido.clone(),
                 })
                 .unwrap();
-            self.actualizar_pedido(pedido, EstadoDelPedido::Listo);
         } else {
             self.actualizar_pedido(pedido.clone(), EstadoDelPedido::Cancelado);
 
