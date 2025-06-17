@@ -17,7 +17,7 @@ use pedidos_rust::testing::shortcuts::comensal::get_simple_comensal_builder;
 use pedidos_rust::testing::shortcuts::repartidor::*;
 
 use pedidos_rust::repartidor::coordinator::{
-    DeliveryCoordinator, TIMEOUT_ELECTION, TIMEOUT_MESSAGE_TESTING, TIMEOUT_HEARTBEAT, MAX_MISSED_HEARTBEAT
+    DeliveryCoordinator, TIMEOUT_ELECTION, TIMEOUT_MESSAGE_TESTING, TIMEOUT_HEARTBEAT
 };
 use pedidos_rust::repartidor::delivery::DeliveryActor;
 
@@ -838,7 +838,7 @@ async fn test_simple_forwards_new_delivery_and_new_order() {
 
     let target_delivery1 = EventValidator::name_target(&delivery1);
     let target_delivery2 = EventValidator::name_target(&delivery2);
-    let target_comensal1 = EventValidator::name_target(&comensal1);
+    let _target_comensal1 = EventValidator::name_target(&comensal1);
 
 
     coordinators[0].addr.do_send( RegisterDelivery::new(&delivery1, (0,0)) );
@@ -848,7 +848,7 @@ async fn test_simple_forwards_new_delivery_and_new_order() {
             client_location: (5,5),
             restaurant_location: (1,1),
         }));
-    coordinators[1].addr.send( RegisterDelivery::new(&delivery2, (0,0)) ).await;
+    let _ = coordinators[1].addr.send( RegisterDelivery::new(&delivery2, (0,0)) ).await;
 
 
 
@@ -990,7 +990,7 @@ async fn test_simple_double_take_order_protocol_to_leader() {
 
     coordinators[0].addr.do_send( RegisterDelivery::new(&delivery1, (0,0)) );
     coordinators[2].addr.do_send(DispatchOrder::new(order.clone()));
-    coordinators[1].addr.send( RegisterDelivery::new(&delivery2, (0,0)) ).await;
+    let _ = coordinators[1].addr.send( RegisterDelivery::new(&delivery2, (0,0)) ).await;
 
     tokio::time::sleep(std::time::Duration::from_millis(
         50
@@ -1001,7 +1001,7 @@ async fn test_simple_double_take_order_protocol_to_leader() {
 
     // Two coordinators would receive at about the same time the take order  
     coordinators[0].addr.do_send( TakeOrder::new(delivery1.clone(), order.clone()));
-    coordinators[1].addr.send( TakeOrder::new(delivery2.clone(), order.clone()) ).await;
+    let _ = coordinators[1].addr.send( TakeOrder::new(delivery2.clone(), order.clone()) ).await;
 
 
     ActorBuilder::<DeliveryCoordinator>::do_stop_actor(&mut coordinators[0]);
